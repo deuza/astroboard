@@ -345,7 +345,7 @@ cache que portent `index.html` et les imports. Sans cela, un navigateur peut
 garder d'anciens fichiers pendant des heures, même après Ctrl+F5 :
 
 ```sh
-sed -i 's/?v=1\.0\.0-2/?v=1.0.0-3/g' index.html js/*.js
+sed -i 's/?v=1\.0\.0-3/?v=1.0.0-4/g' index.html js/*.js
 ```
 
 ## 9. Ce qui change par rapport à l'esquisse

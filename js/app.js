@@ -19,20 +19,20 @@
 
 /* global Astronomy */
 
-// "?v=1.0.0-2" est un jeton de cache, pas la version : index.html et tous les
+// "?v=1.0.0-3" est un jeton de cache, pas la version : index.html et tous les
 // imports de js/ portent le meme, et il change a chaque livraison. Un
 // navigateur qui recharge la page prend ainsi d'un bloc les fichiers de la
 // livraison, au lieu de meler a des modules neufs d'anciens modules gardes en
 // memoire. Les bibliotheques de lib/ s'en passent : elles ne changent pas d'une
 // livraison a l'autre.
-import { h, s, clear, fill, svgRoot, pathFrom, px, keepFocus } from './dom.js?v=1.0.0-2';
+import { h, s, clear, fill, svgRoot, pathFrom, px, keepFocus } from './dom.js?v=1.0.0-3';
 import {
     t, fmt, register, has, chooseLang, getLang, setLang, onLangChange,
     storeGet, storeSet, imperial, partsInZone, zoneKnown
-} from './i18n.js?v=1.0.0-2';
-import { Store, initClock, now, nowSec, isStale } from './store.js?v=1.0.0-2';
-import * as sky from './sky.js?v=1.0.0-2';
-import * as quality from './quality.js?v=1.0.0-2';
+} from './i18n.js?v=1.0.0-3';
+import { Store, initClock, now, nowSec, isStale } from './store.js?v=1.0.0-3';
+import * as sky from './sky.js?v=1.0.0-3';
+import * as quality from './quality.js?v=1.0.0-3';
 
 export const VERSION = '1.0.0';
 

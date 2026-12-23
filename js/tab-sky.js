@@ -23,7 +23,7 @@
 
 /* global Astronomy */
 
-import * as sat from './sat.js?v=1.0.0-2';
+import * as sat from './sat.js?v=1.0.0-3';
 
 export const css = 'css/tab-sky.css';
 

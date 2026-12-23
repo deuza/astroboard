@@ -34,7 +34,7 @@
 // defaut, la page donne les deux directions connues qui l'encadrent.
 // =============================================================================
 
-import * as sat from './sat.js?v=1.0.0-2';
+import * as sat from './sat.js?v=1.0.0-3';
 
 export const css = 'css/tab-sats.css';
 

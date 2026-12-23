@@ -342,7 +342,7 @@ carried by `index.html` and by the imports. Without it, a browser can keep old
 files for hours, even after Ctrl+F5:
 
 ```sh
-sed -i 's/?v=1\.0\.0-2/?v=1.0.0-3/g' index.html js/*.js
+sed -i 's/?v=1\.0\.0-3/?v=1.0.0-4/g' index.html js/*.js
 ```
 
 ## 9. What changed since the first draft
