@@ -1,0 +1,107 @@
+# =============================================================================
+# Extrait Apache facultatif pour le tableau de bord Astro 1.0.0
+#
+# Astro est un site statique : il fonctionne sans cet extrait. Celui-ci ajoute
+# quelques protections utiles, puis, si vous le voulez, un mot de passe, avec
+# ou sans obligation de passer par HTTPS (indispensable pour une instance
+# exposee sur Internet).
+#
+# Installation, sous root :
+#   install -m 644 -o root -g root apache-astro.conf.example /etc/apache2/conf-available/astro.conf
+#   a2enmod headers deflate
+#   a2enconf astro
+#   apache2ctl configtest          # doit repondre : Syntax OK
+#   systemctl reload apache2
+#
+# Si votre site n'est pas dans /var/www/html/astro, remplacez ce chemin
+# partout dans ce fichier.
+# =============================================================================
+
+<Directory /var/www/html/astro>
+    # Pas de liste de fichiers, pas de fichier .htaccess a lire.
+    Options -Indexes
+    AllowOverride None
+
+    # --- Mot de passe (facultatif) -------------------------------------------
+    # Creez d'abord le fichier des mots de passe, hors de la racine servie :
+    #   htpasswd -c /etc/apache2/astro.htpasswd PRENOM       (premier compte)
+    #   htpasswd /etc/apache2/astro.htpasswd AUTRE_PRENOM    (comptes suivants)
+    # puis activez UNE des deux variantes ci-dessous en retirant ses dieses.
+    #
+    # Variante A - reseau local, sans HTTPS. Le mot de passe circule en clair
+    # sur le reseau : a reserver a un reseau de confiance.
+    #AuthType Basic
+    #AuthName "Astro"
+    #AuthUserFile /etc/apache2/astro.htpasswd
+    #Require valid-user
+    #
+    # Variante B - instance exposee sur Internet : HTTPS obligatoire. Elle
+    # suppose votre certificat deja en place (mod_ssl actif). Le mot de passe
+    # n'est demande qu'en HTTPS ; une demande en HTTP simple est renvoyee vers
+    # HTTPS avant toute question, pour qu'il ne circule jamais en clair.
+    # Derriere un mandataire qui termine le TLS a la place d'Apache, HTTPS ne
+    # vaut jamais "on" ici et le renvoi tournerait en boucle : posez alors le
+    # mot de passe sur le mandataire.
+    #<If "%{HTTPS} == 'on'">
+    #    AuthType Basic
+    #    AuthName "Astro"
+    #    AuthUserFile /etc/apache2/astro.htpasswd
+    #    # "And" : le mot de passe s'ajoute aux interdictions posees plus bas
+    #    # (dossier setup/, fichiers caches) au lieu de les remplacer.
+    #    AuthMerging And
+    #    Require valid-user
+    #</If>
+    #<Else>
+    #    Redirect permanent "https://%{HTTP_HOST}%{REQUEST_URI}"
+    #</Else>
+</Directory>
+
+# Le dossier setup/ ne sert qu'a l'installation. Le guide INSTALLATION.fr.md
+# vous fait le retirer de la racine servie ; s'il y restait, il ne serait pas
+# distribue.
+<Directory /var/www/html/astro/setup>
+    Require all denied
+</Directory>
+
+# Fichiers et dossiers caches (verrou de la collecte, dossiers temporaires,
+# dossier .git d'un depot) : jamais distribues, a aucune profondeur.
+<DirectoryMatch "^/var/www/html/astro/(.*/)?\.">
+    Require all denied
+</DirectoryMatch>
+<Directory /var/www/html/astro>
+    <FilesMatch "^\.">
+        Require all denied
+    </FilesMatch>
+</Directory>
+
+# Les donnees changent toutes les quelques minutes : le navigateur doit
+# toujours verifier qu'il tient la derniere version.
+<Directory /var/www/html/astro/data>
+    <IfModule mod_headers.c>
+        Header set Cache-Control "no-cache"
+    </IfModule>
+</Directory>
+
+# La page, ses scripts, ses styles et ses catalogues : meme verification. Apres
+# une mise a jour, un navigateur ne melange ainsi jamais deux versions.
+<Directory /var/www/html/astro>
+    <IfModule mod_headers.c>
+        <FilesMatch "\.(html|js|css|json)$">
+            Header set Cache-Control "no-cache"
+        </FilesMatch>
+    </IfModule>
+</Directory>
+
+# Quelques en-tetes de prudence pour tout le site.
+<Directory /var/www/html/astro>
+    <IfModule mod_headers.c>
+        Header set X-Content-Type-Options "nosniff"
+        Header set Referrer-Policy "no-referrer"
+        Header set X-Frame-Options "DENY"
+    </IfModule>
+</Directory>
+
+# Compression : les fichiers JSON et les scripts fondent des deux tiers.
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE application/json text/javascript application/javascript text/css image/svg+xml text/html
+</IfModule>

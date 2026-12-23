@@ -1,0 +1,410 @@
+/* =============================================================================
+   Astro 1.0.0 - rubrique "Nuages"
+   ========================================================================== */
+
+:root {
+    /* Teinte des nuages sur la grille et la frise, et encre posee dessus. */
+    --cl-cloud: #c9d3e3;
+    --cl-ink: #0b0f17;
+    /* Voile pose sur l'image satellite : sans effet hors du mode nuit. */
+    --cl-tint: transparent;
+}
+
+html.night {
+    --cl-cloud: #ff0000;
+    --cl-ink: #000000;
+    --cl-tint: #ff0000;
+}
+
+.cl-top {
+    align-items: start;
+}
+
+.cl-col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+    min-width: 0;
+}
+
+/* --- Boutons ----------------------------------------------------------------- */
+
+.cl-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.cl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 8px 16px;
+    border: 1px solid var(--line-2);
+    border-radius: 999px;
+    background: var(--bg-3);
+    cursor: pointer;
+}
+
+.cl-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+/* Etat enfonce : graisse, cadre epais et pastille pleine, pas seulement une
+   couleur. */
+.cl-btn[aria-pressed="true"] {
+    border: 2px solid var(--accent);
+    padding: 7px 15px;
+    font-weight: 650;
+}
+
+.cl-btn[aria-pressed="true"]::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    margin-right: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+}
+
+/* --- Image satellite --------------------------------------------------------- */
+
+.cl-frame {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg);
+}
+
+.cl-frame img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+}
+
+.cl-overlay {
+    pointer-events: none;
+    opacity: 0.85;
+}
+
+/* Mode nuit : l'image passe en niveaux de gris, puis un voile rouge la
+   multiplie. Il n'en reste que du rouge, meme pour une image tres coloree,
+   ce que le filtre commun des images ne garantit pas. */
+html.night .cl-frame img {
+    filter: grayscale(1) brightness(0.9);
+}
+
+.cl-frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: var(--cl-tint);
+    mix-blend-mode: multiply;
+    pointer-events: none;
+}
+
+.cl-frame-msg {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    text-align: center;
+}
+
+/* Repere du site : un point de taille nulle, ses enfants places autour. */
+.cl-pin {
+    position: absolute;
+    z-index: 2;
+    width: 0;
+    height: 0;
+}
+
+.cl-pin-icon {
+    position: absolute;
+    left: -14px;
+    top: -14px;
+    width: 28px;
+    height: 28px;
+}
+
+.cl-pin-halo {
+    fill: none;
+    stroke: var(--bg);
+    stroke-width: 5;
+    stroke-linecap: round;
+}
+
+.cl-pin-line {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.cl-pin-label {
+    position: absolute;
+    left: 18px;
+    top: -13px;
+    padding: 1px 9px;
+    border: 1px solid var(--line-2);
+    border-radius: 999px;
+    background: var(--bg-2);
+    color: var(--text);
+    font-size: 0.86rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.cl-pin.is-left .cl-pin-label {
+    left: auto;
+    right: 18px;
+}
+
+.cl-time {
+    margin-top: 10px;
+}
+
+.tab-clouds .card .note + .note {
+    margin-top: 6px;
+}
+
+/* --- Grille de prevision ----------------------------------------------------- */
+
+.cl-when {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+    margin-bottom: 10px;
+}
+
+.cl-when-main {
+    font-size: 1.3rem;
+    font-weight: 650;
+}
+
+.cl-when-rel {
+    color: var(--muted);
+}
+
+.cl-steps {
+    margin-bottom: 4px;
+}
+
+.cl-range-label {
+    display: block;
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.cl-range {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    margin: 0 0 6px;
+    accent-color: var(--accent);
+}
+
+.cl-map-box {
+    max-width: 560px;
+    margin: 0 auto;
+}
+
+.chart .cl-compass {
+    fill: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.cl-cell-back {
+    fill: var(--sky-night);
+    stroke: var(--line);
+    stroke-width: 0.6;
+}
+
+.cl-cell {
+    fill: var(--cl-cloud);
+}
+
+.chart .cl-cell-text {
+    fill: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.chart .cl-cell-text.on-light {
+    fill: var(--cl-ink);
+}
+
+.cl-site-halo {
+    fill: none;
+    stroke: var(--bg);
+    stroke-width: 5;
+}
+
+.cl-site-line {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+}
+
+.cl-site-corner {
+    fill: var(--accent);
+    stroke: var(--bg);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+}
+
+.cl-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 28px;
+    margin: 10px 0 12px;
+}
+
+.cl-stat {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.cl-stat-label {
+    color: var(--muted);
+}
+
+.cl-stat-value {
+    font-size: 1.1rem;
+    font-weight: 650;
+}
+
+.cl-strip-box {
+    max-width: 560px;
+    margin: 0 auto;
+}
+
+.cl-strip {
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.chart .cl-strip-label {
+    fill: var(--muted);
+    font-size: 10.5px;
+}
+
+.chart .cl-strip-hour {
+    fill: var(--faint);
+    font-size: 9px;
+}
+
+.cl-night {
+    fill: var(--accent-2);
+}
+
+.cl-bar {
+    fill: var(--cl-cloud);
+}
+
+.cl-halo {
+    fill: none;
+    stroke: var(--bg);
+    stroke-width: 4;
+}
+
+.cl-selected {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.5;
+}
+
+.cl-selected-mark {
+    fill: var(--accent);
+    stroke: var(--bg);
+    stroke-width: 1;
+}
+
+.legend .cl-swatch-site {
+    border: 2px solid var(--accent);
+    background: none;
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--line-2);
+}
+
+.legend .cl-swatch-night {
+    height: 7px;
+    border: 0;
+    border-radius: 0;
+    background: var(--accent-2);
+}
+
+.legend .cl-swatch-selected {
+    width: 8px;
+    height: 16px;
+    border: 2px solid var(--accent);
+    border-radius: 2px;
+    background: none;
+}
+
+.legend .cl-swatch-now {
+    width: 0;
+    height: 16px;
+    border: 0;
+    border-left: 2px dashed var(--poor);
+    border-radius: 0;
+}
+
+/* --- METAR ------------------------------------------------------------------- */
+
+.cl-metar {
+    display: block;
+    margin: 8px 0 6px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+}
+
+.cl-layers {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* --- Petits ecrans ----------------------------------------------------------- */
+
+@media (max-width: 640px) {
+    .cl-group {
+        gap: 6px;
+    }
+
+    .cl-btn {
+        padding: 8px 11px;
+    }
+
+    .cl-btn[aria-pressed="true"] {
+        padding: 7px 10px;
+    }
+}
+
+/* Telephone : textes agrandis, le dessin y est reduit. */
+@media (max-width: 600px) {
+    .chart .cl-strip-hour,
+    .chart .cl-strip-label {
+        font-size: 13px;
+    }
+}

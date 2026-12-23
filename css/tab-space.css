@@ -1,0 +1,385 @@
+/* =============================================================================
+   Astro 1.0.0 - rubrique "Espace"
+   ========================================================================== */
+
+:root {
+    --sp-sea: #0a1626;
+    --sp-land: #24364f;
+    /* Classes de l'ovale des aurores, de la plus faible a la plus forte. */
+    --sp-a1: #1d5a44;
+    --sp-a2: #2c8a5a;
+    --sp-a3: #58c891;
+    --sp-a4: #c4e66b;
+    --sp-a5: #fff2a6;
+}
+
+html.night {
+    --sp-sea: #000000;
+    --sp-land: #2a0000;
+    --sp-a1: #5a0000;
+    --sp-a2: #8a0000;
+    --sp-a3: #b80000;
+    --sp-a4: #e00000;
+    --sp-a5: #ff0000;
+}
+
+/* --- Ovale des aurores ----------------------------------------------------- */
+
+.sp-aurora {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px 18px;
+    margin: 8px 0;
+}
+
+.chart.sp-aurora-map {
+    flex: 1 1 280px;
+    max-width: 440px;
+    min-width: 0;
+}
+
+.sp-aurora-side {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
+.sp-sea {
+    fill: var(--sp-sea);
+}
+
+.sp-land {
+    fill: var(--sp-land);
+}
+
+.sp-aur {
+    stroke-width: 0.6;
+    stroke-linejoin: round;
+}
+
+.sp-aur-1 {
+    fill: var(--sp-a1);
+    stroke: var(--sp-a1);
+    background-color: var(--sp-a1);
+}
+
+.sp-aur-2 {
+    fill: var(--sp-a2);
+    stroke: var(--sp-a2);
+    background-color: var(--sp-a2);
+}
+
+.sp-aur-3 {
+    fill: var(--sp-a3);
+    stroke: var(--sp-a3);
+    background-color: var(--sp-a3);
+}
+
+.sp-aur-4 {
+    fill: var(--sp-a4);
+    stroke: var(--sp-a4);
+    background-color: var(--sp-a4);
+}
+
+.sp-aur-5 {
+    fill: var(--sp-a5);
+    stroke: var(--sp-a5);
+    background-color: var(--sp-a5);
+}
+
+.chart .sp-parallel {
+    fill: var(--muted);
+    font-size: 10px;
+}
+
+.sp-pole {
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 1.2;
+}
+
+.sp-site circle {
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 1.8;
+}
+
+.sp-site path {
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 1.8;
+}
+
+.chart .sp-site-name {
+    font-size: 12px;
+    paint-order: stroke;
+    stroke: var(--sp-sea);
+    stroke-width: 3px;
+}
+
+/* --- Indice Kp ------------------------------------------------------------- */
+
+.sp-kp-now {
+    margin-bottom: 8px;
+}
+
+.sp-kp-now .big small {
+    margin-left: 6px;
+}
+
+.chart.sp-kp-chart {
+    max-width: 560px;
+}
+
+.sp-kp-bar.is-observed {
+    fill: var(--accent-2);
+}
+
+.sp-kp-bar.is-predicted {
+    stroke: var(--accent-2);
+    stroke-width: 0.7;
+}
+
+.sp-kp-bar.is-storm {
+    stroke: var(--text);
+    stroke-width: 1.2;
+}
+
+.sp-kp-hatch-back {
+    fill: var(--bg-3);
+}
+
+.sp-kp-hatch-line {
+    stroke: var(--accent-2);
+    stroke-width: 2.2;
+}
+
+.sp-kp-threshold {
+    stroke: var(--fair);
+    stroke-width: 1.2;
+    stroke-dasharray: 6 3;
+}
+
+.chart .sp-kp-threshold-text {
+    fill: var(--fair);
+    font-weight: 700;
+}
+
+.sp-kp-day {
+    stroke: var(--line-2);
+    stroke-width: 1;
+}
+
+.chart .sp-kp-day-name {
+    font-size: 10.5px;
+}
+
+.sp-kp-swatch-observed {
+    background: var(--accent-2);
+}
+
+.sp-kp-swatch-predicted {
+    background: repeating-linear-gradient(45deg, var(--accent-2) 0 2px, var(--bg-3) 2px 5px);
+}
+
+/* --- Geocroiseurs ---------------------------------------------------------- */
+
+.sp-neo {
+    display: grid;
+    grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
+    gap: 10px 26px;
+    align-items: start;
+    margin-bottom: 12px;
+}
+
+.sp-neo-plot,
+.sp-neo-side {
+    min-width: 0;
+}
+
+.sp-neo-side .note + .note,
+.sp-neo-side .legend + .note {
+    margin-top: 8px;
+}
+
+.sp-more {
+    margin: 12px 0 4px;
+    color: var(--text);
+}
+
+.sp-neo-moon {
+    stroke: var(--accent);
+    stroke-width: 1.2;
+    stroke-dasharray: 3 3;
+}
+
+.sp-neo-stem {
+    stroke: var(--line-2);
+    stroke-width: 1;
+}
+
+.sp-neo-mark {
+    fill: var(--accent-2);
+    stroke: var(--bg-2);
+    stroke-width: 1;
+}
+
+.sp-neo-mark.is-hazardous {
+    fill: var(--accent);
+}
+
+.chart .sp-neo-name {
+    fill: var(--text);
+    font-size: 10.5px;
+}
+
+.chart .sp-neo-value {
+    fill: var(--muted);
+    font-size: 10px;
+}
+
+.sp-neo-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+}
+
+.sp-neo-table td {
+    vertical-align: top;
+}
+
+.sp-neo-tag {
+    display: block;
+    width: fit-content;
+    margin-top: 2px;
+    padding: 0 6px;
+    border: 1px solid currentColor;
+    border-radius: 6px;
+    color: var(--fair);
+    font-size: 0.74rem;
+    white-space: nowrap;
+}
+
+.sp-sub {
+    display: block;
+    color: var(--muted);
+    font-size: 0.82rem;
+}
+
+/* --- Soleil ------------------------------------------------------------------ */
+
+.sp-sun {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 14px 22px;
+}
+
+.sp-sun-frame {
+    flex: 0 1 360px;
+    width: min(100%, 360px);
+    overflow: hidden;
+    border-radius: 10px;
+}
+
+.sp-sun-image {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.sp-sun-text {
+    flex: 1 1 260px;
+    min-width: 0;
+}
+
+.sp-sun-text p + p {
+    margin-top: 10px;
+}
+
+.sp-warning {
+    color: var(--poor);
+    font-weight: 600;
+}
+
+.sp-warning .shape {
+    width: 12px;
+    height: 12px;
+    fill: currentColor;
+    vertical-align: -1px;
+}
+
+/* --- Petits ecrans ----------------------------------------------------------- */
+
+@media (max-width: 900px) {
+    .sp-neo {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Sur un telephone, le tableau des geocroiseurs se replie en fiches : une
+   fiche par passage, chaque valeur precedee du nom de sa colonne. L'en-tete
+   reste dans la page pour les lecteurs d'ecran. */
+@media (max-width: 700px) {
+    table.data.sp-neo-table,
+    table.data.sp-neo-table tbody,
+    table.data.sp-neo-table tr {
+        display: block;
+    }
+
+    table.data.sp-neo-table thead {
+        position: absolute;
+        left: -9999px;
+    }
+
+    table.data.sp-neo-table tr {
+        display: flex;
+        flex-direction: column;
+        padding: 8px 0;
+        border-top: 1px solid var(--line);
+    }
+
+    table.data.sp-neo-table td {
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 3px 0;
+        border-top: 0;
+        text-align: right;
+        white-space: normal;
+    }
+
+    table.data.sp-neo-table td::before {
+        content: attr(data-label);
+        flex: none;
+        color: var(--muted);
+        text-align: left;
+    }
+
+    /* Le nom passe en tete de fiche et se passe de libelle. */
+    table.data.sp-neo-table td.sp-neo-cell-name {
+        order: -1;
+        justify-content: flex-start;
+        font-weight: 650;
+        text-align: left;
+    }
+
+    table.data.sp-neo-table td.sp-neo-cell-name::before {
+        content: none;
+    }
+
+    .sp-neo-tag {
+        display: inline-block;
+        margin-left: 8px;
+    }
+}
+
+/* Telephone : textes agrandis, le dessin y est reduit. */
+@media (max-width: 600px) {
+    .chart .sp-parallel,
+    .chart .sp-neo-value,
+    .chart .sp-neo-name,
+    .chart .sp-kp-day-name {
+        font-size: 13px;
+    }
+}

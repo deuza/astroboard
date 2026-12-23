@@ -1,0 +1,64 @@
+# =============================================================================
+# astro.conf - configuration de l'application Astro 1.0.0
+#
+# Emplacement : /var/www/api_keys/astro.conf, hors de la racine servie.
+# Droits      : root:www-data, mode 640. Le serveur web doit pouvoir le lire,
+#               seul root doit pouvoir le modifier.
+#
+# Ce fichier porte ce qui vaut pour tous les sites d'observation : dossiers,
+# langue, pied de page, satellites suivis, cles d'API. Il est facultatif : sans
+# lui, chaque reglage prend la valeur indiquee ici.
+#
+# Les sites d'observation ont chacun leur propre fichier, dans le dossier des
+# sites : voyez site.conf.example. Sans aucun fichier de site, le tableau de
+# bord se regle sur Paris.
+#
+# Format : une ligne CLE=valeur par reglage, comme dans un shell.
+#   - Mettez entre guillemets toute valeur qui contient un espace.
+#   - Une cle inconnue est refusee : une faute de frappe ne passe pas inapercue.
+#   - Rien n'est execute : le fichier est lu comme une donnee.
+#
+# Apres chaque modification, verifiez puis appliquez :
+#   runuser -u www-data -- astro-fetch check
+#   runuser -u www-data -- astro-fetch auto
+# =============================================================================
+
+# --- Dossiers ----------------------------------------------------------------
+
+# Dossier des sites d'observation : un fichier .conf par site. Par defaut, le
+# dossier astro-sites/ place a cote de ce fichier.
+#SITES_DIR=/var/www/api_keys/astro-sites
+
+# Racine du site web, si elle n'est pas /var/www/html/astro.
+#WEB_DIR=/var/www/html/astro
+
+# --- Affichage ---------------------------------------------------------------
+
+# Langue de la page au premier affichage : auto, fr ou en. Avec auto, la page
+# suit le navigateur du visiteur : francais s'il est regle en francais, anglais
+# sinon. Les unites suivent la langue (metrique en francais, imperial en
+# anglais). Le bouton de bascule reste disponible dans tous les cas, et le
+# choix de chaque visiteur est memorise par son navigateur.
+LANG_DEFAULT=auto
+
+# Dedicace du pied de page, suivie d'un coeur : "Dedie a ..." en francais,
+# "Dedicated to ..." en anglais, 60 caracteres au plus. Vide : pas de dedicace.
+DEDICATED_TO=
+
+# 1 : affiche dans le pied de page les images posees dans le dossier local/.
+SHOW_LOGOS=0
+
+# --- Satellites --------------------------------------------------------------
+
+# Numeros NORAD suivis, separes par des espaces, dix au plus. 25544 : ISS.
+# 48274 : Tiangong. N2YO accepte 100 demandes de passages par heure : gardez
+# le nombre de sites multiplie par le nombre de satellites sous cette limite.
+SAT_IDS="25544 48274"
+
+# --- Cles d'API --------------------------------------------------------------
+
+# Chemins des fichiers de cle : une cle par fichier, sur une seule ligne. Une
+# source dont la cle manque s'eteint sans erreur.
+KEY_NASA=/var/www/api_keys/nasa.key
+KEY_N2YO=/var/www/api_keys/space.key
+KEY_MF=/var/www/api_keys/meteofrance.key

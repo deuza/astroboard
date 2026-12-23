@@ -1,0 +1,245 @@
+/* =============================================================================
+   Astro 1.0.0 - rubrique "Site"
+   ========================================================================== */
+
+:root {
+    /* Voile pose sur l'image des lumieres : sans effet hors du mode nuit. */
+    --si-tint: transparent;
+}
+
+html.night {
+    --si-tint: #ff0000;
+}
+
+.si-top {
+    align-items: start;
+}
+
+.tab-site .card .note + .note {
+    margin-top: 6px;
+}
+
+.si-first-note {
+    margin-top: 10px;
+}
+
+.si-last-note {
+    margin-bottom: 8px;
+}
+
+/* Avertissement : un filet a gauche en plus de la couleur. */
+.si-warning {
+    margin-bottom: 10px;
+    padding: 6px 10px;
+    border-left: 4px solid var(--fair);
+    color: var(--fair);
+}
+
+/* --- Image des lumieres nocturnes -------------------------------------------- */
+
+.si-frame {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg);
+}
+
+.si-frame img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+}
+
+/* Mode nuit : l'image passe en niveaux de gris, puis un voile rouge la
+   multiplie : il n'en reste que du rouge. */
+html.night .si-frame img {
+    filter: grayscale(1) brightness(0.9);
+}
+
+.si-frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: var(--si-tint);
+    mix-blend-mode: multiply;
+    pointer-events: none;
+}
+
+.si-frame-msg {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    text-align: center;
+}
+
+/* Repere du site : un point de taille nulle, ses enfants places autour. */
+.si-pin {
+    position: absolute;
+    z-index: 2;
+    width: 0;
+    height: 0;
+}
+
+.si-pin-icon {
+    position: absolute;
+    left: -14px;
+    top: -14px;
+    width: 28px;
+    height: 28px;
+}
+
+.si-pin-halo {
+    fill: none;
+    stroke: var(--bg);
+    stroke-width: 5;
+    stroke-linecap: round;
+}
+
+.si-pin-line {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.si-pin-label {
+    position: absolute;
+    left: 18px;
+    top: -13px;
+    padding: 1px 9px;
+    border: 1px solid var(--line-2);
+    border-radius: 999px;
+    background: var(--bg-2);
+    color: var(--text);
+    font-size: 0.86rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.si-pin.is-left .si-pin-label {
+    left: auto;
+    right: 18px;
+}
+
+/* --- Fiche du lieu ----------------------------------------------------------- */
+
+.si-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* --- Tableaux ---------------------------------------------------------------- */
+
+.si-feeds h3 {
+    margin-top: 18px;
+}
+
+table.data.si-table th,
+table.data.si-table td {
+    white-space: normal;
+    vertical-align: top;
+}
+
+table.data.si-table tbody th {
+    border-top: 1px solid var(--line);
+    color: var(--text);
+    text-align: left;
+}
+
+.si-state {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 7px;
+    font-weight: 600;
+    text-align: left;
+}
+
+.si-state .shape {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    fill: currentColor;
+    align-self: center;
+}
+
+.si-state .shape .hollow {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+}
+
+.si-flag {
+    color: var(--poor);
+    font-weight: 650;
+}
+
+/* Petits ecrans : chaque ligne devient une fiche, chaque case rappelle le
+   titre de sa colonne. */
+@media (max-width: 720px) {
+    table.data.si-table,
+    table.data.si-table tbody,
+    table.data.si-table tr,
+    table.data.si-table th,
+    table.data.si-table td {
+        display: block;
+    }
+
+    table.data.si-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    table.data.si-table tr {
+        padding: 10px 0;
+        border-top: 1px solid var(--line);
+    }
+
+    table.data.si-table tbody tr:first-child {
+        border-top: 0;
+    }
+
+    table.data.si-table tbody th,
+    table.data.si-table td {
+        padding: 3px 0;
+        border: 0;
+    }
+
+    table.data.si-table tbody th {
+        font-size: 1.02rem;
+        font-weight: 650;
+    }
+
+    table.data.si-table td {
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+        text-align: right;
+    }
+
+    table.data.si-table td::before {
+        content: attr(data-label);
+        flex: none;
+        max-width: 45%;
+        color: var(--muted);
+        font-weight: 400;
+        text-align: left;
+    }
+
+    .si-state {
+        justify-content: flex-end;
+        text-align: right;
+    }
+}

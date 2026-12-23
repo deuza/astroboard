@@ -1,0 +1,264 @@
+/* =============================================================================
+   Astro 1.0.0 - rubrique "Lune"
+   ========================================================================== */
+
+:root {
+    --mo-lit: #e9e6da;
+    --mo-dark: #1b2333;
+    --mo-pin: #0b0f17;
+}
+
+html.night {
+    --mo-lit: #ff0000;
+    --mo-dark: #1c0000;
+    --mo-pin: #000000;
+}
+
+/* --- Reglages ---------------------------------------------------------------- */
+
+.mo-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 18px;
+}
+
+.mo-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.mo-btn {
+    color: var(--text);
+}
+
+.mo-shown {
+    flex: 1 1 12em;
+    font-size: 1.08rem;
+    font-weight: 650;
+}
+
+/* --- Disque ------------------------------------------------------------------ */
+
+/* Un carre : le canvas en occupe le centre, les reperes le recouvrent. */
+.mo-disc {
+    position: relative;
+    width: min(100%, 460px);
+    aspect-ratio: 1 / 1;
+    margin: 0 auto 8px;
+}
+
+.mo-canvas {
+    position: absolute;
+    left: 8.3333%;
+    top: 8.3333%;
+    width: 83.3333%;
+    height: 83.3333%;
+}
+
+.mo-layer,
+.mo-overlay {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.mo-rim {
+    fill: none;
+    stroke: var(--line-2);
+    stroke-width: 0.7;
+}
+
+.mo-tick {
+    stroke: var(--muted);
+    stroke-width: 1;
+}
+
+.mo-mark {
+    fill: var(--muted);
+    font-family: var(--font);
+    font-size: 9px;
+}
+
+.mo-mark-main {
+    fill: var(--text);
+    stroke: var(--text);
+    stroke-width: 0;
+    font-weight: 650;
+}
+
+.mo-tick.mo-mark-main {
+    stroke-width: 1.6;
+}
+
+.mo-pin {
+    fill: var(--mo-pin);
+    fill-opacity: 0.78;
+    stroke: var(--accent);
+    stroke-width: 0.9;
+}
+
+.mo-pin-text {
+    fill: var(--accent);
+    font-family: var(--font);
+    font-size: 7.6px;
+    font-weight: 650;
+}
+
+.mo-caption {
+    text-align: center;
+}
+
+.mo-features {
+    margin: 0;
+    padding-left: 1.9em;
+    columns: 2;
+    column-gap: 22px;
+    font-size: 0.95rem;
+}
+
+.mo-features li {
+    padding: 2px 0;
+    break-inside: avoid;
+}
+
+.mo-features li::marker {
+    color: var(--accent);
+    font-weight: 650;
+}
+
+.mo-features-box {
+    margin-bottom: 10px;
+}
+
+.mo-facts {
+    display: flex;
+    min-width: 0;
+}
+
+.mo-facts > .card {
+    flex: 1 1 auto;
+}
+
+/* --- Pictogramme de phase ---------------------------------------------------- */
+
+.mo-phase {
+    flex: none;
+}
+
+.mo-phase-dark {
+    fill: var(--mo-dark);
+}
+
+.mo-phase-lit {
+    fill: var(--mo-lit);
+}
+
+.mo-phase-rim {
+    fill: none;
+    stroke: var(--line-2);
+    stroke-width: 0.8;
+}
+
+/* --- Prochaines phases ------------------------------------------------------- */
+
+.mo-next {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.mo-next-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg-3);
+}
+
+.mo-next-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.mo-next-name {
+    font-weight: 650;
+}
+
+.mo-next-date {
+    color: var(--muted);
+    font-size: 0.92rem;
+}
+
+/* --- Frise des trente soirs -------------------------------------------------- */
+
+.mo-strip-note {
+    margin-bottom: 10px;
+}
+
+.mo-strip {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 2px 2px 10px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+}
+
+.mo-cell {
+    flex: 0 0 96px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 10px 4px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg-3);
+    cursor: pointer;
+    scroll-snap-align: start;
+}
+
+.mo-cell[aria-pressed="true"] {
+    border-color: var(--accent);
+    border-width: 2px;
+    padding: 9px 3px;
+}
+
+.mo-cell-day {
+    color: var(--muted);
+    font-size: 0.8rem;
+    white-space: nowrap;
+}
+
+.mo-cell-pct {
+    font-weight: 650;
+    font-size: 0.95rem;
+}
+
+@media (max-width: 640px) {
+    .mo-controls {
+        gap: 10px;
+    }
+
+    .mo-btn {
+        padding: 8px 12px;
+    }
+
+    .mo-features {
+        columns: 1;
+    }
+}
+
+/* En mode nuit, le disque est ramene a du rouge pur par le cadre commun
+   .photo d'astro.css (niveaux de gris, puis voile rouge). */

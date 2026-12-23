@@ -1,0 +1,149 @@
+# =============================================================================
+# Fichier de site - un lieu d'observation du tableau de bord Astro 1.0.0
+#
+# Emplacement : le dossier des sites, par defaut /var/www/api_keys/astro-sites/.
+# Droits      : root:www-data, mode 640.
+#
+# Un fichier par site d'observation. A partir de deux sites, chacun a son
+# bouton en haut de la page.
+#   - Le nom du fichier se termine par .conf. Il ne contient que des lettres
+#     sans accent, des chiffres, des tirets et des soulignes, et commence par
+#     une lettre ou un chiffre.
+#   - Les boutons suivent l'ordre alphabetique des noms de fichiers. Un
+#     prefixe numerique fixe cet ordre : 10-maison.conf passe avant
+#     20-amie.conf.
+#   - L'identifiant du site est le nom du fichier sans ce prefixe ni
+#     l'extension, en minuscules : ici "maison" et "amie". Il compte 32
+#     caracteres au plus, nomme le dossier de donnees du site et sert
+#     d'adresse directe : .../astro/?site=amie
+#   - Pour ajouter un site, deposez un fichier : douze sites au plus. Pour en
+#     retirer un, supprimez le sien : son dossier de donnees est efface a la
+#     collecte suivante.
+#   - Sans aucun fichier, le tableau de bord se regle sur Paris. Le dossier de
+#     donnees du dernier site retire reste alors en place : effacez-le a la
+#     main, dans data/sites/.
+#
+# Format : une ligne CLE=valeur par reglage, comme dans un shell.
+#   - Mettez entre guillemets toute valeur qui contient un espace.
+#   - Une virgule decimale est acceptee : 21,65 vaut 21.65.
+#   - Une cle inconnue est refusee : une faute de frappe ne passe pas inapercue.
+#   - Rien n'est execute : le fichier est lu comme une donnee.
+#
+# Tel quel, ce fichier decrit Paris. Pour votre lieu, quatre lignes suffisent :
+# SITE_NAME, SITE_LAT, SITE_LON et SITE_TZ. Tout le reste a une valeur par
+# defaut, et une source dont l'identifiant manque s'eteint sans erreur.
+#
+# Apres chaque modification, verifiez puis appliquez :
+#   runuser -u www-data -- astro-fetch check
+#   runuser -u www-data -- astro-fetch auto
+# =============================================================================
+
+# --- Lieu d'observation ------------------------------------------------------
+
+# Nom du lieu, affiche partout dans la page.
+SITE_NAME="Paris"
+
+# Texte du bouton du lieu et de l'onglet du navigateur, 40 caracteres au plus :
+# un prenom ou un surnom, par exemple. Le nom du lieu s'ecrit alors sous ce
+# texte, en petit. Vide : le nom du lieu. Ce texte est publie dans la page.
+SITE_LABEL=
+
+# Position en degres decimaux, nord et est positifs, sud et ouest negatifs.
+# Laissez les deux vides pour Paris. La vraie position ne vit que dans ce
+# fichier : elle est arrondie avant toute requete sortante et avant toute
+# publication.
+#
+# Vos coordonnees sont en degres, minutes et secondes ? Convertissez-les :
+#   decimal = degres + minutes / 60 + secondes / 3600
+# Exemple pour 48 deg 51 min 30 s nord et 2 deg 17 min 40 s est :
+#   awk 'BEGIN { printf "%.4f\n", 48 + 51/60 + 30/3600 }'    affiche 48.8583
+#   awk 'BEGIN { printf "%.4f\n", 2 + 17/60 + 40/3600 }'     affiche 2.2944
+# Au sud et a l'ouest, mettez un signe moins devant le resultat : 74 deg
+# 2 min 40 s ouest s'ecrit -74.0444. Quatre decimales suffisent largement.
+SITE_LAT=
+SITE_LON=
+
+# Fuseau horaire IANA du lieu. Toutes les heures affichees pour ce site sont
+# dans ce fuseau, jamais dans celui du navigateur.
+SITE_TZ=Europe/Paris
+
+# Altitude en metres. Vide : elle est lue une fois chez Open-Meteo.
+SITE_ALT=
+
+# --- Vie privee --------------------------------------------------------------
+
+# Precision de la position, en nombre de decimales : 2 = environ 1 km,
+# 1 = environ 10 km, 0 = environ 100 km. Aucune autre valeur n'est acceptee :
+# la position ne part et ne se publie jamais a mieux que 0,01 degre.
+#   REQUEST_ROUND  precision des coordonnees envoyees aux services externes
+#   PUBLIC_ROUND   precision de la position publiee dans la page
+# Pour flouter votre lieu partout, baissez PUBLIC_ROUND a 1, voire a 0 : les
+# requetes suivent d'elles-memes, leur precision ne depassant jamais celle de
+# la publication. Pour ne flouter que ce qui part vers les services externes,
+# baissez seulement REQUEST_ROUND.
+# A 1, la meteo reste celle du voisinage ; a 0, elle devient celle de la
+# region. Les heures des astres ne bougent que de quelques secondes a quelques
+# minutes.
+# Attention : l'aerodrome du METAR et les stations Meteo-France choisis plus
+# bas sont publies avec leur nom et leur position. Si vous floutez votre lieu,
+# choisissez-les en consequence, ou laissez-les vides.
+REQUEST_ROUND=2
+PUBLIC_ROUND=2
+
+# --- Observation -------------------------------------------------------------
+
+# Hauteur minimale des cibles du soir, en degres.
+MIN_ALT=20
+
+# Fond de ciel du lieu, lu sur une carte de pollution lumineuse : valeur SQM
+# en magnitudes par seconde d'arc carree, et classe de Bortle (un chiffre, ou
+# un intervalle comme 8-9). Vides : les magnitudes limites partent de 6.
+SQM=
+BORTLE=
+
+# Diametre de la pupille de l'oeil dans le noir, en mm.
+EYE_PUPIL=7
+
+# --- Materiel ----------------------------------------------------------------
+
+# Le materiel de ce site, et de lui seul : une ligne INSTRUMENT par instrument,
+# douze au plus. C'est la seule cle qui peut revenir plusieurs fois. Sans
+# aucune ligne, tout est juge a l'oeil nu.
+#
+# Champs, separes par des points-virgules :
+#   jumelles, lunette ou telescope a oculaire
+#     nom ; grossissement ; diametre en mm ; champ en degres
+#   telescope numerique ou appareil photo
+#     nom ; capteur ; diametre en mm ; champ en minutes d'arc ; magnitude
+# Le champ, et la magnitude limite annoncee par le fabricant, sont facultatifs.
+#
+# Un champ donne en metres a 1000 m se divise par 17.45 : 114 m donnent 6.5.
+# Avec un oculaire, le grossissement est la focale du tube divisee par celle de
+# l'oculaire, et le champ est le champ apparent de l'oculaire divise par le
+# grossissement.
+#
+# Exemples : retirez le diese et adaptez.
+#INSTRUMENT="Jumelles 10x50 ; 10 ; 50 ; 6.5"
+#INSTRUMENT="Lunette 80/400, oculaire de 10 mm ; 40 ; 80 ; 1.3"
+#INSTRUMENT="Telescope numerique ; capteur ; 114 ; 34.2x45.6 ; 18.2"
+
+# --- Meteo -------------------------------------------------------------------
+
+# Modele Open-Meteo. best_match choisit le meilleur modele disponible ; en
+# France, meteofrance_seamless donne AROME puis ARPEGE, complete par
+# best_match au-dela de leur portee.
+WEATHER_MODEL=best_match
+
+# Code OACI de l'aerodrome dont le METAR sert de garde-fou sur les nuages bas.
+# Vide : source eteinte.
+METAR_ID=
+
+# Stations Meteo-France (identifiants a 8 chiffres, zero de tete compris) pour
+# la temperature, le vent et la visibilite. Vides : source eteinte.
+MF_STATION_TEMP=
+MF_STATION_WIND=
+MF_STATION_VISI=
+
+# Image satellite des nuages : eumetsat (Europe, Afrique), goes-east
+# (Ameriques) ou none.
+CLOUD_IMAGE=none

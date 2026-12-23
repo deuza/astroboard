@@ -1,0 +1,308 @@
+#!/bin/sh
+# =============================================================================
+# Faux curl des tests hors ligne d'astro-fetch. Ne l'installez nulle part : il
+# ne sert qu'a run-tests.sh, qui place ce dossier en tete du PATH.
+#
+# Il imite juste ce qu'il faut du vrai curl : il lit l'URL et l'en-tete sur
+# son entree standard (option -K -), choisit un jeu d'essai selon l'URL,
+# l'ecrit dans le fichier de l'option -o et affiche le code HTTP. Chaque
+# requete est notee dans $STUB_DIR/requests.log sous la forme
+# "route<TAB>url<TAB>en-tete" : les tests y verifient ce qui serait parti sur
+# le reseau.
+#
+# Pour simuler une panne, deposez un fichier $STUB_DIR/rules/ROUTE contenant
+# une de ces consignes, precedee de "once" pour qu'elle ne serve qu'une fois :
+#   http CODE      reponse HTTP avec ce code et un corps d'erreur
+#   exit N         echec de curl avec ce code de sortie (28 : delai depasse)
+#   body FICHIER   code 200, mais avec cet autre jeu d'essai
+#
+# Variables attendues : STUB_DIR, STUB_FIXTURES, STUB_KEY_NASA, STUB_KEY_N2YO,
+# STUB_KEY_MF.
+# =============================================================================
+
+set -u
+
+oops() {
+    printf 'faux curl: %s\n' "$*" >&2
+    exit 2
+}
+
+[ -n "${STUB_DIR:-}" ] || oops "STUB_DIR absent"
+[ -n "${STUB_FIXTURES:-}" ] || oops "STUB_FIXTURES absent"
+K_NASA=${STUB_KEY_NASA:-}
+K_N2YO=${STUB_KEY_N2YO:-}
+K_MF=${STUB_KEY_MF:-}
+
+# Une cle ne doit jamais arriver en argument : elle serait visible dans la
+# liste des processus.
+for a in "$@"; do
+    for k in "$K_NASA" "$K_N2YO" "$K_MF"; do
+        [ -n "$k" ] || continue
+        case $a in
+            *"$k"*) oops "une cle est passee en argument" ;;
+        esac
+    done
+done
+
+out=''
+dump=''
+agent=''
+config=0
+while [ "$#" -gt 0 ]; do
+    case $1 in
+        -q | -s | --tlsv1.2 | --compressed | --globoff | --location) ;;
+        -K)
+            [ "${2:-}" = - ] || oops "-K doit lire l'entree standard"
+            config=1
+            shift
+            ;;
+        -o)
+            out=${2:-}
+            shift
+            ;;
+        -D)
+            dump=${2:-}
+            shift
+            ;;
+        -w)
+            [ "${2:-}" = '%{http_code}' ] || oops "format -w inattendu"
+            shift
+            ;;
+        --user-agent)
+            agent=${2:-}
+            shift
+            ;;
+        --connect-timeout | --max-time | --proto | --proto-redir | --max-redirs | --max-filesize) shift ;;
+        *) oops "option inattendue : $1" ;;
+    esac
+    shift
+done
+[ "$config" -eq 1 ] || oops "option -K absente"
+[ -n "$out" ] || oops "option -o absente"
+case $agent in
+    astro-fetch/*) ;;
+    *) oops "agent utilisateur inattendu" ;;
+esac
+
+# Lecture de la configuration passee sur l'entree standard.
+url=''
+hdr=''
+while IFS= read -r l || [ -n "$l" ]; do
+    case $l in
+        'url = "'*'"')
+            url=${l#'url = "'}
+            url=${url%'"'}
+            ;;
+        'header = "'*'"')
+            hdr=${l#'header = "'}
+            hdr=${hdr%'"'}
+            ;;
+        '' | '#'*) ;;
+        *) oops "ligne de configuration inattendue" ;;
+    esac
+done
+[ -n "$url" ] || oops "URL absente"
+
+# Route et jeu d'essai selon l'URL.
+route=''
+fixture=''
+case $url in
+    https://api.open-meteo.com/v1/elevation\?*)
+        route=elevation
+        fixture=om-elevation.json
+        ;;
+    https://air-quality-api.open-meteo.com/v1/air-quality\?*)
+        route=air
+        fixture=om-air.json
+        ;;
+    https://api.open-meteo.com/v1/forecast\?latitude=*,*\&longitude=*)
+        route=grid
+        case $url in
+            *'&models=best_match&'*) fixture=om-grid-1model.json ;;
+            *) fixture=om-grid-2models.json ;;
+        esac
+        ;;
+    https://api.open-meteo.com/v1/forecast\?*)
+        route=forecast
+        case $url in
+            *'&models=best_match&'*) fixture=om-forecast-1model.json ;;
+            *) fixture=om-forecast-2models.json ;;
+        esac
+        ;;
+    https://www.7timer.info/bin/api.pl\?*)
+        route=seeing
+        fixture=7timer.json
+        ;;
+    https://public-api.meteofrance.fr/public/DPObs/v2/liste-stations*)
+        route=mfstations
+        fixture=mf-liste-stations.csv
+        ;;
+    https://public-api.meteofrance.fr/public/DPObs/v2/station/infrahoraire-6m\?id_station=*\&format=json)
+        id=${url#*id_station=}
+        id=${id%%&*}
+        route=mf-$id
+        fixture=mf-$id.json
+        ;;
+    https://aviationweather.gov/api/data/metar\?ids=*\&format=json)
+        route=metar
+        fixture=metar.json
+        ;;
+    https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json)
+        route=kpobs
+        fixture=kp-observed.json
+        ;;
+    https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json)
+        route=kpfc
+        fixture=kp-forecast.json
+        ;;
+    https://services.swpc.noaa.gov/json/ovation_aurora_latest.json)
+        route=aurora
+        fixture=ovation.json.gz
+        ;;
+    https://api.n2yo.com/rest/v1/satellite/visualpasses/*)
+        id=${url#*visualpasses/}
+        id=${id%%/*}
+        route=pass-$id
+        fixture=n2yo-passes-$id.json
+        ;;
+    https://api.n2yo.com/rest/v1/satellite/tle/*)
+        id=${url#*tle/}
+        id=${id%%&*}
+        route=tle-$id
+        fixture=n2yo-tle-$id.json
+        ;;
+    https://api.nasa.gov/neo/rest/v1/feed\?*)
+        route=neo
+        fixture=neows.json
+        ;;
+    https://sdo.gsfc.nasa.gov/assets/img/latest/*)
+        route=sun
+        fixture=sun.jpg
+        ;;
+    https://gibs.earthdata.nasa.gov/wmts/*REQUEST=DescribeDomains*)
+        case $url in
+            *GeoColor*) route=gibsdom-color ;;
+            *) route=gibsdom-ir ;;
+        esac
+        fixture=gibs-domains.xml
+        ;;
+    https://gibs.earthdata.nasa.gov/wms/*LAYERS=VIIRS_Black_Marble*)
+        route=lights
+        fixture=lights.jpg
+        ;;
+    https://gibs.earthdata.nasa.gov/wms/*REQUEST=GetMap*)
+        case $url in
+            *GeoColor*) route=gibs-color ;;
+            *) route=gibs-ir ;;
+        esac
+        case $url in
+            *'&TIME='*) route=$route-time ;;
+        esac
+        fixture=clouds.jpg
+        ;;
+    https://view.eumetsat.int/geoserver/ows\?*transparent=true*)
+        route=overlay
+        fixture=overlay.png
+        ;;
+    https://view.eumetsat.int/geoserver/ows\?*)
+        case $url in
+            *geocolour*) route=eum-color ;;
+            *) route=eum-ir ;;
+        esac
+        fixture=clouds.jpg
+        ;;
+    *) oops "URL sans route : requete inattendue" ;;
+esac
+
+mkdir -p "$STUB_DIR/rules"
+printf '%s\t%s\t%s\n' "$route" "$url" "$hdr" >> "$STUB_DIR/requests.log"
+
+code=200
+body=''
+
+# Les services a cle verifient la leur, chacun a sa facon.
+case $route in
+    mfstations | mf-*)
+        if [ "$hdr" != "apikey: $K_MF" ]; then
+            code=401
+            body='{"code":"900901","message":"Invalid Credentials"}'
+        fi
+        ;;
+    pass-* | tle-*)
+        case $url in
+            *"&apiKey=$K_N2YO") ;;
+            *) fixture=n2yo-error.json ;;
+        esac
+        ;;
+    neo)
+        case $url in
+            *"&api_key=$K_NASA") ;;
+            *)
+                code=403
+                body='{"error":{"code":"API_KEY_INVALID"}}'
+                ;;
+        esac
+        ;;
+esac
+
+# Consigne de panne eventuelle pour cette route.
+if [ -f "$STUB_DIR/rules/$route" ]; then
+    read -r w1 w2 w3 < "$STUB_DIR/rules/$route" || :
+    if [ "$w1" = once ]; then
+        rm -f "$STUB_DIR/rules/$route"
+        w1=$w2
+        w2=${w3:-}
+    fi
+    case $w1 in
+        http)
+            code=$w2
+            body='{"error":true,"reason":"panne simulee"}'
+            ;;
+        exit)
+            printf '000'
+            exit "$w2"
+            ;;
+        body)
+            code=200
+            body=''
+            fixture=$w2
+            ;;
+        *) oops "consigne inconnue pour $route" ;;
+    esac
+fi
+
+if [ "$code" != 200 ]; then
+    printf '%s' "$body" > "$out"
+elif [ -f "$STUB_FIXTURES/$fixture" ]; then
+    case $fixture in
+        *.gz) gzip -dc "$STUB_FIXTURES/$fixture" > "$out" ;;
+        neows.json)
+            # La vraie API recopie la cle recue dans chaque champ "links".
+            key=${url##*api_key=}
+            sed "s/@@KEY@@/$key/g" "$STUB_FIXTURES/$fixture" > "$out"
+            ;;
+        *) cat "$STUB_FIXTURES/$fixture" > "$out" ;;
+    esac
+else
+    case $route in
+        # Station inconnue : l'API Meteo-France repond par un tableau vide.
+        mf-*) printf '[]\n' > "$out" ;;
+        *) oops "jeu d'essai absent : $fixture" ;;
+    esac
+fi
+
+# En-tetes de reponse. EUMETView annonce l'heure de l'image servie par defaut.
+if [ -n "$dump" ]; then
+    {
+        printf 'HTTP/1.1 %s \r\n' "$code"
+        printf 'content-type: image/jpeg\r\n'
+        case $route in
+            eum-ir) printf 'warning: 99 Default value used: time=2026-12-23T01:00:00.000Z ISO8601 (mtg_fd:ir105_hrfi)\r\n' ;;
+            eum-color) printf 'warning: 99 Default value used: time=2026-12-23T00:50:00.000Z ISO8601 (mtg_fd:rgb_geocolour)\r\n' ;;
+        esac
+        printf '\r\n'
+    } > "$dump"
+fi
+
+printf '%s' "$code"
+exit 0

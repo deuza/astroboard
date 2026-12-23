@@ -1,0 +1,313 @@
+/* =============================================================================
+   Astro 1.0.0 - rubrique "Ce soir"
+   ========================================================================== */
+
+.tn-verdicts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.tn-verdict {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg-3);
+}
+
+.tn-verdict-label {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.tn-verdict .pill {
+    font-size: 1.02rem;
+}
+
+.tn-quality {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    padding: 10px 0;
+}
+
+.tn-q {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.tn-q-label {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.tn-heading {
+    font-size: 1.15rem;
+    font-weight: 650;
+    margin: 6px 4px 0;
+}
+
+.tn-hint {
+    margin-bottom: 10px;
+}
+
+/* --- Frise des nuits ------------------------------------------------------- */
+
+.tn-night {
+    background: var(--bg-3);
+}
+
+.tn-night-title {
+    margin: 0 0 10px !important;
+    color: var(--text) !important;
+    font-size: 1.05rem !important;
+}
+
+.tn-night .tn-verdicts {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.tn-night .tn-verdict {
+    padding: 8px;
+    background: var(--bg-2);
+}
+
+.tn-night .tn-verdict .pill {
+    font-size: 0.86rem;
+    white-space: normal;
+}
+
+.tn-night .note {
+    margin-top: 8px;
+}
+
+.tn-chart {
+    margin-top: 4px;
+}
+
+.tn-band-civil {
+    fill: var(--sky-civil);
+    background-color: var(--sky-civil);
+}
+
+.tn-band-naut {
+    fill: var(--sky-naut);
+    background-color: var(--sky-naut);
+}
+
+.tn-band-astro {
+    fill: var(--sky-astro);
+    background-color: var(--sky-astro);
+}
+
+.tn-band-night {
+    fill: var(--sky-night);
+    background-color: var(--sky-night);
+}
+
+.tn-band {
+    stroke: var(--line-2);
+    stroke-width: 0.5;
+}
+
+.tn-band-edge {
+    stroke: var(--text);
+    stroke-width: 1;
+}
+
+.tn-forecast {
+    margin-bottom: 8px;
+}
+
+.tn-forecast-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin-bottom: 8px;
+}
+
+/* Une nuit tres longue (hautes latitudes) elargit sa carte d'autant. */
+.tn-strip > .tn-night {
+    flex-basis: calc(min(94vw, 420px) * var(--tn-ratio, 1));
+}
+
+.legend .tn-swatch-now {
+    border-color: transparent;
+    border-left: 3px dashed var(--poor);
+}
+
+.tn-chart text {
+    font-size: 13px;
+}
+
+.tn-chart .tn-row-label {
+    fill: var(--muted);
+    font-size: 13px;
+}
+
+.tn-cell {
+    stroke-width: 1.2;
+}
+
+.tn-score-excellent {
+    fill: var(--good);
+    stroke: var(--good);
+}
+
+.tn-score-good {
+    fill: var(--bg-2);
+    stroke: var(--good);
+}
+
+.tn-score-fair {
+    fill: var(--bg-2);
+    stroke: var(--fair);
+    stroke-dasharray: 3 2;
+}
+
+.tn-score-bad {
+    fill: var(--bg-2);
+    stroke: var(--line-2);
+    stroke-dasharray: 1 2;
+}
+
+.tn-score-none {
+    fill: none;
+    stroke: var(--line);
+}
+
+.tn-cell.is-twilight {
+    opacity: 0.45;
+}
+
+.tn-chart .tn-cell-text {
+    fill: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.tn-chart .tn-score-excellent + .tn-cell-text {
+    fill: #06120c;
+}
+
+html.night .tn-chart .tn-score-excellent + .tn-cell-text {
+    fill: #000000;
+}
+
+.tn-chart .tn-cell-text.is-twilight {
+    opacity: 0.6;
+}
+
+.tn-cloud-back {
+    fill: var(--sky-night);
+    stroke: var(--line);
+    stroke-width: 0.6;
+}
+
+.tn-cloud {
+    fill: #c9d3e3;
+}
+
+html.night .tn-cloud {
+    fill: #ff0000;
+}
+
+.tn-chart .tn-cloud-text {
+    fill: var(--text);
+    font-size: 13px;
+}
+
+.tn-chart .tn-cloud-text.on-light {
+    fill: #0b0f17;
+    font-weight: 600;
+}
+
+html.night .tn-chart .tn-cloud-text.on-light {
+    fill: #000000;
+}
+
+.tn-moon-up {
+    fill: var(--accent);
+    background-color: var(--accent);
+}
+
+.tn-metar {
+    flex: 1 1 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+}
+
+/* --- Qualite du moment et mesures en direct -------------------------------- */
+
+.tn-now {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 228px), 1fr));
+}
+
+.tn-stations {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}
+
+.tn-station {
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg-3);
+    min-width: 0;
+}
+
+.tn-station-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: 8px;
+}
+
+.tn-station-name {
+    font-weight: 650;
+}
+
+.tn-station-values {
+    display: flex;
+    flex-direction: column;
+}
+
+.tn-value {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 5px 0;
+    border-top: 1px solid var(--line);
+}
+
+.tn-value-label {
+    color: var(--muted);
+}
+
+.tn-value-text {
+    font-weight: 600;
+    text-align: right;
+}
+
+.tn-station .tn-metar {
+    margin-top: 6px;
+}
+
+.tn-live-note {
+    margin-bottom: 10px;
+}

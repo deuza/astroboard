@@ -1,0 +1,918 @@
+/* =============================================================================
+   Astro 1.0.0 - feuille de style commune
+
+   Theme sombre par defaut. Le mode nuit (classe "night" sur <html>) passe
+   toute la page en rouge pour preserver la vision de nuit. Toutes les couleurs
+   passent par les variables ci-dessous : une rubrique qui les utilise suit
+   les deux themes sans rien faire de plus.
+
+   Aucune information n'est portee par la couleur seule : les niveaux ont
+   toujours une forme et un libelle.
+   ========================================================================== */
+
+:root {
+    --bg: #080b12;
+    --bg-2: #0e131d;
+    --bg-3: #161d2b;
+    --line: #232c3d;
+    --line-2: #33405a;
+    --text: #e8ecf3;
+    --muted: #9aa6ba;
+    --faint: #8794aa;
+    --accent: #f2c96d;
+    --accent-2: #7cc4ff;
+    --good: #58c891;
+    --fair: #e8b84f;
+    --poor: #ef6f6c;
+    --unknown: #8793a8;
+    --sky-day: #3b6ea8;
+    --sky-civil: #2a4a7a;
+    --sky-naut: #1b2f55;
+    --sky-astro: #111d38;
+    --sky-night: #070b16;
+    --photo-tint: #ffffff;
+    --radius: 14px;
+    --gap: 14px;
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+/* Mode nuit : uniquement du rouge pur (aucune composante verte ni bleue),
+   pour menager l'adaptation de l'oeil a l'obscurite. Les niveaux ne se
+   distinguent donc plus par la teinte : ils gardent leur forme et leur
+   libelle. */
+html.night {
+    --bg: #000000;
+    --bg-2: #0a0000;
+    --bg-3: #150000;
+    --line: #330000;
+    --line-2: #520000;
+    --text: #e60000;
+    --muted: #b80000;
+    --faint: #a00000;
+    --accent: #ff0000;
+    --accent-2: #c40000;
+    --good: #ff0000;
+    --fair: #e00000;
+    --poor: #cc0000;
+    --unknown: #a00000;
+    --sky-day: #520000;
+    --sky-civil: #3a0000;
+    --sky-naut: #260000;
+    --sky-astro: #150000;
+    --sky-night: #000000;
+    --photo-tint: #ff0000;
+}
+
+/* --- Images et dessins en mode nuit ------------------------------------------
+   Une image ou un <canvas> place dans un cadre .photo est ramene a du rouge
+   pur en mode nuit : niveaux de gris, puis un voile rouge qui multiplie. Une
+   image hors cadre recoit un filtre approchant. */
+.photo {
+    position: relative;
+    display: block;
+}
+
+/* Le voile se melange avec tout ce qu'il recouvre, fond de la page compris :
+   le cadre ne doit donc pas former un groupe isole (ni isolation, ni
+   z-index, ni opacite), sans quoi les zones transparentes d'une image
+   prendraient la couleur du voile. Hors du mode nuit, il n'existe pas. */
+html.night .photo::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--photo-tint);
+    mix-blend-mode: multiply;
+    pointer-events: none;
+}
+
+html.night .photo img,
+html.night .photo canvas {
+    filter: grayscale(1) brightness(0.9);
+}
+
+html.night img:not(.photo img),
+html.night canvas:not(.photo canvas) {
+    filter: grayscale(1) sepia(1) saturate(9) hue-rotate(-50deg) brightness(0.6);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html.night {
+    /* Barres de defilement : curseur, puis piste. */
+    scrollbar-color: #520000 #000000;
+}
+
+html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 17px;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3,
+p {
+    margin: 0;
+}
+
+a {
+    color: var(--accent-2);
+}
+
+button {
+    font: inherit;
+    color: inherit;
+}
+
+img {
+    max-width: 100%;
+    height: auto;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+:focus-visible {
+    outline: 3px solid var(--accent-2);
+    outline-offset: 2px;
+}
+
+.skip {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    padding: 10px 14px;
+    background: var(--bg-3);
+    color: var(--text);
+    z-index: 20;
+}
+
+.skip:focus {
+    left: 8px;
+    top: 8px;
+}
+
+/* --- En-tete ------------------------------------------------------------- */
+
+.top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 18px;
+    padding: 14px 18px 10px;
+    max-width: 1280px;
+    margin: 0 auto;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-right: auto;
+}
+
+.brand-mark {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    overflow: hidden;
+    border-radius: 9px;
+}
+
+.brand-mark img {
+    display: block;
+}
+
+.brand h1 {
+    font-size: 1.45rem;
+    font-weight: 650;
+    letter-spacing: 0.02em;
+    line-height: 1.1;
+}
+
+.brand p {
+    color: var(--muted);
+    font-size: 0.86rem;
+}
+
+.sites {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.site-tab,
+.tool {
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 1px solid var(--line-2);
+    border-radius: 999px;
+    background: var(--bg-2);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.site-tab[aria-pressed="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #10131a;
+    font-weight: 650;
+}
+
+html.night .site-tab[aria-pressed="true"] {
+    color: #000000;
+}
+
+/* Bouton a deux lignes : un prenom ou un surnom, puis le nom du lieu. */
+.site-tab.is-named {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 20px;
+    border-radius: 24px;
+    line-height: 1.2;
+}
+
+.site-who {
+    font-weight: 650;
+}
+
+.site-place {
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 450;
+}
+
+.site-tab[aria-pressed="true"] .site-place {
+    color: inherit;
+}
+
+.tools {
+    display: flex;
+    gap: 8px;
+}
+
+.tool {
+    color: var(--muted);
+    font-size: 0.92rem;
+    padding: 8px 14px;
+}
+
+.tool[aria-pressed="true"] {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.notice {
+    max-width: 1280px;
+    margin: 0 auto 8px;
+    padding: 10px 18px;
+    color: var(--fair);
+}
+
+/* --- Barre des rubriques --------------------------------------------------- */
+
+.tabs {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    gap: 4px;
+    padding: 6px 12px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    scroll-snap-type: x proximity;
+}
+
+@media (min-width: 1280px) {
+    .tabs {
+        justify-content: center;
+    }
+}
+
+.tab {
+    flex: none;
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 10px 10px 0 0;
+    background: none;
+    color: var(--muted);
+    font-size: 1.02rem;
+    cursor: pointer;
+    scroll-snap-align: center;
+    white-space: nowrap;
+}
+
+.tab:hover {
+    color: var(--text);
+}
+
+.tab[aria-selected="true"] {
+    color: var(--text);
+    font-weight: 650;
+    border-bottom-color: var(--accent);
+    background: var(--bg-2);
+}
+
+/* --- Contenu ------------------------------------------------------------- */
+
+.panel {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 16px 14px 28px;
+    min-height: 60vh;
+}
+
+.panel[aria-busy="true"] {
+    opacity: 0.75;
+}
+
+.tab-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+}
+
+.grid {
+    display: grid;
+    gap: var(--gap);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+
+.grid-2 {
+    display: grid;
+    gap: var(--gap);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+}
+
+.card {
+    background: var(--bg-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+    min-width: 0;
+}
+
+.card-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 12px;
+    font-size: 1.08rem;
+    font-weight: 650;
+    margin-bottom: 12px;
+}
+
+.card-title .badge {
+    margin-left: auto;
+}
+
+.card h3 {
+    font-size: 0.98rem;
+    font-weight: 650;
+    color: var(--muted);
+    margin: 14px 0 6px;
+}
+
+.card.error {
+    border-color: var(--poor);
+}
+
+.error-detail {
+    margin: 10px 0 0;
+    padding: 10px;
+    overflow-x: auto;
+    background: var(--bg);
+    border-radius: 8px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    white-space: pre-wrap;
+}
+
+.empty {
+    color: var(--faint);
+    font-style: italic;
+}
+
+.note {
+    color: var(--muted);
+    font-size: 0.86rem;
+}
+
+.big {
+    font-size: 2.3rem;
+    font-weight: 650;
+    line-height: 1.05;
+}
+
+.big small {
+    font-size: 1rem;
+    font-weight: 400;
+    color: var(--muted);
+}
+
+.muted {
+    color: var(--muted);
+}
+
+/* Lignes "libelle : valeur". */
+.kv {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    padding: 7px 0;
+    border-top: 1px solid var(--line);
+}
+
+.kv:first-of-type {
+    border-top: 0;
+}
+
+.kv-label {
+    color: var(--muted);
+    flex: 1 1 9em;
+}
+
+.kv-value {
+    margin-left: auto;
+    font-weight: 600;
+    text-align: right;
+}
+
+.kv-extra {
+    flex: 1 1 100%;
+    text-align: right;
+    font-size: 0.86rem;
+    color: var(--muted);
+}
+
+/* --- Pastilles ----------------------------------------------------------- */
+
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 11px 3px 8px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Petite forme associee a un niveau (ctx.levelShape) : rond, triangle,
+   carre ou losange creux. Elle prend la couleur du texte qui l'entoure. */
+.shape {
+    width: 12px;
+    height: 12px;
+    flex: none;
+    fill: currentColor;
+    vertical-align: -1px;
+}
+
+.shape .hollow {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+}
+
+.pill-score {
+    font-weight: 400;
+}
+
+.level-good {
+    color: var(--good);
+}
+
+.level-fair {
+    color: var(--fair);
+}
+
+.level-poor {
+    color: var(--poor);
+}
+
+.level-unknown {
+    color: var(--unknown);
+}
+
+/* Pastille "source, age" : chaque valeur dit d'ou elle vient et de quand. */
+.badge {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 3px 7px;
+    font-size: 0.78rem;
+    font-weight: 400;
+    color: var(--faint);
+}
+
+.badge-source::after {
+    content: " \00b7";
+}
+
+.badge.is-missing .badge-source::after {
+    content: "";
+}
+
+.badge.is-stale {
+    color: var(--poor);
+}
+
+.badge-flag {
+    padding: 0 6px;
+    border: 1px solid currentColor;
+    border-radius: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 0.7rem;
+}
+
+/* Un bloc dont la donnee est perimee est grise, en plus d'etre signale. */
+.is-stale-block {
+    opacity: 0.6;
+}
+
+/* Le rouge sur noir est deja peu contraste : en mode nuit, le gris est plus
+   leger, et la mention "perime" fait le reste. */
+html.night .is-stale-block {
+    opacity: 0.8;
+}
+
+html .is-stale-block .is-stale-block {
+    opacity: 1;
+}
+
+/* --- Listes deroulantes ------------------------------------------------------
+   L'apparence native d'une liste garde un fond clair dans certains
+   navigateurs, mode nuit compris : elle est redessinee avec les variables du
+   theme, fleche comprise (deux degrades qui forment un chevron). */
+
+select {
+    -webkit-appearance: none;
+    appearance: none;
+    min-height: 44px;
+    padding: 8px 40px 8px 12px;
+    border: 1px solid var(--line-2);
+    border-radius: 10px;
+    background-color: var(--bg-3);
+    background-image:
+        linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+        linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: right 20px center, right 14px center;
+    background-size: 6px 6px, 6px 6px;
+    background-repeat: no-repeat;
+    color: var(--text);
+    font: inherit;
+}
+
+select option {
+    background-color: var(--bg-2);
+    color: var(--text);
+}
+
+/* --- Curseurs ---------------------------------------------------------------
+   Les curseurs natifs gardent leurs couleurs claires en mode nuit : ils sont
+   redessines ici avec les variables du theme. */
+
+input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 44px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--line-2);
+}
+
+input[type="range"]::-moz-range-track {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--line-2);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 24px;
+    height: 24px;
+    margin-top: -9px;
+    border: 2px solid var(--bg);
+    border-radius: 50%;
+    background: var(--accent);
+}
+
+input[type="range"]::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--bg);
+    border-radius: 50%;
+    background: var(--accent);
+}
+
+/* --- Tableaux -------------------------------------------------------------- */
+
+.table-wrap {
+    overflow-x: auto;
+    margin: 0 -4px;
+    padding: 0 4px;
+}
+
+table.data {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+}
+
+table.data th,
+table.data td {
+    padding: 8px 10px;
+    text-align: right;
+    border-top: 1px solid var(--line);
+    white-space: nowrap;
+}
+
+table.data th {
+    color: var(--muted);
+    font-weight: 600;
+    border-top: 0;
+}
+
+table.data th:first-child,
+table.data td:first-child {
+    text-align: left;
+}
+
+table.data tr.is-dim td {
+    color: var(--faint);
+}
+
+/* --- Dessins ------------------------------------------------------------- */
+
+.chart {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.chart text {
+    fill: var(--muted);
+    font-family: var(--font);
+    font-size: 11px;
+}
+
+.chart .axis {
+    stroke: var(--line-2);
+    stroke-width: 1;
+    fill: none;
+}
+
+.chart .grid-line {
+    stroke: var(--line);
+    stroke-width: 1;
+    fill: none;
+}
+
+.chart .curve {
+    fill: none;
+    stroke: var(--accent-2);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.chart .curve-accent {
+    stroke: var(--accent);
+}
+
+.chart .now-line {
+    stroke: var(--poor);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+}
+
+.chart .label-strong {
+    fill: var(--text);
+    font-weight: 600;
+}
+
+.legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-top: 10px;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    font-size: 0.84rem;
+}
+
+.legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.legend .swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    border: 1px solid var(--line-2);
+    flex: none;
+}
+
+/* Bande defilante horizontale : chaque element s'aligne au defilement. */
+.strip {
+    display: flex;
+    gap: var(--gap);
+    overflow-x: auto;
+    padding-bottom: 8px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+}
+
+.strip > * {
+    flex: 0 0 min(88vw, 400px);
+    scroll-snap-align: start;
+}
+
+/* --- Pied de page ---------------------------------------------------------- */
+
+.foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 24px;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 16px 18px 26px;
+    border-top: 1px solid var(--line);
+    color: var(--faint);
+    font-size: 0.86rem;
+}
+
+.foot-main,
+.foot-side {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 18px;
+}
+
+.foot-credits a {
+    display: inline-block;
+    padding: 12px 2px;
+    color: var(--muted);
+}
+
+/* La dedicace : seule sur sa ligne, au milieu, entre deux filets qui
+   s'estompent. Les filets partent d'une largeur nulle et ne prennent que la
+   place que le texte leur laisse. */
+.foot-dedication {
+    display: flex;
+    flex: 1 0 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-width: 0;
+    margin: 6px 0 12px;
+    color: var(--accent);
+    font-size: clamp(1.3rem, 6.6vw, 1.65rem);
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: center;
+}
+
+.foot-dedication::before,
+.foot-dedication::after {
+    content: "";
+    flex: 1 1 0;
+    max-width: 200px;
+    height: 1px;
+    background: linear-gradient(to right, transparent, var(--accent));
+}
+
+.foot-dedication::after {
+    background: linear-gradient(to left, transparent, var(--accent));
+}
+
+.foot-dedication-text {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.foot-heart {
+    display: inline-block;
+    flex: none;
+    line-height: 1;
+}
+
+/* Le dessin du coeur deborde un peu de sa ligne : son voile rouge aussi. */
+html.night .foot-heart::after {
+    inset: -4px;
+}
+
+.foot-logos {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+/* Les logos sombres se lisent mal sur le fond du theme : ils sont poses sur
+   une plaque claire, retiree en mode nuit pour ne pas eblouir. */
+.foot-logos .photo {
+    display: inline-block;
+    max-width: 100%;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: #dfe4ec;
+}
+
+html.night .foot-logos .photo {
+    background: transparent;
+}
+
+.foot-logos img {
+    display: block;
+    height: 30px;
+    width: auto;
+    max-width: 100%;
+    overflow: hidden;
+}
+
+/* --- Petits ecrans : lisible dehors, au telephone -------------------------- */
+
+@media (max-width: 640px) {
+    body {
+        font-size: 18px;
+    }
+
+    .top {
+        padding: 12px 12px 8px;
+    }
+
+    .panel {
+        padding: 12px 8px 24px;
+    }
+
+    .card {
+        padding: 14px 12px;
+    }
+
+    .brand p {
+        display: none;
+    }
+
+    .tool {
+        padding: 8px 12px;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .strip {
+        scroll-behavior: smooth;
+    }
+}
+
+/* Sur telephone, un dessin est reduit a la largeur de l'ecran : ses textes sont
+   agrandis d'autant, pour rester lisibles dehors. */
+@media (max-width: 600px) {
+    .chart text {
+        font-size: 13px;
+    }
+}

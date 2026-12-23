@@ -1,0 +1,415 @@
+/* =============================================================================
+   Astro 1.0.0 - rubrique "Agenda"
+
+   Les couleurs propres aux dessins d'eclipses sont declarees ici pour les
+   deux themes. Dans les dessins, rien ne repose sur la couleur seule : la
+   legende nomme chaque disque, et les nombres sont repris en toutes lettres.
+   ========================================================================== */
+
+:root {
+    --ag-sun: #f2c96d;
+    --ag-new-moon: #05070c;
+    --ag-moon: #d5dbe6;
+    --ag-umbra: #5a2014;
+    --ag-penumbra: #5d6b85;
+    --ag-ground: #161d2b;
+}
+
+html.night {
+    --ag-sun: #ff0000;
+    --ag-new-moon: #000000;
+    --ag-moon: #c20000;
+    --ag-umbra: #2a0000;
+    --ag-penumbra: #6b0000;
+    --ag-ground: #160000;
+}
+
+/* --- Pictogrammes ---------------------------------------------------------- */
+
+.ag-icon {
+    width: 22px;
+    height: 22px;
+    flex: none;
+}
+
+.ag-icon .ag-stroke {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.ag-icon .ag-fill {
+    fill: currentColor;
+    stroke: none;
+}
+
+/* --- Fiches des eclipses ---------------------------------------------------- */
+
+.ag-hint {
+    margin-bottom: 10px;
+}
+
+/* Chaque fiche garde sa hauteur propre au lieu de s'etirer sur la plus haute. */
+.ag-strip {
+    align-items: flex-start;
+}
+
+.ag-fiche {
+    background: var(--bg-3);
+}
+
+.ag-fiche:focus-visible {
+    outline: 3px solid var(--accent-2);
+    outline-offset: -3px;
+}
+
+.ag-fiche-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 !important;
+    color: var(--text) !important;
+    font-size: 1.05rem !important;
+}
+
+.ag-fiche-date {
+    margin: 2px 0 8px;
+    color: var(--accent);
+    font-weight: 650;
+}
+
+.ag-figure {
+    margin: 0 0 10px;
+    text-align: center;
+}
+
+.ag-disc {
+    display: block;
+    width: min(100%, 200px);
+    height: auto;
+    margin: 0 auto 4px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--sky-night);
+}
+
+.ag-sun {
+    fill: var(--ag-sun);
+    background-color: var(--ag-sun);
+}
+
+.ag-newmoon {
+    fill: var(--ag-new-moon);
+    stroke: var(--line-2);
+    stroke-width: 1.2;
+    background-color: var(--ag-new-moon);
+}
+
+.ag-moon {
+    fill: var(--ag-moon);
+    background-color: var(--ag-moon);
+}
+
+.ag-moon-rim {
+    fill: none;
+    stroke: var(--line-2);
+    stroke-width: 1;
+}
+
+.ag-umbra {
+    fill: var(--ag-umbra);
+    fill-opacity: 0.92;
+    background-color: var(--ag-umbra);
+}
+
+.ag-penumbra {
+    fill: var(--ag-penumbra);
+    fill-opacity: 0.45;
+}
+
+/* Carre de legende de la penombre : meme teinte que sur le disque. */
+.ag-penumbra-swatch {
+    background-color: var(--ag-penumbra);
+}
+
+.ag-umbra-edge {
+    fill: none;
+    stroke: var(--ag-umbra);
+    stroke-width: 1.2;
+    stroke-dasharray: 4 3;
+}
+
+.ag-penumbra-edge {
+    fill: none;
+    stroke: var(--ag-penumbra);
+    stroke-width: 1;
+    stroke-dasharray: 2 4;
+}
+
+.ag-ground {
+    fill: var(--ag-ground);
+}
+
+.ag-horizon {
+    stroke: var(--muted);
+    stroke-width: 1.5;
+}
+
+.ag-disc-label {
+    fill: var(--muted);
+    font-family: var(--font);
+    font-size: 11px;
+}
+
+.ag-legend {
+    justify-content: center;
+    margin-top: 6px;
+}
+
+.ag-big {
+    margin: 4px 0 8px;
+    color: var(--muted);
+}
+
+.ag-big .big {
+    color: var(--text);
+}
+
+/* Colonnes de largeur fixe : un libelle long passe a la ligne au lieu de
+   pousser le tableau hors de la fiche. */
+table.ag-steps {
+    table-layout: fixed;
+    font-size: 0.92rem;
+}
+
+table.ag-steps th,
+table.ag-steps td {
+    padding: 6px 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+table.ag-steps th:first-child {
+    width: 40%;
+}
+
+table.ag-steps th:nth-child(2) {
+    width: 28%;
+}
+
+/* L'heure ne se coupe pas, meme avec son suffixe AM ou PM. */
+table.ag-steps td:nth-child(2) {
+    white-space: nowrap;
+}
+
+.ag-steps th[scope="row"] {
+    font-weight: 400;
+    color: var(--text);
+}
+
+.ag-fiche .note {
+    margin-top: 8px;
+}
+
+.ag-warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 10px;
+    border: 1px solid var(--fair);
+    border-radius: 10px;
+    color: var(--fair);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+/* --- Agenda ------------------------------------------------------------------ */
+
+.ag-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.ag-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 6px 14px 6px 10px;
+    border: 1px dashed var(--line-2);
+    border-radius: 999px;
+    background: none;
+    color: var(--faint);
+    cursor: pointer;
+}
+
+/* Categorie affichee : trait plein, texte clair et coche. La difference ne
+   tient pas qu'a la couleur. */
+.ag-filter[aria-pressed="true"] {
+    border-style: solid;
+    border-color: var(--accent);
+    background: var(--bg-3);
+    color: var(--text);
+    font-weight: 600;
+}
+
+/* Coche dessinee en CSS : deux bords d'un rectangle tourne de 45 degres. */
+.ag-filter[aria-pressed="true"]::after {
+    content: "";
+    width: 6px;
+    height: 11px;
+    margin: -3px 3px 0 2px;
+    border: solid var(--accent);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.ag-month-title {
+    position: sticky;
+    top: 56px;
+    z-index: 1;
+    margin: 14px -4px 0 !important;
+    padding: 6px 4px;
+    border-bottom: 1px solid var(--line-2);
+    background: var(--bg-2);
+    color: var(--accent) !important;
+    font-size: 1.02rem !important;
+}
+
+.ag-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ag-ev {
+    display: grid;
+    grid-template-columns: 24px minmax(6.2em, 7.6em) 1fr;
+    align-items: start;
+    gap: 4px 10px;
+    padding: 9px 0;
+    border-top: 1px solid var(--line);
+}
+
+.ag-ev:first-child {
+    border-top: 0;
+}
+
+.ag-ev-icon {
+    display: inline-flex;
+    padding-top: 1px;
+    color: var(--accent-2);
+}
+
+.ag-when {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.3;
+}
+
+.ag-day {
+    font-weight: 600;
+}
+
+.ag-time {
+    color: var(--muted);
+}
+
+.ag-tag {
+    align-self: flex-start;
+    margin-top: 2px;
+    padding: 0 6px;
+    border: 1px solid currentColor;
+    border-radius: 6px;
+    color: var(--accent);
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.ag-what {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+}
+
+.ag-label {
+    font-weight: 600;
+}
+
+.ag-detail {
+    color: var(--muted);
+    font-size: 0.92rem;
+}
+
+.ag-ev.is-past .ag-label,
+.ag-ev.is-past .ag-day,
+.ag-ev.is-past .ag-ev-icon {
+    color: var(--faint);
+}
+
+.ag-ev.is-past .ag-tag {
+    color: var(--faint);
+}
+
+.ag-open {
+    min-height: 44px;
+    margin-top: 4px;
+    padding: 6px 14px;
+    border: 1px solid var(--line-2);
+    border-radius: 999px;
+    background: var(--bg-3);
+    color: var(--accent-2);
+    cursor: pointer;
+}
+
+.ag-more {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 14px;
+    padding: 8px 16px;
+    border: 1px solid var(--line-2);
+    border-radius: 999px;
+    background: var(--bg-3);
+    color: var(--accent-2);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ag-transit {
+    display: grid;
+    grid-template-columns: 24px 1fr;
+    gap: 4px 10px;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line-2);
+}
+
+.ag-transit p {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.ag-note {
+    padding: 0 4px;
+}
+
+@media (max-width: 640px) {
+    .ag-ev {
+        grid-template-columns: 22px minmax(5.4em, 6.4em) 1fr;
+        gap: 4px 8px;
+    }
+
+    .ag-month-title {
+        top: 54px;
+    }
+}

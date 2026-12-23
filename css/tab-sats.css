@@ -1,0 +1,586 @@
+/* =============================================================================
+   Astro 1.0.0 - rubrique "Satellites"
+   ========================================================================== */
+
+:root {
+    --sa-sea: #0a1626;
+    --sa-land: #24364f;
+    --sa-night: #000000;
+}
+
+html.night {
+    --sa-sea: #000000;
+    --sa-land: #3c0000;
+    --sa-night: #000000;
+}
+
+/* Pictogrammes : la forme designe le satellite, la couleur n'ajoute rien. */
+.sa-shape {
+    flex: none;
+    fill: currentColor;
+}
+
+.sa-site-shape {
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+}
+
+/* --- Prochain passage ------------------------------------------------------ */
+
+.sa-next {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.5fr);
+    gap: 14px 26px;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.sa-next-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1.15rem;
+    font-weight: 650;
+}
+
+.sa-next-when {
+    margin: 6px 0;
+    white-space: nowrap;
+}
+
+.sa-next-when small {
+    white-space: normal;
+}
+
+.sa-countdown {
+    color: var(--accent);
+    font-size: 1.2rem;
+    font-weight: 650;
+}
+
+.sa-next-rows {
+    min-width: 0;
+}
+
+/* --- Trace d'un passage dans le ciel --------------------------------------- */
+
+.chart.sa-plot {
+    max-width: 100%;
+    flex: none;
+}
+
+.sa-plot-horizon {
+    fill: var(--sky-night);
+    stroke: var(--line-2);
+    stroke-width: 1.2;
+}
+
+.sa-plot-arc {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.sa-plot-start {
+    fill: var(--bg);
+    stroke: var(--accent);
+    stroke-width: 2;
+}
+
+.sa-plot-arrow {
+    fill: var(--accent);
+    stroke: var(--accent);
+    stroke-width: 1;
+    stroke-linejoin: round;
+}
+
+.sa-plot-missing {
+    max-width: 16em;
+}
+
+/* --- Frise des dix jours --------------------------------------------------- */
+
+.sa-frise {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.sa-frise-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px 14px;
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+}
+
+.sa-frise-day {
+    flex: 0 0 7.2em;
+    padding-top: 10px;
+    font-weight: 650;
+}
+
+.sa-frise-none {
+    padding-top: 10px;
+    color: var(--faint);
+    font-style: italic;
+}
+
+.sa-frise-row.is-empty .sa-frise-day {
+    color: var(--muted);
+    font-weight: 400;
+}
+
+.sa-frise-half {
+    display: flex;
+    flex: 1 1 210px;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+}
+
+.sa-frise-label {
+    flex: 0 0 3.6em;
+    padding-top: 11px;
+    color: var(--muted);
+    font-size: 0.84rem;
+}
+
+.sa-frise-cell {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+}
+
+.sa-frise-nothing {
+    padding-top: 10px;
+    color: var(--faint);
+    font-size: 0.9rem;
+}
+
+.sa-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 6px 11px;
+    border: 1px solid var(--line-2);
+    border-radius: 10px;
+    background: var(--bg-3);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.sa-chip-time {
+    font-weight: 650;
+}
+
+.sa-chip-alt {
+    color: var(--muted);
+}
+
+.sa-chip.is-next {
+    border-color: var(--accent);
+    border-width: 2px;
+}
+
+.sa-chip-tag {
+    padding: 0 6px;
+    border: 1px solid currentColor;
+    border-radius: 6px;
+    color: var(--accent);
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+/* --- Fiches des passages --------------------------------------------------- */
+
+.sa-day {
+    border-top: 1px solid var(--line);
+}
+
+/* Le triangle natif du navigateur reste le signe "ouvrir, refermer". */
+.sa-day-title {
+    display: list-item;
+    padding: 12px 2px;
+    cursor: pointer;
+    font-size: 1.02rem;
+    font-weight: 650;
+}
+
+.sa-day-name {
+    margin-right: 12px;
+}
+
+.sa-day-count {
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-weight: 400;
+}
+
+.sa-pass-list {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+    margin-bottom: 14px;
+}
+
+.sa-pass {
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg-3);
+    min-width: 0;
+    scroll-margin-top: 70px;
+}
+
+.sa-pass.is-selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+}
+
+.sa-pass-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 6px;
+    font-size: 1.02rem;
+    font-weight: 650;
+}
+
+.sa-pass-time {
+    margin-left: auto;
+}
+
+/* Le trace et les mesures se rangent l'un sous l'autre quand la place manque,
+   notamment quand un message remplace le trace. */
+.sa-pass-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    margin-bottom: 6px;
+}
+
+.sa-pass-facts {
+    flex: 1 1 9em;
+    min-width: 0;
+}
+
+.chart.sa-plot {
+    width: 124px;
+}
+
+.sa-next .chart.sa-plot {
+    width: 150px;
+}
+
+/* Etapes d'un passage : heure, direction, hauteur. */
+.sa-steps {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+}
+
+.sa-steps th,
+.sa-steps td {
+    padding: 5px 6px;
+    border-top: 1px solid var(--line);
+    text-align: right;
+    white-space: nowrap;
+}
+
+.sa-steps thead th,
+.sa-steps thead td {
+    border-top: 0;
+    color: var(--faint);
+    font-size: 0.8rem;
+    font-weight: 400;
+}
+
+.sa-steps tbody th {
+    padding-left: 0;
+    color: var(--muted);
+    font-weight: 400;
+    text-align: left;
+    white-space: normal;
+}
+
+.sa-steps tbody td {
+    font-weight: 600;
+}
+
+/* Une direction peut passer a la ligne : sans orbite, elle s'etend sur trois
+   ou quatre mots, et c'est elle qui ferait deborder le tableau. */
+.sa-steps tbody td:nth-child(3) {
+    white-space: normal;
+}
+
+.sa-steps td:last-child,
+.sa-steps th:last-child {
+    padding-right: 0;
+}
+
+.sa-pass .note,
+.sa-next-rows .note {
+    margin-top: 6px;
+}
+
+/* --- Carte du monde -------------------------------------------------------- */
+
+.sa-map {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+
+.sa-map-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.sa-sea {
+    fill: var(--sa-sea);
+}
+
+.sa-land {
+    fill: var(--sa-land);
+    stroke: var(--line-2);
+    stroke-width: 0.5px;
+    vector-effect: non-scaling-stroke;
+}
+
+.sa-graticule {
+    stroke: var(--line);
+    stroke-width: 0.6px;
+    vector-effect: non-scaling-stroke;
+}
+
+.sa-night {
+    fill: var(--sa-night);
+    fill-opacity: 0.5;
+}
+
+.sa-sun {
+    fill: var(--accent);
+    stroke: var(--bg);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+}
+
+.sa-track {
+    fill: none;
+    stroke: var(--accent-2);
+    stroke-width: 2px;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.sa-track-next {
+    stroke-dasharray: 6 5;
+}
+
+.sa-foot {
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 1.4px;
+    stroke-dasharray: 1 4;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+}
+
+/* Reperes poses sur la carte : leur taille ne depend pas de celle du dessin. */
+.sa-pins {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.sa-pin {
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
+}
+
+.sa-pin .sa-shape {
+    display: block;
+    fill: var(--accent);
+    stroke: var(--bg);
+    stroke-width: 1.5;
+}
+
+.sa-pin .sa-site-shape {
+    display: block;
+    stroke: var(--text);
+}
+
+.sa-pin-label {
+    position: absolute;
+    top: 50%;
+    left: 100%;
+    margin-left: 4px;
+    padding: 0 5px;
+    border-radius: 5px;
+    background: var(--bg-2);
+    color: var(--text);
+    font-size: 0.78rem;
+    line-height: 1.5;
+    white-space: nowrap;
+    transform: translateY(-50%);
+}
+
+.sa-pin.is-left .sa-pin-label {
+    right: 100%;
+    left: auto;
+    margin-right: 4px;
+    margin-left: 0;
+}
+
+.sa-sample {
+    flex: none;
+    width: 26px;
+    height: 10px;
+}
+
+.sa-sample .sa-track,
+.sa-sample .sa-foot {
+    vector-effect: none;
+}
+
+.sa-night-swatch {
+    background: var(--sa-night);
+}
+
+.legend .sa-sun-swatch {
+    border-radius: 50%;
+    background: var(--accent);
+}
+
+.sa-live-list {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+    margin: 14px 0 10px;
+}
+
+.sa-live {
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg-3);
+    min-width: 0;
+}
+
+.card h3.sa-live-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 6px;
+    color: var(--text);
+    font-size: 1.02rem;
+}
+
+.sa-warning {
+    margin-top: 8px;
+    color: var(--fair);
+}
+
+.sa-warning .shape {
+    width: 12px;
+    height: 12px;
+    fill: currentColor;
+    vertical-align: -1px;
+}
+
+/* --- Petits ecrans ----------------------------------------------------------- */
+
+@media (max-width: 760px) {
+    /* Le trace passe sous l'heure des que les deux ne tiennent plus cote a
+       cote : une heure anglaise prend plus de place qu'une heure francaise. */
+    .sa-next {
+        display: flex;
+        flex-wrap: wrap;
+    }
+
+    .sa-next-main {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .sa-next-when {
+        font-size: 1.9rem;
+    }
+
+    .sa-next-when small {
+        display: block;
+        margin-top: 4px;
+    }
+
+    .sa-next-rows {
+        flex: 1 1 100%;
+    }
+
+    .sa-frise-day {
+        flex: 1 0 100%;
+        padding-top: 2px;
+    }
+
+    /* "Matin" et "Soir" passent au-dessus de leurs passages : deux passages
+       tiennent alors cote a cote sur un telephone. */
+    .sa-frise-half {
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .sa-frise-label {
+        flex: none;
+        padding-top: 0;
+    }
+
+    .sa-frise-nothing {
+        padding-top: 0;
+    }
+
+    .sa-chip {
+        gap: 6px;
+        padding: 6px 8px;
+    }
+}
+
+/* Tres petits telephones : les heures anglaises, avec AM ou PM, sont longues. */
+@media (max-width: 345px) {
+    .sa-steps {
+        font-size: 0.86rem;
+    }
+
+    .sa-steps th,
+    .sa-steps td {
+        padding: 5px 4px;
+    }
+
+    .sa-chip {
+        gap: 4px;
+        padding: 6px;
+    }
+}
+
+/* Un nom de satellite tres long se coupe au lieu de faire deborder la page.
+   Les noms seulement : etendue a toute la rubrique, cette regle laissait les
+   tableaux couper leurs titres lettre par lettre sur un telephone. */
+.sa-next-name,
+.sa-pass-name,
+.sa-chip-name,
+.sa-live-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}

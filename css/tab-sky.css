@@ -1,0 +1,554 @@
+/* =============================================================================
+   Astro 1.0.0 - rubrique "Ciel"
+
+   La carte superpose un <canvas> (fond, etoiles, lignes de constellations) et
+   un dessin SVG (noms, reperes, zones tactiles). Le canvas est peint avec les
+   couleurs du theme sombre ; en mode nuit, le filtre rouge de la feuille
+   commune s'y applique tout seul. Le SVG, lui, suit les variables du theme.
+   ========================================================================== */
+
+/* --- Disposition ------------------------------------------------------------ */
+
+/* Au telephone : l'heure, la carte, les autres reglages, puis la fiche. Sur
+   grand ecran, la carte occupe la gauche et tout le reste la droite. */
+.sk-layout {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "time" "map" "options" "side";
+}
+
+.sk-timebox {
+    grid-area: time;
+    min-width: 0;
+}
+
+.sk-options {
+    grid-area: options;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.sk-mapwrap {
+    grid-area: map;
+    min-width: 0;
+}
+
+.sk-side {
+    grid-area: side;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+@media (min-width: 1020px) {
+    .sk-layout {
+        grid-template-columns: minmax(0, 700px) minmax(300px, 1fr);
+        grid-template-rows: auto auto 1fr;
+        grid-template-areas: "map time" "map options" "map side";
+        align-items: start;
+    }
+}
+
+/* --- Reglages ------------------------------------------------------------- */
+
+.sk-time {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg-3);
+}
+
+.sk-time-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+}
+
+.sk-time-now {
+    font-size: 1.3rem;
+    font-weight: 650;
+}
+
+.sk-time-buttons,
+.sk-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.sk-time-ends {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 0.86rem;
+}
+
+.sk-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid var(--line-2);
+    border-radius: 10px;
+    background: var(--bg-2);
+    cursor: pointer;
+}
+
+/* Un bouton enfonce se reconnait a son trait epais, pas a sa seule couleur. */
+.sk-btn[aria-pressed="true"] {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 2px var(--accent);
+    font-weight: 650;
+}
+
+.sk-slider {
+    width: 100%;
+    height: 44px;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.sk-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.sk-field label,
+.sk-field-label {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+/* Le dessin de la liste (fond, fleche) vient de la regle commune "select"
+   d'astro.css. */
+.sk-select {
+    max-width: 100%;
+    background-color: var(--bg-2);
+}
+
+/* --- Carte ---------------------------------------------------------------- */
+
+.sk-mapbox {
+    position: relative;
+    width: 100%;
+    max-width: 700px;
+    aspect-ratio: 1;
+    margin: 0 auto;
+}
+
+.sk-canvas,
+.sk-overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.sk-overlay text {
+    font-family: var(--font);
+    /* Lisere de la couleur du fond : le nom reste lisible sur les etoiles. */
+    paint-order: stroke;
+    stroke: var(--bg);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+}
+
+.sk-horizon {
+    fill: none;
+    stroke: var(--line-2);
+    stroke-width: 1.5;
+}
+
+.sk-cardinal {
+    fill: var(--text);
+    font-size: 14px;
+    font-weight: 700;
+    stroke: none;
+}
+
+.sk-ring-label {
+    fill: var(--faint);
+    font-size: 10px;
+}
+
+.sk-minalt {
+    fill: none;
+    stroke: var(--fair);
+    stroke-width: 1.2;
+    stroke-dasharray: 5 4;
+}
+
+.sk-minalt-label {
+    fill: var(--fair);
+    font-size: 10.5px;
+}
+
+.sk-con-name {
+    fill: var(--muted);
+    letter-spacing: 0.06em;
+    stroke-width: 2.5px;
+}
+
+.sk-label {
+    fill: var(--text);
+    font-size: 12px;
+}
+
+.sk-label-body {
+    font-weight: 650;
+    fill: var(--accent);
+}
+
+.sk-label-dso {
+    fill: var(--accent-2);
+}
+
+.sk-label-sat {
+    fill: var(--good);
+}
+
+.sk-label-star {
+    fill: var(--text);
+    font-size: 11px;
+}
+
+.sk-planet,
+.sk-sun {
+    fill: var(--bg);
+    stroke: var(--accent);
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+}
+
+.sk-sun circle {
+    fill: var(--accent);
+}
+
+.sk-dso {
+    fill: none;
+    stroke: var(--accent-2);
+    stroke-width: 1.5;
+}
+
+.sk-dotted {
+    stroke-dasharray: 2.2 2.2;
+}
+
+.sk-moon-dark {
+    fill: var(--bg-3);
+    stroke: var(--muted);
+    stroke-width: 1;
+}
+
+.sk-moon-lit {
+    fill: var(--text);
+    stroke: none;
+}
+
+.sk-sat-path {
+    fill: none;
+    stroke: var(--good);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+}
+
+.sk-sat-arrow,
+.sk-sat-start {
+    fill: var(--good);
+    stroke: none;
+}
+
+.sk-sat-now {
+    fill: var(--bg);
+    stroke: var(--good);
+    stroke-width: 2.5;
+}
+
+.sk-item {
+    cursor: pointer;
+}
+
+.sk-hit {
+    fill: transparent;
+    stroke: none;
+    pointer-events: all;
+}
+
+.sk-item:focus {
+    outline: none;
+}
+
+.sk-item:focus-visible .sk-hit {
+    stroke: var(--accent-2);
+    stroke-width: 2;
+}
+
+.sk-ring {
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 1.6;
+    stroke-dasharray: 4 3;
+}
+
+.sk-item.is-selected .sk-label {
+    font-weight: 700;
+}
+
+/* --- Notes, fiche, legende ------------------------------------------------- */
+
+.sk-notes {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.sk-detail {
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg-3);
+}
+
+.sk-detail-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 4px;
+}
+
+.card h3.sk-detail-title {
+    margin: 0;
+    color: var(--text);
+    font-size: 1.1rem;
+}
+
+.sk-detail .kv-value {
+    max-width: 100%;
+}
+
+.sk-legend {
+    margin-top: 0;
+}
+
+.sk-sample {
+    width: 26px;
+    height: 20px;
+    flex: none;
+    overflow: visible;
+}
+
+.sk-sample-star {
+    fill: var(--text);
+}
+
+.sk-sample-line {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.2;
+}
+
+svg.sk-sample.sk-planet,
+svg.sk-sample.sk-dso {
+    overflow: visible;
+}
+
+/* --- Courbes de hauteur ----------------------------------------------------- */
+
+.sk-curves {
+    width: 100%;
+    min-height: 120px;
+}
+
+.sk-band {
+    stroke: none;
+}
+
+.sk-band-day {
+    fill: var(--sky-civil);
+    background-color: var(--sky-civil);
+}
+
+.sk-band-naut {
+    fill: var(--sky-naut);
+    background-color: var(--sky-naut);
+}
+
+.sk-band-astro {
+    fill: var(--sky-astro);
+    background-color: var(--sky-astro);
+}
+
+.sk-band-night {
+    fill: var(--sky-night);
+    background-color: var(--sky-night);
+}
+
+.chart .sk-curve {
+    stroke-width: 1.8;
+}
+
+.chart .sk-curve-moon {
+    stroke: var(--text);
+    stroke-width: 2.6;
+}
+
+.chart .sk-curve-planet {
+    stroke: var(--accent);
+}
+
+.chart .sk-curve-dso {
+    stroke: var(--accent-2);
+}
+
+.chart .sk-curve.is-selected {
+    stroke-width: 3.4;
+}
+
+.chart .sk-curve-label {
+    fill: var(--text);
+    font-size: 11px;
+    paint-order: stroke;
+    stroke: var(--bg);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+}
+
+.sk-mapline {
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 1.4;
+    stroke-dasharray: 1 3;
+    stroke-linecap: round;
+}
+
+.sk-mapline-head {
+    fill: var(--text);
+}
+
+.sk-chart-hit {
+    fill: transparent;
+    pointer-events: all;
+    cursor: pointer;
+}
+
+/* Echantillons de trace de la legende. */
+.legend .sk-sample .curve,
+.legend .sk-sample .now-line,
+.legend .sk-sample .sk-minalt,
+.legend .sk-sample .sk-mapline {
+    fill: none;
+}
+
+.legend .sk-sample .curve {
+    stroke: var(--accent-2);
+    stroke-width: 2;
+}
+
+.legend .sk-sample .sk-curve-moon {
+    stroke: var(--text);
+    stroke-width: 2.6;
+}
+
+.legend .sk-sample .sk-curve-planet {
+    stroke: var(--accent);
+}
+
+.legend .sk-sample .now-line {
+    stroke: var(--poor);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+}
+
+/* --- Cibles du soir ------------------------------------------------------- */
+
+.sk-targets .sk-field {
+    margin-bottom: 8px;
+}
+
+.sk-targets .table-wrap {
+    margin-top: 10px;
+}
+
+table.sk-table td {
+    vertical-align: top;
+}
+
+table.sk-table td.sk-target-name {
+    min-width: 9.5em;
+    white-space: normal;
+}
+
+.sk-target-btn {
+    display: block;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: var(--accent-2);
+    font-weight: 650;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.sk-target-sub {
+    display: block;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 400;
+    white-space: normal;
+}
+
+/* La ligne de l'astre dont la fiche est ouverte : un filet a gauche. */
+table.sk-table tr.is-selected td {
+    background: var(--bg-3);
+}
+
+table.sk-table tr.is-selected td:first-child {
+    box-shadow: inset 4px 0 0 var(--accent);
+    padding-left: 12px;
+}
+
+/* Ecran etroit : les colonnes "hauteur" et "Lune" se replient sous l'heure,
+   pour que le tableau tienne sans defilement. */
+.sk-narrow {
+    display: none;
+}
+
+@media (max-width: 640px) {
+    .sk-wide {
+        display: none;
+    }
+
+    .sk-narrow {
+        display: block;
+    }
+
+    table.sk-table th,
+    table.sk-table td {
+        padding: 8px 6px;
+    }
+}
+
+/* Telephone : textes agrandis, le dessin y est reduit. */
+@media (max-width: 600px) {
+    .sk-overlay .sk-con-name,
+    .sk-overlay .sk-ring-label,
+    .sk-overlay .sk-minalt-label {
+        font-size: 11.5px;
+    }
+}

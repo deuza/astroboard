@@ -1,0 +1,23 @@
+# /etc/cron.d/astro - collecte des donnees du tableau de bord Astro
+#
+# Une seule ligne suffit, quel que soit le nombre de sites d'observation :
+# toutes les cinq minutes, astro-fetch rafraichit les sources arrivees a
+# echeance, chacune a sa frequence (10 minutes pour les mesures au sol, 1 jour
+# pour les geocroiseurs). Les minutes sont decalees de deux pour ne pas
+# solliciter les services a l'heure ronde.
+#
+# Installation :
+#   install -m 644 -o root -g root astro.cron /etc/cron.d/astro
+# Le fichier installe doit appartenir a root, n'etre modifiable que par lui,
+# et son nom ne doit contenir aucun point : sinon cron l'ignore.
+#
+# Sous cron, astro-fetch ne dit rien quand tout va bien. Un echec est note une
+# fois dans le journal systeme, son retablissement aussi :
+#   journalctl -t astro-fetch
+# Une configuration invalide, elle, est signalee a chaque passage tant qu'elle
+# n'est pas corrigee : rien n'est collecte pendant ce temps.
+# L'etat courant de chaque source se lit a tout moment :
+#   runuser -u www-data -- astro-fetch status
+#
+# m      h dom mon dow utilisateur commande
+2-59/5   * *   *   *   www-data    /usr/local/bin/astro-fetch auto

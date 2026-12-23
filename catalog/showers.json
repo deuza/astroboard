@@ -1,0 +1,27 @@
+{
+"schema": 1,
+"source": "International Meteor Organization, 2027 Meteor Shower Calendar (IMO INFO 3-26), edited by Jürgen Rendtel, Table 5: Working List of Visual Meteor Showers. https://imo.net/files/meteor-shower/cal2027.pdf",
+"edition": 2027,
+"equinox": "J2000.0",
+"fields": {"code": "IAU three-letter code", "iau": "IAU shower number", "sol": "solar longitude of the maximum, degrees, equinox J2000.0", "ra": "radiant right ascension at maximum, degrees", "dec": "radiant declination at maximum, degrees", "v": "atmospheric entry velocity, km/s", "r": "population index", "zhr": "zenithal hourly rate at maximum", "zhr_plus": "true when the calendar prints the rate with a plus sign: higher rates occur in some years", "from": "start of activity, month-day", "to": "end of activity, month-day", "max": "date of maximum in the 2027 edition, month-day; for another year, derive it from sol", "uncertain": "true when the calendar gives the maximum only as a reference date for the radiant"},
+"showers": [
+{"code":"QUA","iau":10,"fr":"Quadrantides","en":"Quadrantids","sol":283.15,"ra":230,"dec":49,"v":41,"r":2.1,"zhr":80,"zhr_plus":true,"from":"12-28","to":"01-12","max":"01-04"},
+{"code":"ACE","iau":102,"fr":"Alpha Centaurides","en":"Alpha Centaurids","sol":319.4,"ra":211,"dec":-58,"v":58,"r":2.0,"zhr":6,"from":"01-31","to":"02-20","max":"02-08"},
+{"code":"LYR","iau":6,"fr":"Lyrides","en":"Lyrids","sol":32.32,"ra":271,"dec":34,"v":49,"r":2.1,"zhr":18,"from":"04-14","to":"04-30","max":"04-23"},
+{"code":"ETA","iau":31,"fr":"Êta Aquarides","en":"Eta Aquariids","sol":45.5,"ra":338,"dec":-1,"v":66,"r":2.4,"zhr":50,"from":"04-19","to":"05-28","max":"05-06"},
+{"code":"CAP","iau":1,"fr":"Alpha Capricornides","en":"Alpha Capricornids","sol":128,"ra":307,"dec":-10,"v":23,"r":2.5,"zhr":5,"from":"07-03","to":"08-15","max":"07-31"},
+{"code":"SDA","iau":5,"fr":"Delta Aquarides du Sud","en":"Southern Delta Aquariids","sol":128,"ra":340,"dec":-16,"v":41,"r":2.5,"zhr":25,"from":"07-12","to":"08-23","max":"07-31"},
+{"code":"PER","iau":7,"fr":"Perséides","en":"Perseids","sol":140.0,"ra":48,"dec":58,"v":59,"r":2.2,"zhr":110,"zhr_plus":true,"from":"07-17","to":"08-24","max":"08-13"},
+{"code":"AUR","iau":206,"fr":"Aurigides","en":"Aurigids","sol":158.6,"ra":91,"dec":39,"v":66,"r":2.5,"zhr":6,"from":"08-28","to":"09-05","max":"09-01"},
+{"code":"SPE","iau":208,"fr":"Epsilon Perséides de septembre","en":"September Epsilon Perseids","sol":166.7,"ra":48,"dec":40,"v":64,"r":2.5,"zhr":8,"from":"09-05","to":"09-21","max":"09-10"},
+{"code":"DRA","iau":9,"fr":"Draconides","en":"Draconids","sol":195.4,"ra":263,"dec":56,"v":20,"r":2.6,"zhr":5,"from":"10-06","to":"10-10","max":"10-09"},
+{"code":"ORI","iau":8,"fr":"Orionides","en":"Orionids","sol":208,"ra":95,"dec":16,"v":66,"r":2.5,"zhr":20,"from":"10-02","to":"11-07","max":"10-22"},
+{"code":"STA","iau":2,"fr":"Taurides du Sud","en":"Southern Taurids","sol":223,"ra":52,"dec":15,"v":27,"r":2.3,"zhr":7,"from":"09-20","to":"11-20","max":"11-06"},
+{"code":"NTA","iau":17,"fr":"Taurides du Nord","en":"Northern Taurids","sol":230,"ra":58,"dec":22,"v":29,"r":2.3,"zhr":5,"from":"10-20","to":"12-10","max":"11-13"},
+{"code":"LEO","iau":13,"fr":"Léonides","en":"Leonids","sol":235.27,"ra":152,"dec":22,"v":71,"r":2.5,"zhr":15,"zhr_plus":true,"from":"11-06","to":"11-30","max":"11-18"},
+{"code":"PUP","iau":301,"fr":"Puppides-Vélides","en":"Puppid-Velids","sol":255,"ra":123,"dec":-45,"v":44,"r":2.9,"zhr":10,"uncertain":true,"from":"12-01","to":"12-15","max":"12-07"},
+{"code":"HYD","iau":16,"fr":"Sigma Hydrides","en":"Sigma Hydrids","sol":257,"ra":125,"dec":2,"v":58,"r":3.0,"zhr":7,"from":"12-03","to":"12-20","max":"12-09"},
+{"code":"GEM","iau":4,"fr":"Géminides","en":"Geminids","sol":262.2,"ra":112,"dec":33,"v":35,"r":2.6,"zhr":150,"from":"12-04","to":"12-20","max":"12-14"},
+{"code":"URS","iau":15,"fr":"Ursides","en":"Ursids","sol":270.7,"ra":217,"dec":76,"v":33,"r":2.8,"zhr":10,"from":"12-17","to":"12-26","max":"12-23"}
+]
+}

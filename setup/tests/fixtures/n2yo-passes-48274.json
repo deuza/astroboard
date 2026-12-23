@@ -1,0 +1,1 @@
+{"info":{"satid":48274,"satname":"CSS (TIANHE-1)","transactionscount":4,"passescount":1},"passes":[{"startAz":250.0,"startAzCompass":"WSW","startEl":0.2,"startUTC":1798040000,"maxAz":180.0,"maxAzCompass":"S","maxEl":30.0,"maxUTC":1798040290,"endAz":105.0,"endAzCompass":"ESE","endEl":0.4,"endUTC":1798040580,"mag":100000,"duration":580,"startVisibility":1798040000}]}

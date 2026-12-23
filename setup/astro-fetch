@@ -1,0 +1,2804 @@
+#!/bin/sh
+# =============================================================================
+# astro-fetch - collecte des donnees externes du tableau de bord Astro
+#
+# Version : 1.0.0
+# Licence : CC0 1.0 (domaine public). Les donnees rapatriees gardent la leur,
+#           voyez CREDITS.md.
+#
+# Role
+#   Ce script est le seul composant du projet qui parle a l'exterieur. Il
+#   rapatrie les donnees des sources publiques, les reduit a l'essentiel et
+#   les depose dans le dossier data/ du site, ou la page statique les lit.
+#   Le navigateur, lui, ne contacte jamais que votre serveur.
+#
+#   Un meme tableau de bord sert plusieurs sites d'observation : la page
+#   montre un bouton par site. Les sources generales (meteo de l'espace,
+#   Soleil, orbites, geocroiseurs) sont collectees une seule fois ; les
+#   sources de site (meteo, nuages, passages de satellites...) le sont pour
+#   chaque site.
+#
+# Usage
+#   astro-fetch [-c FICHIER] [-s SITE] [-v] COMMANDE [COMMANDE...]
+#
+#   Commandes d'ensemble
+#     auto         rafraichit les sources arrivees a echeance (commande du cron)
+#     all          rafraichit toutes les sources actives, sans condition
+#     check        verifie la configuration et l'environnement, sans reseau
+#     status       affiche l'etat et l'age de chaque source
+#
+#   Sources generales (frequence du mode auto entre parentheses)
+#     kp           indice Kp observe et prevu, NOAA SWPC (15 min)
+#     aurora       ovale auroral, NOAA SWPC (15 min)
+#     sun          image du Soleil, NASA SDO (1 h)
+#     tle          orbites des satellites, N2YO (12 h)
+#     neo          geocroiseurs, NASA NeoWs (1 jour)
+#
+#   Sources de site, collectees pour chaque site
+#     elevation    altitude du lieu, Open-Meteo (une fois)
+#     lights       lumieres nocturnes, NASA GIBS (une fois)
+#     forecast     previsions horaires, Open-Meteo (1 h)
+#     grid         nuages prevus sur une grille de points, Open-Meteo (3 h)
+#     air          aerosols et poussieres, Open-Meteo (3 h)
+#     seeing       indices de seeing et de transparence, 7Timer (3 h)
+#     meteofrance  mesures au sol, Meteo-France (10 min)
+#     metar        observation d'aerodrome, NOAA AWC (15 min)
+#     clouds       images satellite des nuages, EUMETSAT ou NASA GIBS (15 min)
+#     passes       passages visibles des satellites, N2YO (6 h)
+#
+# Options
+#   -c FICHIER   conf de l'application (defaut : /var/www/api_keys/astro.conf)
+#   -s SITE      parmi les sites, ne traite que celui-ci, designe par son
+#                identifiant (les sources generales restent traitees)
+#   -v           mode bavard : une ligne par source, meme hors terminal
+#   -h           cette aide
+#   -V           version
+#
+# Configuration
+#   La conf de l'application (astro.conf) porte ce qui vaut pour tous les
+#   sites : dossiers, cles d'API, satellites suivis, langue, pied de page.
+#   Elle est facultative : sans elle, tout prend sa valeur par defaut.
+#
+#   Chaque site d'observation a son propre fichier, dans le dossier des sites
+#   (defaut : astro-sites/, a cote de astro.conf). Un fichier NOM.conf par
+#   site ; les boutons de la page suivent l'ordre alphabetique des noms de
+#   fichiers. Un prefixe numerique (10-maison.conf, 20-amie.conf) fixe cet
+#   ordre sans entrer dans l'identifiant du site : ici "maison" et "amie".
+#   Sans aucun fichier de site, le tableau de bord se regle sur Paris.
+#
+# Fichiers produits dans data/
+#   app.json     ce que la page doit savoir de l'application : liste des
+#                sites, langue, satellites suivis. Aucun secret
+#   status.json  etat de chaque source generale : ok, error ou off
+#   kp.json, aurora.json, sun.json, sun.jpg, tle.json, neo.json
+#   sites/IDENT/ un dossier par site, avec :
+#     site.json    ce que la page doit savoir du site, position arrondie
+#     status.json  etat de chaque source du site
+#     un fichier JSON par source, du meme nom qu'elle (forecast.json...)
+#     les images : lights.jpg, clouds-ir.jpg, clouds-color.jpg et le calque
+#                  clouds-overlay.png
+#   Chaque fichier de source porte son heure de collecte dans "fetched", en
+#   secondes Unix ; app.json et site.json portent leur heure de generation
+#   dans "generated", status.json celle de sa derniere ecriture dans
+#   "updated". Toutes les heures sont en UTC.
+#
+# Variables d'environnement
+#   ASTRO_LOCK_WAIT  attente maximale du verrou en secondes pour une commande
+#                    lancee a la main (defaut : 120)
+#   ASTRO_NOW        horloge forcee, en secondes Unix : reservee aux tests
+#
+# Codes de retour
+#   0  tout s'est bien passe (y compris "rien a faire" et "source eteinte")
+#   1  au moins une source a echoue : son dernier fichier valide reste en place
+#   2  erreur d'usage, de configuration ou d'environnement
+#   3  verrou occupe : une autre execution est en cours. La commande auto
+#      lancee seule fait exception : elle passe son tour, avec le code 0
+#   La commande status renvoie toujours 0, quel que soit l'etat des sources.
+#
+# Securite
+#   - Aucune cle ne passe en argument d'une commande : elles ne sont donc
+#     visibles ni dans la liste des processus, ni dans data/, ni dans un journal.
+#   - Les coordonnees sont arrondies avant toute requete sortante et avant
+#     toute publication. La precision se regle site par site.
+#   - Le script refuse de tourner sous root : lancez-le sous l'utilisateur du
+#     serveur web, par exemple : runuser -u www-data -- astro-fetch all
+#   - Attention au mode trace du shell (sh -x) : il afficherait les URL, donc
+#     les cles et la position. Ne publiez jamais une telle trace.
+#
+# Dependances
+#   sh POSIX, curl, jq, flock et logger (util-linux), awk, sed, tr, od, wc,
+#   date. Sous Debian : apt install curl jq
+# =============================================================================
+
+# Les fonctions src_* sont appelees par leur nom construit ("src_$source") :
+# l'analyseur ne peut pas le voir et les croit inaccessibles.
+# shellcheck disable=SC2317
+
+set -u
+LC_ALL=C
+export LC_ALL
+umask 022
+
+PROG=astro-fetch
+VERSION=1.0.0
+CONF=/var/www/api_keys/astro.conf
+USER_AGENT="astro-fetch/$VERSION"
+
+# -----------------------------------------------------------------------------
+# Constantes. Vous pouvez les ajuster ici : rien d'autre n'en depend.
+# -----------------------------------------------------------------------------
+
+# Position par defaut : Paris. La vraie position d'un site ne vit que dans son
+# fichier de conf.
+PARIS_LAT=48.8566
+PARIS_LON=2.3522
+
+# Identifiant du site de repli, utilise quand aucun fichier de site n'existe.
+FALLBACK_ID=paris
+
+# Nombre maximal de sites : au-dela, les quotas gratuits des services ne
+# suivraient plus.
+SITES_MAX=12
+
+# Nombre maximal d'instruments par site : au-dela, le choix deviendrait
+# illisible dans la page.
+INSTR_MAX=12
+
+# Sources generales : collectees une seule fois, communes a tous les sites.
+SOURCES_APP='kp aurora sun tle neo'
+
+# Sources de site : collectees pour chaque site, dans cet ordre. L'altitude
+# passe en tete : les passages de satellites en ont besoin.
+SOURCES_SITE='elevation lights forecast grid air seeing meteofrance metar clouds passes'
+
+SOURCES="$SOURCES_APP $SOURCES_SITE"
+
+# Mode auto : delai avant de retenter une source en echec, et tolerance sur
+# l'echeance pour absorber la gigue du cron (secondes).
+RETRY_S=900
+SLACK_S=90
+
+# Delais reseau (secondes).
+T_CONNECT=10
+T_DEFAULT=45
+T_SLOW=75
+
+# Image des nuages : demi-hauteur en degres de latitude, taille en pixels.
+# En dessous de IMG_MIN octets, une image de nuages est tenue pour vide.
+CLOUD_HALF=5
+CLOUD_W=900
+CLOUD_H=600
+IMG_MIN=5000
+
+# Carte des lumieres nocturnes, et grille de prevision posee sur son emprise.
+LIGHT_HALF=0.75
+LIGHT_W=800
+LIGHT_H=600
+GRID_ROWS=5
+GRID_COLS=7
+
+# Fenetres demandees aux services.
+NEO_DAYS=7
+PASS_DAYS=10
+PASS_MIN_S=60
+
+# Points d'acces.
+URL_OM='https://api.open-meteo.com/v1'
+URL_OM_AIR='https://air-quality-api.open-meteo.com/v1/air-quality'
+URL_7T='https://www.7timer.info/bin/api.pl'
+URL_MF='https://public-api.meteofrance.fr/public/DPObs/v2'
+URL_AWC='https://aviationweather.gov/api/data/metar'
+URL_SWPC='https://services.swpc.noaa.gov'
+URL_N2YO='https://api.n2yo.com/rest/v1/satellite'
+URL_NEO='https://api.nasa.gov/neo/rest/v1/feed'
+URL_SDO='https://sdo.gsfc.nasa.gov/assets/img/latest/latest_512_HMIIC.jpg'
+URL_GIBS_WMS='https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi'
+URL_GIBS_WMTS='https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/wmts.cgi'
+URL_EUM='https://view.eumetsat.int/geoserver/ows'
+
+# Variables horaires demandees a Open-Meteo (dix au plus : au-dela, l'appel
+# compte pour plus d'un dans le quota).
+OM_VARS='cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,relative_humidity_2m,dew_point_2m,temperature_2m,wind_speed_10m,visibility,wind_speed_250hPa'
+OM_GRID_VARS='cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high'
+
+# Couches d'images. Meteosat troisieme generation pour EUMETSAT ; pour revenir
+# a la deuxieme generation, remplacez EUM_IR par msg_fes:ir108.
+EUM_IR='mtg_fd:ir105_hrfi'
+EUM_COLOR='mtg_fd:rgb_geocolour'
+EUM_OVERLAY='backgrounds:ne_10m_coastline,backgrounds:ne_boundary_lines_land,osmgray:ne_10m_admin_1_states_provinces_lines'
+GIBS_IR='GOES-East_ABI_Band13_Clean_Infrared'
+GIBS_COLOR='GOES-East_ABI_GeoColor'
+GIBS_LIGHTS='VIIRS_Black_Marble'
+
+# Cles admises dans la conf de l'application, puis dans un fichier de site.
+APP_KEYS='WEB_DIR SITES_DIR LANG_DEFAULT SAT_IDS KEY_NASA KEY_N2YO KEY_MF SHOW_LOGOS DEDICATED_TO'
+SITE_KEYS='SITE_NAME SITE_LABEL SITE_LAT SITE_LON SITE_TZ SITE_ALT REQUEST_ROUND PUBLIC_ROUND MIN_ALT SQM BORTLE EYE_PUPIL INSTRUMENT WEATHER_MODEL METAR_ID MF_STATION_TEMP MF_STATION_WIND MF_STATION_VISI CLOUD_IMAGE'
+
+# -----------------------------------------------------------------------------
+# Etat global
+# -----------------------------------------------------------------------------
+VERBOSE=0
+INTERACTIVE=0
+if [ -t 1 ]; then INTERACTIVE=1; fi
+CONF_GIVEN=0
+CONF_PRESENT=0
+CONF_LABEL=''
+CONF_ERRORS=0
+ONLY_SITE=''
+SITE_IDS=''
+SITE_FILES=''
+SITE_FILE=''
+SITES_FALLBACK=0
+SITES_JSON=''
+HEMIS=''
+SCOPE=general
+SCOPE_TAG=''
+SCOPE_SOURCES=''
+SCOPE_SHOWN=1
+ERR=''
+KEY=''
+TMP=''
+RAW=''
+N_OK=0
+N_ERR=0
+N_SKIP=0
+N_OFF=0
+HTTP_TIMEOUT=$T_DEFAULT
+HTTP_REDIR=0
+HTTP_DUMP=''
+# Un saut de ligne, pour les listes tenues dans une variable.
+NL='
+'
+
+# -----------------------------------------------------------------------------
+# Messages
+# -----------------------------------------------------------------------------
+
+usage() {
+    cat << EOF
+$PROG $VERSION - collecte des donnees du tableau de bord Astro
+
+Usage : $PROG [-c FICHIER] [-s SITE] [-v] COMMANDE [COMMANDE...]
+
+Commandes d'ensemble :
+  auto     rafraichit les sources arrivees a echeance (commande du cron)
+  all      rafraichit toutes les sources actives
+  check    verifie la configuration et l'environnement, sans reseau
+  status   affiche l'etat et l'age de chaque source
+
+Sources generales, collectees une fois :
+  $SOURCES_APP
+
+Sources de site, collectees pour chaque site :
+  $SOURCES_SITE
+
+Options :
+  -c FICHIER  conf de l'application (defaut : $CONF)
+  -s SITE     parmi les sites, ne traite que celui-ci (les sources
+              generales restent traitees)
+  -v          mode bavard
+  -h          cette aide
+  -V          version
+EOF
+}
+
+# say : information, affichee seulement devant un terminal ou en mode bavard.
+say() {
+    if [ "$INTERACTIVE" -eq 1 ] || [ "$VERBOSE" -eq 1 ]; then
+        printf '%s\n' "$*"
+    fi
+}
+
+# warn : avertissement. Devant un terminal ou en mode bavard, il part sur
+# l'erreur standard ; sous cron, dans le journal systeme. Ne lui passez jamais
+# une URL : certaines portent une cle.
+warn() {
+    if [ "$INTERACTIVE" -eq 1 ] || [ "$VERBOSE" -eq 1 ]; then
+        printf '%s: %s\n' "$PROG" "$*" >&2
+    elif command -v logger > /dev/null 2>&1; then
+        logger -t "$PROG" -p user.warning -- "$*"
+    fi
+}
+
+# note : evenement a consigner sous cron seulement (devant un terminal, la
+# ligne de compte rendu suffit).
+note() {
+    if [ "$INTERACTIVE" -eq 0 ] && [ "$VERBOSE" -eq 0 ] && command -v logger > /dev/null 2>&1; then
+        logger -t "$PROG" -p user.notice -- "$*"
+    fi
+}
+
+# die : erreur fatale d'usage, de configuration ou d'environnement.
+die() {
+    printf '%s: %s\n' "$PROG" "$*" >&2
+    if [ "$INTERACTIVE" -eq 0 ] && [ "$VERBOSE" -eq 0 ] && command -v logger > /dev/null 2>&1; then
+        logger -t "$PROG" -p user.err -- "$*"
+    fi
+    exit 2
+}
+
+# line : une ligne de compte rendu "source etat detail". La premiere ligne
+# d'une portee (sources generales, puis chaque site) est precedee de son titre.
+line() {
+    if [ "$INTERACTIVE" -eq 1 ] || [ "$VERBOSE" -eq 1 ]; then
+        if [ "$SCOPE_SHOWN" -eq 0 ]; then
+            printf '[%s]\n' "$SCOPE"
+            SCOPE_SHOWN=1
+        fi
+        if [ -n "$3" ]; then
+            printf '%-12s %-8s %s\n' "$1" "$2" "$3"
+        else
+            printf '%-12s %s\n' "$1" "$2"
+        fi
+    fi
+}
+
+# msg_text : traduit un code d'etat en texte lisible.
+msg_text() {
+    case $1 in
+        '') : ;;
+        partial) printf 'partiel' ;;
+        pending) printf 'collecte interrompue' ;;
+        http_*) printf 'HTTP %s' "${1#http_}" ;;
+        timeout) printf 'delai depasse' ;;
+        network) printf 'reseau injoignable' ;;
+        tls) printf 'erreur TLS' ;;
+        too_big) printf 'reponse trop volumineuse' ;;
+        bad_json) printf 'JSON invalide' ;;
+        bad_format) printf 'format inattendu' ;;
+        bad_image) printf 'image invalide' ;;
+        empty) printf 'reponse vide' ;;
+        api_error) printf 'erreur signalee par le service' ;;
+        no_key) printf 'cle absente' ;;
+        bad_key) printf 'cle mal formee' ;;
+        no_station) printf 'aucune station Meteo-France pour ce site' ;;
+        no_airfield) printf 'aucun aerodrome METAR pour ce site' ;;
+        no_sat) printf 'aucun satellite dans SAT_IDS' ;;
+        disabled) printf 'desactivee dans la conf' ;;
+        conf) printf 'valeur fournie par la conf' ;;
+        write) printf 'ecriture impossible' ;;
+        *) printf '%s' "$1" ;;
+    esac
+}
+
+# -----------------------------------------------------------------------------
+# Petits outils
+# -----------------------------------------------------------------------------
+
+# now : heure courante en secondes Unix. ASTRO_NOW force l'horloge : cette
+# variable est reservee aux tests.
+now() {
+    if is_uint "${ASTRO_NOW:-}"; then
+        printf '%s\n' "$ASTRO_NOW"
+    else
+        date +%s
+    fi
+}
+
+is_uint() {
+    case $1 in
+        '' | *[!0-9]*) return 1 ;;
+    esac
+    return 0
+}
+
+# ulen TEXTE : longueur d'un texte UTF-8, en caracteres. Le shell, regle sur
+# LC_ALL=C, compte des octets : une lettre accentuee en vaudrait deux. Les
+# octets de suite d'UTF-8 (de 200 a 277 en octal) sont donc retires avant de
+# compter : il reste un octet par caractere.
+ulen() {
+    printf '%s' "$1" | tr -d '\200-\277' | wc -c | tr -d ' '
+}
+
+# is_decimal : entier ou decimal, signe facultatif, sans exposant.
+is_decimal() {
+    case $1 in
+        '' | '-' | '+' | '.' | '-.' | '+.') return 1 ;;
+        *[!0-9.+-]* | ?*[+-]* | *.*.*) return 1 ;;
+    esac
+    return 0
+}
+
+# in_range VALEUR MIN MAX : vrai si MIN <= VALEUR <= MAX.
+in_range() {
+    printf '%s\n' "$1" | awk -v lo="$2" -v hi="$3" '{ exit !($1 + 0 >= lo + 0 && $1 + 0 <= hi + 0) }'
+}
+
+# fmt_num VALEUR DECIMALES : arrondit et formate, sans "-0".
+fmt_num() {
+    printf '%s\n' "$1" | awk -v n="$2" '{
+        s = sprintf("%." n "f", $1)
+        if (s + 0 == 0) sub(/^-/, "", s)
+        print s
+    }'
+}
+
+# dot : accepte la virgule decimale a la francaise.
+dot() {
+    case $1 in
+        *,*) printf '%s' "$1" | tr ',' '.' ;;
+        *) printf '%s' "$1" ;;
+    esac
+}
+
+fsize() {
+    wc -c < "$1" | tr -d ' '
+}
+
+is_json() {
+    jq -e 'type' "$1" > /dev/null 2>&1
+}
+
+# Signatures de fichiers : une erreur WMS arrive en XML avec un code HTTP 200,
+# seul l'examen des premiers octets permet de la reconnaitre.
+is_jpeg() {
+    [ "$(od -An -tx1 -N3 "$1" 2> /dev/null | tr -d ' \n')" = ffd8ff ] &&
+        [ "$(tail -c 2 "$1" 2> /dev/null | od -An -tx1 | tr -d ' \n')" = ffd9 ]
+}
+
+is_png() {
+    [ "$(od -An -tx1 -N8 "$1" 2> /dev/null | tr -d ' \n')" = 89504e470d0a1a0a ]
+}
+
+# Dans tout ce qui suit, OUT_DIR est le dossier de la portee courante : data/
+# pour les sources generales, data/sites/IDENT/ pour celles d'un site.
+
+# old_json FICHIER : affiche le chemin de OUT_DIR/FICHIER s'il contient du
+# JSON valide, sinon celui d'un fichier contenant "null". Sert aux reprises de
+# valeurs d'une collecte a la suivante.
+old_json() {
+    if [ -r "$OUT_DIR/$1" ] && is_json "$OUT_DIR/$1"; then
+        printf '%s\n' "$OUT_DIR/$1"
+    else
+        printf 'null\n' > "$TMP/null.json"
+        printf '%s\n' "$TMP/null.json"
+    fi
+}
+
+# publish FICHIER : deplace TMP/FICHIER vers OUT_DIR. Le renommage est
+# atomique : la page ne voit jamais un fichier a moitie ecrit.
+publish() {
+    if [ ! -s "$TMP/$1" ]; then
+        ERR=empty
+        return 1
+    fi
+    if ! mv -f "$TMP/$1" "$OUT_DIR/$1"; then
+        ERR='write'
+        return 1
+    fi
+    return 0
+}
+
+# -----------------------------------------------------------------------------
+# Configuration
+# -----------------------------------------------------------------------------
+
+# conf_err : erreur de configuration. Elle nomme le fichier concerne et ne
+# stoppe rien : toutes les erreurs sont annoncees d'un coup.
+conf_err() {
+    printf '%s: conf: %s : %s\n' "$PROG" "$CONF_LABEL" "$*" >&2
+    CONF_ERRORS=$((CONF_ERRORS + 1))
+}
+
+# Valeurs par defaut de l'application.
+app_defaults() {
+    WEB_DIR=/var/www/html/astro
+    SITES_DIR=''
+    LANG_DEFAULT=auto
+    SAT_IDS='25544 48274'
+    KEY_NASA=/var/www/api_keys/nasa.key
+    KEY_N2YO=/var/www/api_keys/space.key
+    KEY_MF=/var/www/api_keys/meteofrance.key
+    SHOW_LOGOS=0
+    DEDICATED_TO=''
+}
+
+# Valeurs par defaut d'un site : Paris, sans aucune source a identifiant.
+site_defaults() {
+    SITE_NAME=Paris
+    SITE_LABEL=''
+    SITE_LAT=''
+    SITE_LON=''
+    SITE_TZ=Europe/Paris
+    SITE_ALT=''
+    REQUEST_ROUND=2
+    PUBLIC_ROUND=2
+    MIN_ALT=20
+    SQM=''
+    BORTLE=''
+    EYE_PUPIL=7
+    INSTRUMENT=''
+    WEATHER_MODEL=best_match
+    METAR_ID=''
+    MF_STATION_TEMP=''
+    MF_STATION_WIND=''
+    MF_STATION_VISI=''
+    CLOUD_IMAGE=none
+}
+
+# conf_load FICHIER CLES AUTRES OU : lit des lignes CLE=valeur. Le fichier
+# reste lisible par un shell, mais il est lu ici comme une donnee : rien n'y
+# est execute, et une cle inconnue est signalee au lieu d'etre ignoree.
+#   CLES    cles admises dans ce fichier
+#   AUTRES  cles de l'autre sorte de fichier (application ou site) : elles
+#           sont signalees d'un message qui dit ou les ranger
+#   OU      la fin de ce message
+conf_load() {
+    _cl_file=$1
+    _cl_keys=$2
+    _cl_other=$3
+    _cl_where=$4
+    _cl_misplaced=''
+    CONF_LABEL=${_cl_file##*/}
+    if [ ! -f "$_cl_file" ] || [ ! -r "$_cl_file" ]; then
+        die "fichier de configuration illisible : $_cl_file"
+    fi
+    # Une conf tient en quelques kilo-octets : au-dela, c'est une erreur de
+    # fichier, et l'analyse ligne a ligne du shell deviendrait interminable.
+    if [ "$(fsize "$_cl_file")" -gt 65536 ]; then
+        die "fichier de configuration trop volumineux (64 ko au plus) : $_cl_file"
+    fi
+    if ! awk 'length($0) > 1024 { exit 1 }' "$_cl_file"; then
+        die "ligne de plus de 1024 octets dans le fichier de configuration : $_cl_file"
+    fi
+    # Normalisation : marque d'ordre d'octets UTF-8 et retours chariot retires,
+    # tabulations changees en espaces, espaces de bord et autour du premier
+    # "=" supprimes.
+    _cl_bom=$(printf '\357\273\277')
+    _cl_text=$(tr -d '\r' < "$_cl_file" | tr '\t' ' ' |
+        sed -e "1s/^$_cl_bom//" -e 's/^ *//' -e 's/ *$//' -e 's/^\([A-Za-z_][A-Za-z0-9_]*\) *= */\1=/') ||
+        die "lecture impossible : $_cl_file"
+    _cl_n=0
+    while IFS= read -r _cl_line || [ -n "$_cl_line" ]; do
+        _cl_n=$((_cl_n + 1))
+        case $_cl_line in
+            '' | '#'*) continue ;;
+        esac
+        case $_cl_line in
+            [A-Za-z_]*=*) ;;
+            *)
+                conf_err "ligne $_cl_n : forme attendue CLE=valeur"
+                continue
+                ;;
+        esac
+        _cl_key=${_cl_line%%=*}
+        _cl_val=${_cl_line#*=}
+        case $_cl_key in
+            *[!A-Za-z0-9_]*)
+                conf_err "ligne $_cl_n : nom de cle invalide"
+                continue
+                ;;
+        esac
+        _cl_tail=''
+        case $_cl_val in
+            \"*)
+                _cl_rest=${_cl_val#\"}
+                case $_cl_rest in
+                    *\"*) ;;
+                    *)
+                        conf_err "ligne $_cl_n : guillemet non ferme"
+                        continue
+                        ;;
+                esac
+                _cl_val=${_cl_rest%%\"*}
+                _cl_tail=${_cl_rest#*\"}
+                ;;
+            \'*)
+                _cl_rest=${_cl_val#\'}
+                case $_cl_rest in
+                    *\'*) ;;
+                    *)
+                        conf_err "ligne $_cl_n : apostrophe non fermee"
+                        continue
+                        ;;
+                esac
+                _cl_val=${_cl_rest%%\'*}
+                _cl_tail=${_cl_rest#*\'}
+                ;;
+            *)
+                # Sans guillemets, un diese precede d'un espace ouvre un commentaire.
+                case $_cl_val in
+                    '#'*) _cl_val='' ;;
+                    *' #'*) _cl_val=${_cl_val%% #*} ;;
+                esac
+                while :; do
+                    case $_cl_val in
+                        *' ') _cl_val=${_cl_val% } ;;
+                        *) break ;;
+                    esac
+                done
+                ;;
+        esac
+        # Apres un guillemet fermant, seul un commentaire est admis.
+        while :; do
+            case $_cl_tail in
+                ' '*) _cl_tail=${_cl_tail# } ;;
+                *) break ;;
+            esac
+        done
+        case $_cl_tail in
+            '' | '#'*) ;;
+            *)
+                conf_err "ligne $_cl_n : texte inattendu apres la valeur"
+                continue
+                ;;
+        esac
+        case " $_cl_keys " in
+            *" $_cl_key "*)
+                if [ "$_cl_key" != INSTRUMENT ]; then
+                    eval "$_cl_key=\$_cl_val"
+                elif [ -n "$_cl_val" ]; then
+                    # Seule cle repetable : une ligne par instrument. Chacune
+                    # s'ajoute aux precedentes, precedee de son numero, dont
+                    # les messages d'erreur ont besoin.
+                    INSTRUMENT="$INSTRUMENT$_cl_n;$_cl_val$NL"
+                fi
+                ;;
+            *)
+                case " $_cl_other " in
+                    *" $_cl_key "*)
+                        case "$_cl_misplaced " in
+                            *" $_cl_key "*) ;;
+                            *) _cl_misplaced="$_cl_misplaced $_cl_key" ;;
+                        esac
+                        ;;
+                    *) conf_err "ligne $_cl_n : cle inconnue \"$_cl_key\"" ;;
+                esac
+                ;;
+        esac
+    done << EOF
+$_cl_text
+EOF
+    if [ -n "$_cl_misplaced" ]; then
+        conf_err "reglage(s) a ranger $_cl_where :$_cl_misplaced"
+    fi
+}
+
+# safe_path CHEMIN : chemin absolu fait de caracteres sans surprise.
+safe_path() {
+    case $1 in
+        /*) ;;
+        *) return 1 ;;
+    esac
+    case $1 in
+        *[!A-Za-z0-9/._-]* | *..*) return 1 ;;
+    esac
+    return 0
+}
+
+# app_check : valide la conf de l'application, puis calcule ce qui en derive.
+app_check() {
+    safe_path "$WEB_DIR" || conf_err "WEB_DIR doit etre un chemin absolu simple (lettres, chiffres, / . _ -)"
+    WEB_DIR=${WEB_DIR%/}
+
+    # Dossier des sites : a defaut, astro-sites/ a cote de la conf.
+    if [ -z "$SITES_DIR" ]; then
+        case $CONF in
+            /*) SITES_DIR=${CONF%/*}/astro-sites ;;
+            *) conf_err "SITES_DIR est requis quand la conf est designee par un chemin relatif" ;;
+        esac
+    fi
+    if [ -n "$SITES_DIR" ]; then
+        safe_path "$SITES_DIR" || conf_err "SITES_DIR doit etre un chemin absolu simple"
+        SITES_DIR=${SITES_DIR%/}
+    fi
+
+    for _ac_k in KEY_NASA KEY_N2YO KEY_MF; do
+        eval "_ac_v=\$$_ac_k"
+        [ -z "$_ac_v" ] || safe_path "$_ac_v" || conf_err "$_ac_k doit etre un chemin absolu simple"
+    done
+
+    case $LANG_DEFAULT in
+        auto | fr | en) ;;
+        *) conf_err "LANG_DEFAULT doit valoir auto, fr ou en" ;;
+    esac
+
+    _ac_n=0
+    _ac_list=''
+    for _ac_v in $SAT_IDS; do
+        _ac_n=$((_ac_n + 1))
+        _ac_list="$_ac_list $_ac_v"
+        case $_ac_v in
+            0* | *[!0-9]* | ??????????*) conf_err "SAT_IDS : \"$_ac_v\" n'est pas un numero NORAD" ;;
+        esac
+    done
+    SAT_IDS=${_ac_list# }
+    if [ "$_ac_n" -gt 10 ]; then
+        conf_err "SAT_IDS : 10 satellites au plus"
+    fi
+
+    case $SHOW_LOGOS in
+        0 | 1) ;;
+        *) conf_err "SHOW_LOGOS doit valoir 0 ou 1" ;;
+    esac
+
+    if [ "$(ulen "$DEDICATED_TO")" -gt 60 ]; then
+        conf_err "DEDICATED_TO depasse 60 caracteres"
+    fi
+
+    DATA_DIR=$WEB_DIR/data
+    LOCAL_DIR=$WEB_DIR/local
+    SITES_OUT=$DATA_DIR/sites
+    LOCK_FILE=$DATA_DIR/.lock
+}
+
+# sites_scan : dresse la liste des sites d'observation, un par fichier .conf du
+# dossier des sites, dans l'ordre alphabetique des noms de fichiers.
+#   SITE_IDS    identifiants des sites, dans l'ordre des boutons de la page
+#   SITE_FILES  leurs fichiers, dans le meme ordre ("-" pour le site de repli)
+# L'identifiant d'un site est le nom de son fichier, en minuscules, sans
+# l'extension ni le prefixe numerique qui sert a ordonner les boutons :
+# 10-maison.conf donne "maison". Sans aucun fichier, un site de repli regle sur
+# Paris permet a la page d'afficher quelque chose.
+sites_scan() {
+    SITE_IDS=''
+    SITE_FILES=''
+    SITES_FALLBACK=0
+    _ss_n=0
+    if [ -d "$SITES_DIR" ]; then
+        if [ ! -r "$SITES_DIR" ] || [ ! -x "$SITES_DIR" ]; then
+            die "dossier des sites illisible : $SITES_DIR"
+        fi
+        for _ss_f in "$SITES_DIR"/*.conf; do
+            [ -f "$_ss_f" ] || continue
+            _ss_base=${_ss_f##*/}
+            _ss_name=${_ss_base%.conf}
+            CONF_LABEL=$_ss_base
+            case $_ss_name in
+                '' | *[!A-Za-z0-9_-]* | -* | _*)
+                    conf_err "nom de fichier refuse : lettres sans accent, chiffres, tirets et soulignes seulement"
+                    continue
+                    ;;
+            esac
+            _ss_id=$(printf '%s\n' "$_ss_name" | sed 's/^[0-9][0-9]*[-_]//' | tr '[:upper:]' '[:lower:]')
+            case $_ss_id in
+                '' | -* | _*) _ss_id=$(printf '%s\n' "$_ss_name" | tr '[:upper:]' '[:lower:]') ;;
+            esac
+            if [ "${#_ss_id}" -gt 32 ]; then
+                conf_err "nom de fichier trop long : 32 caracteres au plus, prefixe numerique non compte"
+                continue
+            fi
+            case " $SITE_IDS " in
+                *" $_ss_id "*)
+                    conf_err "identifiant \"$_ss_id\" deja pris par un autre fichier de site"
+                    continue
+                    ;;
+            esac
+            _ss_n=$((_ss_n + 1))
+            SITE_IDS="$SITE_IDS $_ss_id"
+            SITE_FILES="$SITE_FILES $_ss_f"
+        done
+    fi
+    SITE_IDS=${SITE_IDS# }
+    SITE_FILES=${SITE_FILES# }
+    if [ "$_ss_n" -gt "$SITES_MAX" ]; then
+        CONF_LABEL=${SITES_DIR##*/}
+        conf_err "$SITES_MAX sites au plus, $_ss_n fichiers trouves"
+    fi
+    if [ -z "$SITE_IDS" ] && [ "$CONF_ERRORS" -eq 0 ]; then
+        SITE_IDS=$FALLBACK_ID
+        SITE_FILES=-
+        SITES_FALLBACK=1
+    fi
+}
+
+# site_file N : range dans SITE_FILE le fichier du N-ieme site.
+site_file() {
+    # shellcheck disable=SC2086  # decoupage voulu : liste de chemins sans espace
+    set -- "$1" $SITE_FILES
+    shift "$1"
+    SITE_FILE=$1
+}
+
+# site_load IDENT FICHIER : charge un site. Les reglages repartent a chaque fois
+# des valeurs par defaut, rien ne passe d'un site au suivant. Renvoie 1 si son
+# fichier comporte une erreur.
+site_load() {
+    SITE_ID=$1
+    site_defaults
+    if [ "$2" = - ]; then
+        CONF_LABEL='site de repli'
+    else
+        conf_load "$2" "$SITE_KEYS" "$APP_KEYS" "dans la conf de l'application"
+    fi
+    site_check
+}
+
+# instruments_check : valide les lignes INSTRUMENT du site courant.
+#   INSTR_JSON  la liste publiee dans site.json ; "[]" sans aucun instrument
+#   INSTR_TEXT  la meme liste en clair, une ligne chacun, pour cmd_check
+# Une ligne decrit un instrument par des champs separes de points-virgules :
+#   a l'oeil   nom ; grossissement ; diametre en mm ; champ en degres
+#   a capteur  nom ; capteur ; diametre en mm ; champ en minutes d'arc (deux
+#              cotes, comme 34.2x45.6) ; magnitude annoncee
+# Le champ et la magnitude sont facultatifs.
+instruments_check() {
+    INSTR_JSON='[]'
+    INSTR_TEXT=''
+    if [ -z "$INSTRUMENT" ]; then
+        return 0
+    fi
+    # Le filtre rend une ligne par constat : E pour une erreur, T pour un
+    # instrument en clair, J pour la liste complete.
+    _ic_out=$(printf '%s' "$INSTRUMENT" | jq -Rsr --argjson max "$INSTR_MAX" '
+        def trim: sub("^ +"; "") | sub(" +$"; "");
+        # Nombre positif entre deux bornes, virgule decimale acceptee ; null sinon.
+        def number($lo; $hi):
+            gsub(","; ".")
+            | if test("^[0-9]+([.][0-9]+)?$") then (tonumber + 0) else null end
+            | if . != null and . >= $lo and . <= $hi then . else null end;
+        def instrument:
+            (split(";") | map(trim)) as $f
+            | "ligne \($f[0]) : INSTRUMENT, " as $at
+            | ($f[1] // "") as $name
+            | (($f[2] // "") | ascii_downcase) as $power
+            | (($f[3] // "") | number(5; 3000)) as $aperture
+            | ($f[4] // "") as $field
+            | ($f[5] // "") as $mag
+            | ($power == "capteur" or $power == "sensor") as $sensor
+            | if ($f | length) < 4 or ($f | length) > (if $sensor then 6 else 5 end) then
+                {err: "forme attendue : nom ; grossissement ; diametre ; champ, ou nom ; capteur ; diametre ; champ ; magnitude"}
+              elif $name == "" or ($name | length) > 60 then
+                {err: "nom de 1 a 60 caracteres"}
+              elif $aperture == null then
+                {err: "diametre en mm, de 5 a 3000"}
+              elif $sensor then
+                ($field | ascii_downcase | split("x") | map(trim | number(0.1; 10800))) as $sides
+                | if $field != "" and (($sides | length) != 2 or ($sides | any(. == null))) then
+                    {err: "champ du capteur en minutes d\u0027arc, comme 34.2x45.6"}
+                  elif $mag != "" and ($mag | number(1; 30)) == null then
+                    {err: "magnitude annoncee de 1 a 30"}
+                  else
+                    {name: $name, kind: "camera", aperture: $aperture,
+                     fov_arcmin: (if $field == "" then null else $sides end),
+                     limit_mag: (if $mag == "" then null else ($mag | number(1; 30)) end)}
+                  end
+              else
+                ($power | number(1; 1000)) as $times
+                | if $times == null then
+                    {err: "grossissement de 1 a 1000, ou le mot capteur"}
+                  elif $field != "" and ($field | number(0.01; 180)) == null then
+                    {err: "champ en degres, de 0.01 a 180"}
+                  else
+                    {name: $name, kind: "visual", magnification: $times, aperture: $aperture,
+                     fov: (if $field == "" then null else ($field | number(0.01; 180)) end)}
+                  end
+              end
+            | . + {at: $at};
+        def text:
+            "\(.name) : "
+            + (if .kind == "camera" then "capteur" else "\(.magnification)x" end)
+            + ", \(.aperture) mm"
+            + (if .fov then ", champ \(.fov) degres" else "" end)
+            + (if .fov_arcmin then
+                ", champ \(.fov_arcmin | map(tostring) | join(" x ")) minutes d\u0027arc" else "" end)
+            + (if .limit_mag then ", magnitude \(.limit_mag)" else "" end);
+        [split("\n")[] | select(length > 0) | instrument] as $all
+        | [$all[] | select(.err == null)] as $good
+        | ($all[] | select(.err != null) | "E \(.at)\(.err)"),
+          ($good | group_by(.name)[] | .[1:][] | "E \(.at)nom deja pris par un autre instrument"),
+          (if ($all | length) > $max then "E INSTRUMENT : \($max) instruments au plus" else empty end),
+          ($good[] | "T \(text)"),
+          "J \($good | map(del(.at)) | tojson)"') || die "lecture des instruments impossible (jq)"
+    while IFS= read -r _ic_line; do
+        case $_ic_line in
+            'E '*) conf_err "${_ic_line#E }" ;;
+            'T '*) INSTR_TEXT="$INSTR_TEXT${_ic_line#T }$NL" ;;
+            'J '*) INSTR_JSON=${_ic_line#J } ;;
+        esac
+    done << EOF
+$_ic_out
+EOF
+}
+
+# site_check : valide les reglages du site courant, puis calcule ce qui en
+# derive. En cas d'erreur, rien n'est derive et la fonction renvoie 1.
+site_check() {
+    _sc_before=$CONF_ERRORS
+
+    # Une valeur faite d'espaces ne montrerait rien : elle compte comme vide.
+    case $SITE_NAME in *[!\ ]*) ;; *) SITE_NAME='' ;; esac
+    case $SITE_LABEL in *[!\ ]*) ;; *) SITE_LABEL='' ;; esac
+    if [ -z "$SITE_NAME" ]; then
+        conf_err "SITE_NAME ne peut pas etre vide"
+    elif [ "$(ulen "$SITE_NAME")" -gt 80 ]; then
+        conf_err "SITE_NAME depasse 80 caracteres"
+    fi
+    if [ "$(ulen "$SITE_LABEL")" -gt 40 ]; then
+        conf_err "SITE_LABEL depasse 40 caracteres"
+    fi
+
+    # Position : les deux coordonnees, ou aucune (Paris).
+    SITE_LAT=$(dot "$SITE_LAT")
+    SITE_LON=$(dot "$SITE_LON")
+    SITE_DEFAULT=0
+    LAT=$PARIS_LAT
+    LON=$PARIS_LON
+    if [ -z "$SITE_LAT" ] && [ -z "$SITE_LON" ]; then
+        SITE_DEFAULT=1
+    elif [ -z "$SITE_LAT" ] || [ -z "$SITE_LON" ]; then
+        conf_err "SITE_LAT et SITE_LON vont ensemble : renseignez les deux, ou aucune pour Paris"
+    elif ! is_decimal "$SITE_LAT" || ! in_range "$SITE_LAT" -90 90; then
+        conf_err "SITE_LAT doit etre un nombre entre -90 et 90"
+    elif ! is_decimal "$SITE_LON" || ! in_range "$SITE_LON" -180 180; then
+        conf_err "SITE_LON doit etre un nombre entre -180 et 180"
+    else
+        LAT=$SITE_LAT
+        LON=$SITE_LON
+    fi
+
+    case $SITE_TZ in
+        '' | *[!A-Za-z0-9_+/-]* | /* | *..*) conf_err "SITE_TZ doit etre un fuseau IANA, par exemple Europe/Paris" ;;
+        *)
+            if [ -d /usr/share/zoneinfo ] && [ ! -f "/usr/share/zoneinfo/$SITE_TZ" ]; then
+                conf_err "SITE_TZ : fuseau inconnu de ce systeme ($SITE_TZ)"
+            fi
+            ;;
+    esac
+
+    SITE_ALT=$(dot "$SITE_ALT")
+    if [ -n "$SITE_ALT" ]; then
+        if ! is_decimal "$SITE_ALT" || ! in_range "$SITE_ALT" -500 9000; then
+            conf_err "SITE_ALT doit etre une altitude en metres, entre -500 et 9000"
+        fi
+    fi
+
+    for _sc_k in REQUEST_ROUND PUBLIC_ROUND; do
+        eval "_sc_v=\$$_sc_k"
+        # Jamais plus de deux decimales : au-dela, la position partirait ou
+        # serait publiee a 100 m pres ou mieux, et l'arrondi ne protegerait
+        # plus rien.
+        if ! is_uint "$_sc_v" || [ "${#_sc_v}" -gt 1 ] || [ "$_sc_v" -gt 2 ]; then
+            conf_err "$_sc_k doit valoir 0, 1 ou 2 (nombre de decimales)"
+            eval "$_sc_k=2"
+        fi
+    done
+
+    MIN_ALT=$(dot "$MIN_ALT")
+    if ! is_decimal "$MIN_ALT" || ! in_range "$MIN_ALT" 0 85; then
+        conf_err "MIN_ALT doit etre une hauteur en degres, de 0 a 85"
+    fi
+
+    SQM=$(dot "$SQM")
+    if [ -n "$SQM" ]; then
+        if ! is_decimal "$SQM" || ! in_range "$SQM" 10 25; then
+            conf_err "SQM doit etre une magnitude par seconde d'arc carree, de 10 a 25"
+        fi
+    fi
+
+    case $BORTLE in
+        '' | [1-9] | [1-9]-[1-9]) ;;
+        *) conf_err "BORTLE doit etre une classe de 1 a 9, ou un intervalle comme 8-9" ;;
+    esac
+
+    EYE_PUPIL=$(dot "$EYE_PUPIL")
+    if ! is_decimal "$EYE_PUPIL" || ! in_range "$EYE_PUPIL" 2 9; then
+        conf_err "EYE_PUPIL doit etre un diametre en mm, de 2 a 9"
+    fi
+
+    instruments_check
+
+    case $WEATHER_MODEL in
+        '' | *[!a-z0-9_]*) conf_err "WEATHER_MODEL doit etre un nom de modele Open-Meteo, par exemple best_match" ;;
+    esac
+
+    METAR_ID=$(printf '%s' "$METAR_ID" | tr '[:lower:]' '[:upper:]')
+    case $METAR_ID in
+        '' | [A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9]) ;;
+        *) conf_err "METAR_ID doit etre un code OACI de 4 caracteres, par exemple LFPO" ;;
+    esac
+
+    for _sc_k in MF_STATION_TEMP MF_STATION_WIND MF_STATION_VISI; do
+        eval "_sc_v=\$$_sc_k"
+        case $_sc_v in
+            '' | [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;;
+            *) conf_err "$_sc_k doit etre un identifiant de station a 8 chiffres, zero de tete compris" ;;
+        esac
+    done
+
+    case $CLOUD_IMAGE in
+        eumetsat | goes-east | none) ;;
+        *) conf_err "CLOUD_IMAGE doit valoir eumetsat, goes-east ou none" ;;
+    esac
+
+    if [ "$CONF_ERRORS" -gt "$_sc_before" ]; then
+        return 1
+    fi
+
+    # --- Valeurs derivees ---
+
+    OUT_DIR=$SITES_OUT/$SITE_ID
+    ST_FILE=$OUT_DIR/status.json
+
+    # Les reponses des services sont publiees dans data/ : envoyer une position
+    # plus fine que celle qui est publiee la trahirait. La precision des
+    # requetes est donc bornee par PUBLIC_ROUND.
+    REQ_ROUND=$REQUEST_ROUND
+    ROUND_CLAMPED=0
+    if [ "$REQ_ROUND" -gt "$PUBLIC_ROUND" ]; then
+        REQ_ROUND=$PUBLIC_ROUND
+        ROUND_CLAMPED=1
+    fi
+    REQ_LAT=$(fmt_num "$LAT" "$REQ_ROUND")
+    REQ_LON=$(fmt_num "$LON" "$REQ_ROUND")
+    PUB_LAT=$(fmt_num "$LAT" "$PUBLIC_ROUND")
+    PUB_LON=$(fmt_num "$LON" "$PUBLIC_ROUND")
+
+    if in_range "$PUB_LAT" 0 90; then
+        HEMI=north
+    else
+        HEMI=south
+    fi
+
+    # Modele principal, complete par best_match au-dela de sa portee.
+    if [ "$WEATHER_MODEL" = best_match ]; then
+        MODELS=best_match
+    else
+        MODELS="$WEATHER_MODEL,best_match"
+    fi
+
+    # Stations Meteo-France, sans doublon.
+    MF_IDS=''
+    for _sc_v in $MF_STATION_TEMP $MF_STATION_WIND $MF_STATION_VISI; do
+        case " $MF_IDS " in
+            *" $_sc_v "*) ;;
+            *) MF_IDS="$MF_IDS $_sc_v" ;;
+        esac
+    done
+    MF_IDS=${MF_IDS# }
+
+    geo_setup
+    return 0
+}
+
+# sites_validate : charge chaque site une premiere fois pour valider son
+# fichier, et releve au passage ce dont les sources generales ont besoin : la
+# liste des sites pour app.json, et les hemispheres ou garder l'ovale auroral.
+sites_validate() {
+    SITES_JSON=''
+    _sv_n=0
+    _sv_north=0
+    _sv_south=0
+    for _sv_id in $SITE_IDS; do
+        _sv_n=$((_sv_n + 1))
+        site_file "$_sv_n"
+        site_load "$_sv_id" "$SITE_FILE" || continue
+        _sv_e=$(jq -cn --arg id "$SITE_ID" --arg name "$SITE_NAME" --arg label "$SITE_LABEL" --arg tz "$SITE_TZ" \
+            '{id: $id, name: $name, tz: $tz} + (if $label == "" then {} else {label: $label} end)' \
+            2> /dev/null) || die "liste des sites impossible (jq)"
+        SITES_JSON="$SITES_JSON$_sv_e,"
+        if [ "$HEMI" = north ]; then _sv_north=1; else _sv_south=1; fi
+    done
+    if [ "$CONF_ERRORS" -gt 0 ]; then
+        die "configuration invalide : $CONF_ERRORS erreur(s)"
+    fi
+    SITES_JSON="[${SITES_JSON%,}]"
+    HEMIS=''
+    if [ "$_sv_north" -eq 1 ]; then HEMIS=north; fi
+    if [ "$_sv_south" -eq 1 ]; then HEMIS="${HEMIS:+$HEMIS }south"; fi
+}
+
+# geo_setup : emprises des images, centrees sur la position arrondie. La
+# largeur en longitude est corrigee de la latitude pour que l'image garde ses
+# proportions au sol.
+geo_setup() {
+    _g=$(jq -rn --argjson lat "$REQ_LAT" --argjson lon "$REQ_LON" \
+        --argjson ch "$CLOUD_HALF" --argjson cw "$CLOUD_W" --argjson chh "$CLOUD_H" \
+        --argjson lh "$LIGHT_HALF" --argjson lw "$LIGHT_W" --argjson lhh "$LIGHT_H" '
+        def r2: (. * 100 | round) / 100;
+        def clamp($a; $b): if . < $a then $a elif . > $b then $b else . end;
+        def bbox($half; $ratio):
+            ([($lat * 3.141592653589793 / 180 | cos), 0.2] | max) as $c
+            | ([$half * $ratio / $c, 60] | min) as $w
+            | [($lat - $half | clamp(-90; 90) | r2), ($lon - $w | clamp(-180; 180) | r2),
+               ($lat + $half | clamp(-90; 90) | r2), ($lon + $w | clamp(-180; 180) | r2)];
+        (bbox($ch; $cw / $chh) + bbox($lh; $lw / $lhh)) | map(tostring) | join(" ")') ||
+        die "calcul des emprises impossible (jq)"
+    # shellcheck disable=SC2086  # decoupage voulu : huit nombres separes par des espaces
+    set -- $_g
+    if [ "$#" -ne 8 ]; then
+        die "calcul des emprises impossible"
+    fi
+    BB_CLOUDS="$1,$2,$3,$4"
+    BB_CLOUDS_JSON="{\"lat_min\":$1,\"lon_min\":$2,\"lat_max\":$3,\"lon_max\":$4}"
+    BB_LIGHTS="$5,$6,$7,$8"
+    BB_LIGHTS_JSON="{\"lat_min\":$5,\"lon_min\":$6,\"lat_max\":$7,\"lon_max\":$8}"
+}
+
+key_present() {
+    [ -f "$1" ] && [ -r "$1" ] && [ -s "$1" ]
+}
+
+# key_load FICHIER MODE : lit une cle dans KEY. MODE vaut "url" quand la cle
+# part dans une URL, "header" quand elle part dans un en-tete. La cle n'est
+# jamais passee en argument d'une commande externe.
+key_load() {
+    KEY=''
+    if ! key_present "$1"; then
+        ERR=no_key
+        return 1
+    fi
+    KEY=$(tr -d ' \t\r\n' < "$1") || KEY=''
+    case $2 in
+        url)
+            case $KEY in
+                '' | *[!A-Za-z0-9._~-]*)
+                    KEY=''
+                    ERR=bad_key
+                    return 1
+                    ;;
+            esac
+            ;;
+        *)
+            case $KEY in
+                '' | *[!A-Za-z0-9._~+/=-]*)
+                    KEY=''
+                    ERR=bad_key
+                    return 1
+                    ;;
+            esac
+            ;;
+    esac
+    return 0
+}
+
+# src_meta SOURCE : decrit une source.
+#   S_PERIOD  periode du mode auto en secondes (0 : une seule fois)
+#   S_FILES   fichiers produits dans OUT_DIR, le premier est le fichier JSON
+#   S_KEY     empreinte de ce dont depend la requete : si elle change (position
+#             ou identifiant modifie dans la conf), la source est a refaire
+#   S_OFF     vide si la source est active, sinon le motif de son extinction
+# Les sources generales ne lisent que la conf de l'application : elles se
+# decrivent sans qu'aucun site soit charge.
+src_meta() {
+    S_OFF=''
+    S_KEY=''
+    case $1 in
+        elevation)
+            S_PERIOD=0
+            S_FILES='elevation.json'
+            S_KEY="$REQ_LAT,$REQ_LON"
+            if [ -n "$SITE_ALT" ]; then S_OFF=conf; fi
+            ;;
+        lights)
+            S_PERIOD=0
+            S_FILES='lights.json lights.jpg'
+            S_KEY=$BB_LIGHTS
+            ;;
+        forecast)
+            S_PERIOD=3600
+            S_FILES='forecast.json'
+            S_KEY="$REQ_LAT,$REQ_LON,$MODELS"
+            ;;
+        grid)
+            S_PERIOD=10800
+            S_FILES='grid.json'
+            S_KEY="$BB_LIGHTS,$MODELS"
+            ;;
+        air)
+            S_PERIOD=10800
+            S_FILES='air.json'
+            S_KEY="$REQ_LAT,$REQ_LON"
+            ;;
+        seeing)
+            S_PERIOD=10800
+            S_FILES='seeing.json'
+            S_KEY="$REQ_LAT,$REQ_LON"
+            ;;
+        meteofrance)
+            S_PERIOD=600
+            S_FILES='meteofrance.json'
+            S_KEY="$MF_STATION_TEMP,$MF_STATION_WIND,$MF_STATION_VISI"
+            if [ -z "$MF_IDS" ]; then
+                S_OFF=no_station
+            elif ! key_present "$KEY_MF"; then
+                S_OFF=no_key
+            fi
+            ;;
+        metar)
+            S_PERIOD=900
+            S_FILES='metar.json'
+            S_KEY=$METAR_ID
+            if [ -z "$METAR_ID" ]; then S_OFF=no_airfield; fi
+            ;;
+        kp)
+            S_PERIOD=900
+            S_FILES='kp.json'
+            ;;
+        aurora)
+            S_PERIOD=900
+            S_FILES='aurora.json'
+            S_KEY=$HEMIS
+            ;;
+        clouds)
+            S_PERIOD=900
+            S_FILES='clouds.json clouds-ir.jpg clouds-color.jpg clouds-overlay.png'
+            S_KEY="$CLOUD_IMAGE,$BB_CLOUDS"
+            if [ "$CLOUD_IMAGE" = none ]; then S_OFF=disabled; fi
+            ;;
+        sun)
+            S_PERIOD=3600
+            S_FILES='sun.json sun.jpg'
+            ;;
+        passes)
+            S_PERIOD=21600
+            S_FILES='passes.json'
+            S_KEY="$REQ_LAT,$REQ_LON,$SAT_IDS"
+            if [ -z "$SAT_IDS" ]; then
+                S_OFF=no_sat
+            elif ! key_present "$KEY_N2YO"; then
+                S_OFF=no_key
+            fi
+            ;;
+        tle)
+            S_PERIOD=43200
+            S_FILES='tle.json'
+            S_KEY=$SAT_IDS
+            if [ -z "$SAT_IDS" ]; then
+                S_OFF=no_sat
+            elif ! key_present "$KEY_N2YO"; then
+                S_OFF=no_key
+            fi
+            ;;
+        neo)
+            S_PERIOD=86400
+            S_FILES='neo.json'
+            if ! key_present "$KEY_NASA"; then S_OFF=no_key; fi
+            ;;
+        *) return 1 ;;
+    esac
+    return 0
+}
+
+# modules_scan SOURCES : dresse la liste des sources actives et eteintes parmi
+# celles qui sont donnees, pour app.json ou pour le site.json du site courant.
+modules_scan() {
+    MODS_ON=''
+    MODS_OFF=''
+    PERIODS=''
+    for _ms in $1; do
+        src_meta "$_ms"
+        PERIODS="$PERIODS $_ms=$S_PERIOD"
+        if [ -n "$S_OFF" ]; then
+            MODS_OFF="$MODS_OFF $_ms"
+        else
+            MODS_ON="$MODS_ON $_ms"
+        fi
+    done
+}
+
+# -----------------------------------------------------------------------------
+# HTTP
+# -----------------------------------------------------------------------------
+
+# http_get URL FICHIER [EN_TETE] : telecharge URL dans FICHIER.
+# Renvoie 0 sur un code HTTP 200 ; sinon 1, avec un code court dans ERR.
+#
+# L'URL et l'en-tete sont transmis a curl par son entree standard (option -K),
+# dans un document en ligne ecrit par le shell lui-meme : une cle n'apparait
+# donc jamais dans la liste des processus.
+#
+# Trois reglages, remis a leur valeur par defaut apres chaque appel :
+#   HTTP_TIMEOUT  delai total en secondes
+#   HTTP_REDIR    1 pour suivre les redirections. A reserver aux requetes sans
+#                 cle : curl renverrait un en-tete personnalise au nouvel hote.
+#   HTTP_DUMP     fichier ou ecrire les en-tetes de la reponse
+http_get() {
+    _hg_url=$1
+    _hg_out=$2
+    _hg_hdr=${3:-}
+    _hg_timeout=$HTTP_TIMEOUT
+    _hg_redir=$HTTP_REDIR
+    _hg_dump=$HTTP_DUMP
+    HTTP_TIMEOUT=$T_DEFAULT
+    HTTP_REDIR=0
+    HTTP_DUMP=''
+    ERR=''
+
+    # Un guillemet ou une barre oblique inverse casserait le fichier de
+    # configuration passe a curl.
+    case $_hg_url$_hg_hdr in
+        *\"* | *\\*)
+            ERR=bad_request
+            return 1
+            ;;
+    esac
+
+    set -- -q -K - -s -o "$_hg_out" -w '%{http_code}' \
+        --connect-timeout "$T_CONNECT" --max-time "$_hg_timeout" \
+        --proto '=https' --tlsv1.2 --globoff \
+        --max-filesize 20971520 --user-agent "$USER_AGENT"
+    if [ "$_hg_redir" -eq 1 ]; then
+        set -- "$@" --location --max-redirs 3 --proto-redir '=https'
+    fi
+    if [ -n "$_hg_dump" ]; then
+        set -- "$@" -D "$_hg_dump"
+    fi
+    if [ -n "$_hg_hdr" ]; then
+        _hg_line="header = \"$_hg_hdr\""
+    else
+        _hg_line='# pas d en-tete supplementaire'
+    fi
+
+    _hg_code=$(
+        curl "$@" << EOF
+url = "$_hg_url"
+$_hg_line
+EOF
+    )
+    _hg_rc=$?
+    _hg_url=''
+    _hg_hdr=''
+    _hg_line=''
+
+    if [ "$_hg_rc" -ne 0 ]; then
+        case $_hg_rc in
+            28) ERR=timeout ;;
+            5 | 6 | 7) ERR=network ;;
+            35 | 51 | 58 | 59 | 60 | 77 | 83 | 90 | 91) ERR=tls ;;
+            63) ERR=too_big ;;
+            *) ERR=curl_$_hg_rc ;;
+        esac
+        return 1
+    fi
+    case $_hg_code in
+        200) return 0 ;;
+        [1-5][0-9][0-9]) ERR=http_$_hg_code ;;
+        *) ERR=http_000 ;;
+    esac
+    return 1
+}
+
+# -----------------------------------------------------------------------------
+# Etat des sources : un fichier status.json par portee (ST_FILE), dans data/
+# pour les sources generales et dans data/sites/IDENT/ pour celles d'un site
+# -----------------------------------------------------------------------------
+
+# st_read : ecrit l'etat courant sur la sortie standard, ou un etat vide si le
+# fichier manque ou n'est pas valide.
+st_read() {
+    if [ -r "$ST_FILE" ] && jq -e '.sources | type == "object"' "$ST_FILE" > /dev/null 2>&1; then
+        cat "$ST_FILE"
+    else
+        printf '{"schema":1,"sources":{}}\n'
+    fi
+}
+
+# st_prev SOURCE : etat et code de la tentative precedente, sous la forme
+# "etat/code". Sert a ne consigner que les changements d'etat.
+st_prev() {
+    st_read | jq -r --arg s "$1" '(.sources[$s] // {}) | "\(.state // "")/\(.msg // "")"' 2> /dev/null
+}
+
+# st_set SOURCE ETAT CODE : enregistre le resultat d'une tentative. Les heures
+# notees sont celles du debut de l'execution, pour que les echeances tombent
+# juste d'un passage du cron au suivant.
+st_set() {
+    st_read | jq -c --arg s "$1" --arg state "$2" --arg msg "$3" --arg key "$S_KEY" \
+        --argjson period "$S_PERIOD" --argjson t "$RUN_T0" '
+        .schema = 1 | .updated = $t
+        | .sources[$s] = (((.sources[$s] | objects) // {})
+            + {state: $state, msg: $msg, try: $t, key: $key, period: $period}
+            + (if $state == "ok" then {ok: $t} else {} end))' > "$TMP/status.json" 2> /dev/null &&
+        mv -f "$TMP/status.json" "$ST_FILE"
+}
+
+# st_off SOURCE MOTIF : note une source eteinte et retire ses fichiers, pour
+# que la page n'affiche pas un bloc perime.
+st_off() {
+    for _so_f in $S_FILES; do
+        rm -f "$OUT_DIR/$_so_f"
+    done
+    if st_read | jq -e --arg s "$1" --arg msg "$2" \
+        '(.sources[$s] // {}) | (.state == "off" and .msg == $msg)' > /dev/null 2>&1; then
+        return 0
+    fi
+    st_read | jq -c --arg s "$1" --arg msg "$2" --argjson period "$S_PERIOD" --argjson t "$RUN_T0" '
+        .schema = 1 | .updated = $t
+        | .sources[$s] = {state: "off", msg: $msg, try: $t, key: "", period: $period}' \
+        > "$TMP/status.json" 2> /dev/null &&
+        mv -f "$TMP/status.json" "$ST_FILE"
+}
+
+# st_due SOURCE : vrai si la source est a rafraichir. Dans l'ordre : jamais
+# tentee, conf modifiee (empreinte differente), en echec depuis assez
+# longtemps, fichier disparu, periode ecoulee.
+st_due() {
+    # shellcheck disable=SC2086  # decoupage voulu : liste de noms de fichiers
+    set -- "$1" $S_FILES
+    _sd_missing=0
+    if [ ! -s "$OUT_DIR/$2" ]; then
+        _sd_missing=1
+    fi
+    case $1 in
+        lights | sun)
+            if [ ! -s "$OUT_DIR/$3" ]; then _sd_missing=1; fi
+            ;;
+    esac
+    st_read | jq -e --arg s "$1" --arg key "$S_KEY" --argjson period "$S_PERIOD" \
+        --argjson t "$RUN_T0" --argjson retry "$RETRY_S" --argjson slack "$SLACK_S" \
+        --argjson missing "$_sd_missing" '
+        .sources[$s] as $e
+        | if ($e | type) != "object" then true
+          elif (($e.try // 0) | type) != "number" or (($e.ok // 0) | type) != "number" then true
+          elif ($e.try // 0) > $t + $slack then true
+          elif ($e.key // "") != $key then true
+          elif $e.state == "error" then
+              ($t - ($e.try // 0)) >= (([$retry] + (if $period > 0 then [$period] else [] end) | min) - $slack)
+          elif $missing == 1 then true
+          elif ($e.ok // 0) > $t + $slack then true
+          elif $e.state == "ok" then ($period > 0 and ($t - ($e.ok // 0)) >= ($period - $slack))
+          else true
+          end' > /dev/null 2>&1
+    # Seul un "faux" franc (code 1) dit "pas encore" : une erreur de jq vaut "a refaire".
+    [ "$?" -ne 1 ]
+}
+
+# -----------------------------------------------------------------------------
+# app.json et site.json : ce que la page doit savoir de la conf, sans aucun
+# secret
+# -----------------------------------------------------------------------------
+
+# put_if_changed FICHIER DOSSIER : installe TMP/FICHIER dans DOSSIER, sauf si
+# son contenu n'a pas change, heure de generation mise a part.
+put_if_changed() {
+    if [ -r "$2/$1" ] &&
+        [ "$(jq -cS 'del(.generated)' "$TMP/$1" 2> /dev/null)" = \
+            "$(jq -cS 'del(.generated)' "$2/$1" 2> /dev/null)" ]; then
+        rm -f "$TMP/$1"
+        return 0
+    fi
+    mv -f "$TMP/$1" "$2/$1" || warn "$1 : ecriture impossible"
+}
+
+# write_app : data/app.json, commun a tous les sites. La page le lit en premier
+# pour dresser ses boutons : un par site, dans l'ordre de la liste.
+write_app() {
+    # Logos facultatifs : la page ne peut pas lister un dossier, on le fait
+    # pour elle. Seuls des noms simples d'images sont retenus.
+    _wa_logos=''
+    if [ "$SHOW_LOGOS" -eq 1 ] && [ -d "$LOCAL_DIR" ]; then
+        for _wa_f in "$LOCAL_DIR"/*; do
+            [ -f "$_wa_f" ] || continue
+            _wa_n=${_wa_f##*/}
+            case $_wa_n in
+                *[!A-Za-z0-9._-]* | .*) continue ;;
+            esac
+            case $_wa_n in
+                *.png | *.svg | *.jpg | *.jpeg | *.webp | *.gif) _wa_logos="$_wa_logos $_wa_n" ;;
+            esac
+        done
+    fi
+
+    modules_scan "$SOURCES_APP"
+    jq -n --arg version "$VERSION" --argjson now "$(now)" --arg lang "$LANG_DEFAULT" \
+        --arg dedic "$DEDICATED_TO" --argjson show_logos "$SHOW_LOGOS" --arg logos "$_wa_logos" \
+        --arg sats "$SAT_IDS" --argjson sites "$SITES_JSON" --argjson fallback "$SITES_FALLBACK" \
+        --arg on "$MODS_ON" --arg off "$MODS_OFF" --arg periods "$PERIODS" '
+        def words: split(" ") | map(select(length > 0));
+        {
+            schema: 1,
+            generated: $now,
+            version: $version,
+            lang: $lang,
+            dedicated_to: (if $dedic == "" then null else $dedic end),
+            show_logos: ($show_logos == 1),
+            logos: ($logos | words | sort),
+            satellites: ($sats | words | map(tonumber)),
+            sites: $sites,
+            fallback: ($fallback == 1),
+            modules: ((($on | words | map({key: ., value: true}))
+                + ($off | words | map({key: ., value: false}))) | from_entries),
+            periods: ($periods | words | map(split("=") | {key: .[0], value: (.[1] | tonumber)}) | from_entries)
+        }' > "$TMP/app.json" 2> /dev/null || {
+        warn "app.json : generation impossible"
+        return 1
+    }
+    put_if_changed app.json "$DATA_DIR"
+}
+
+# write_site : site.json du site courant, dans son dossier.
+write_site() {
+    # Altitude : la conf d'abord, sinon la valeur lue chez Open-Meteo pour
+    # cette position.
+    ALT_M=''
+    _ws_src=''
+    if [ -n "$SITE_ALT" ]; then
+        ALT_M=$SITE_ALT
+        _ws_src=conf
+    elif [ -r "$OUT_DIR/elevation.json" ]; then
+        _ws_e=$(jq -r --argjson lat "$REQ_LAT" --argjson lon "$REQ_LON" \
+            'select(.req.lat == $lat and .req.lon == $lon) | .elevation // empty' \
+            "$OUT_DIR/elevation.json" 2> /dev/null) || _ws_e=''
+        if is_decimal "$_ws_e"; then
+            ALT_M=$_ws_e
+            _ws_src=open-meteo
+        fi
+    fi
+    ALT_INT=$(fmt_num "${ALT_M:-0}" 0)
+
+    modules_scan "$SOURCES_SITE"
+    jq -n --arg version "$VERSION" --argjson now "$(now)" --arg id "$SITE_ID" \
+        --arg name "$SITE_NAME" --argjson lat "$PUB_LAT" --argjson lon "$PUB_LON" \
+        --arg alt "$ALT_M" --arg alt_src "$_ws_src" --arg tz "$SITE_TZ" \
+        --argjson is_default "$SITE_DEFAULT" \
+        --argjson min_alt "$(fmt_num "$MIN_ALT" 1)" --arg sqm "$SQM" --arg bortle "$BORTLE" \
+        --argjson pupil "$(fmt_num "$EYE_PUPIL" 1)" --argjson instruments "$INSTR_JSON" \
+        --arg model "$WEATHER_MODEL" \
+        --arg models "$MODELS" --arg metar "$METAR_ID" --arg clouds "$CLOUD_IMAGE" \
+        --arg on "$MODS_ON" --arg off "$MODS_OFF" --arg periods "$PERIODS" '
+        def words: split(" ") | map(select(length > 0));
+        def num: if . == "" then null else tonumber end;
+        {
+            schema: 1,
+            generated: $now,
+            version: $version,
+            id: $id,
+            site: {
+                name: $name, lat: $lat, lon: $lon, alt: ($alt | num),
+                alt_source: (if $alt_src == "" then null else $alt_src end),
+                tz: $tz, is_default: ($is_default == 1)
+            },
+            observing: {
+                min_alt: $min_alt, sqm: ($sqm | num),
+                bortle: (if $bortle == "" then null else $bortle end), eye_pupil: $pupil,
+                instruments: $instruments
+            },
+            weather: {model: $model, models: ($models | split(","))},
+            metar: (if $metar == "" then null else $metar end),
+            clouds: (if $clouds == "none" then null else $clouds end),
+            modules: ((($on | words | map({key: ., value: true}))
+                + ($off | words | map({key: ., value: false}))) | from_entries),
+            periods: ($periods | words | map(split("=") | {key: .[0], value: (.[1] | tonumber)}) | from_entries)
+        }' > "$TMP/site.json" 2> /dev/null || {
+        warn "site.json : generation impossible"
+        return 1
+    }
+    put_if_changed site.json "$OUT_DIR"
+}
+
+# -----------------------------------------------------------------------------
+# Sources. Chaque fonction renvoie 0 en cas de succes ; sinon 1, avec un code
+# court dans ERR. Un succes partiel renvoie 0 avec ERR=partial.
+# -----------------------------------------------------------------------------
+
+# --- Altitude du lieu (Open-Meteo) ---
+src_elevation() {
+    HTTP_REDIR=1
+    http_get "$URL_OM/elevation?latitude=$REQ_LAT&longitude=$REQ_LON" "$RAW/raw" || return 1
+    if ! is_json "$RAW/raw"; then
+        ERR=bad_json
+        return 1
+    fi
+    jq -c --argjson now "$(now)" --argjson lat "$REQ_LAT" --argjson lon "$REQ_LON" '
+        (.elevation | if type == "array" then .[0] else . end) as $e
+        | if ($e | type) != "number" then error("altitude absente") else
+            {schema: 1, source: "elevation", fetched: $now, provider: "open-meteo",
+             req: {lat: $lat, lon: $lon}, elevation: $e}
+          end' "$RAW/raw" > "$TMP/elevation.json" 2> /dev/null || {
+        ERR=bad_format
+        return 1
+    }
+    publish elevation.json
+}
+
+# --- Lumieres nocturnes (NASA GIBS, couche fixe : une seule collecte) ---
+src_lights() {
+    HTTP_REDIR=1
+    http_get "$URL_GIBS_WMS?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&STYLES=&CRS=EPSG:4326&FORMAT=image/jpeg&LAYERS=$GIBS_LIGHTS&BBOX=$BB_LIGHTS&WIDTH=$LIGHT_W&HEIGHT=$LIGHT_H" "$TMP/lights.jpg" || return 1
+    if ! is_jpeg "$TMP/lights.jpg"; then
+        ERR=bad_image
+        return 1
+    fi
+    jq -cn --argjson now "$(now)" --argjson bbox "$BB_LIGHTS_JSON" --arg layer "$GIBS_LIGHTS" \
+        --argjson w "$LIGHT_W" --argjson h "$LIGHT_H" '
+        {schema: 1, source: "lights", fetched: $now, provider: "nasa-gibs", layer: $layer,
+         bbox: $bbox, width: $w, height: $h, file: "lights.jpg"}' > "$TMP/lights.json" 2> /dev/null || {
+        ERR=bad_format
+        return 1
+    }
+    publish lights.jpg && publish lights.json
+}
+
+# Definitions jq partagees par les previsions Open-Meteo.
+#   times    : heures en secondes Unix, que l'API les donne ainsi ou en ISO
+#   merged   : serie du modele principal, completee heure par heure par les
+#              suivants la ou il ne fournit rien
+#   which    : indice du modele qui fournit la valeur a chaque heure
+# Avec plusieurs modeles, Open-Meteo suffixe chaque variable du nom du modele ;
+# avec un seul, la variable garde son nom nu.
+# shellcheck disable=SC2016  # programme jq : rien a developper par le shell
+JQ_OM='
+    def times: map(if type == "number" then . else (strptime("%Y-%m-%dT%H:%M") | mktime) end);
+    def series($h; $v; $models):
+        if ($h[$v] | type) == "array" then [$h[$v]]
+        else [$models[] | $h[$v + "_" + .] | select(type == "array")] end;
+    def merged($h; $v; $models):
+        series($h; $v; $models) as $s
+        | ($h.time | length) as $n
+        | [range(0; $n) as $i | (first($s[] | .[$i] | select(. != null)) // null)];
+    def which($h; $v; $models):
+        series($h; $v; $models) as $s
+        | ($h.time | length) as $n
+        | [range(0; $n) as $i | (first(range(0; $s | length) | select($s[.][$i] != null)) // null)];
+'
+
+# om_get URL FICHIER : requete Open-Meteo de prevision. La premiere demande
+# pour un lieu ou un modele peut etre lente, le temps que le service charge
+# ses donnees : apres un delai depasse, une seconde tentative est faite.
+om_get() {
+    HTTP_REDIR=1
+    HTTP_TIMEOUT=$T_SLOW
+    http_get "$1" "$2" && return 0
+    [ "$ERR" = timeout ] || return 1
+    HTTP_REDIR=1
+    HTTP_TIMEOUT=$T_SLOW
+    http_get "$1" "$2"
+}
+
+# --- Previsions horaires (Open-Meteo) : un jour passe et huit jours a venir,
+# pour couvrir la nuit en cours et les sept suivantes ---
+src_forecast() {
+    om_get "$URL_OM/forecast?latitude=$REQ_LAT&longitude=$REQ_LON&hourly=$OM_VARS&models=$MODELS&wind_speed_unit=ms&timeformat=unixtime&past_days=1&forecast_days=8" "$RAW/raw" || return 1
+    if ! is_json "$RAW/raw"; then
+        ERR=bad_json
+        return 1
+    fi
+    jq -c --argjson now "$(now)" --argjson lat "$REQ_LAT" --argjson lon "$REQ_LON" --arg models "$MODELS" "$JQ_OM"'
+        ($models | split(",")) as $m
+        | if (.hourly.time | type) != "array" or (.hourly.time | length) == 0 then error("serie horaire absente") else
+            .hourly as $h
+            | {schema: 1, source: "forecast", fetched: $now, provider: "open-meteo", models: $m,
+               req: {lat: $lat, lon: $lon},
+               cell: {lat: .latitude, lon: .longitude, elevation: .elevation},
+               units: {temp: "C", dew: "C", wind: "m/s", jet: "m/s", visibility: "m", cloud: "%", rh: "%"},
+               hourly: {
+                   t: ($h.time | times),
+                   model: which($h; "cloud_cover"; $m),
+                   cloud: merged($h; "cloud_cover"; $m),
+                   cloud_low: merged($h; "cloud_cover_low"; $m),
+                   cloud_mid: merged($h; "cloud_cover_mid"; $m),
+                   cloud_high: merged($h; "cloud_cover_high"; $m),
+                   rh: merged($h; "relative_humidity_2m"; $m),
+                   dew: merged($h; "dew_point_2m"; $m),
+                   temp: merged($h; "temperature_2m"; $m),
+                   wind: merged($h; "wind_speed_10m"; $m),
+                   visibility: merged($h; "visibility"; $m),
+                   jet: merged($h; "wind_speed_250hPa"; $m)
+               }}
+          end' "$RAW/raw" > "$TMP/forecast.json" 2> /dev/null || {
+        ERR=bad_format
+        return 1
+    }
+    publish forecast.json
+}
+
+# --- Nuages prevus sur une grille de points (Open-Meteo, requete multi-points).
+# La grille recouvre l'emprise de la carte des lumieres nocturnes ---
+src_grid() {
+    _gr=$(jq -rn --argjson bb "$BB_LIGHTS_JSON" --argjson rows "$GRID_ROWS" --argjson cols "$GRID_COLS" '
+        def r2: (. * 100 | round) / 100;
+        [range(0; $rows) as $i | ($bb.lat_max - ($i + 0.5) * ($bb.lat_max - $bb.lat_min) / $rows) | r2] as $lats
+        | [range(0; $cols) as $j | ($bb.lon_min + ($j + 0.5) * ($bb.lon_max - $bb.lon_min) / $cols) | r2] as $lons
+        | ([$lats[] as $la | $lons[] | $la] | map(tostring) | join(",")),
+          ([$lats[] | $lons[]] | map(tostring) | join(",")),
+          ($lats | tojson), ($lons | tojson)' 2> /dev/null) || {
+        ERR=bad_format
+        return 1
+    }
+    _gr_lat=$(printf '%s\n' "$_gr" | sed -n 1p)
+    _gr_lon=$(printf '%s\n' "$_gr" | sed -n 2p)
+    _gr_lats=$(printf '%s\n' "$_gr" | sed -n 3p)
+    _gr_lons=$(printf '%s\n' "$_gr" | sed -n 4p)
+
+    om_get "$URL_OM/forecast?latitude=$_gr_lat&longitude=$_gr_lon&hourly=$OM_GRID_VARS&models=$MODELS&timeformat=unixtime&forecast_days=3" "$RAW/raw" || return 1
+    if ! is_json "$RAW/raw"; then
+        ERR=bad_json
+        return 1
+    fi
+    jq -c --argjson now "$(now)" --arg models "$MODELS" --argjson bbox "$BB_LIGHTS_JSON" \
+        --argjson rows "$GRID_ROWS" --argjson cols "$GRID_COLS" \
+        --argjson lats "$_gr_lats" --argjson lons "$_gr_lons" "$JQ_OM"'
+        ($models | split(",")) as $m
+        | (if type == "array" then . else [.] end) as $locs
+        | if ($locs | length) != ($rows * $cols) then error("nombre de points inattendu")
+          elif ($locs[0].hourly.time | type) != "array" then error("serie horaire absente")
+          else
+            {schema: 1, source: "grid", fetched: $now, provider: "open-meteo", models: $m,
+             bbox: $bbox, rows: $rows, cols: $cols, lats: $lats, lons: $lons,
+             t: ($locs[0].hourly.time | times),
+             cloud: ([$locs[] | merged(.hourly; "cloud_cover"; $m)] | transpose),
+             cloud_low: ([$locs[] | merged(.hourly; "cloud_cover_low"; $m)] | transpose),
+             cloud_mid: ([$locs[] | merged(.hourly; "cloud_cover_mid"; $m)] | transpose),
+             cloud_high: ([$locs[] | merged(.hourly; "cloud_cover_high"; $m)] | transpose)}
+          end' "$RAW/raw" > "$TMP/grid.json" 2> /dev/null || {
+        ERR=bad_format
+        return 1
+    }
+    publish grid.json
+}
+
+# --- Aerosols et poussieres (Open-Meteo, qualite de l'air) ---
+src_air() {
+    HTTP_REDIR=1
+    http_get "$URL_OM_AIR?latitude=$REQ_LAT&longitude=$REQ_LON&hourly=aerosol_optical_depth,dust,pm2_5,pm10&timeformat=unixtime&forecast_days=5" "$RAW/raw" || return 1
+    if ! is_json "$RAW/raw"; then
+        ERR=bad_json
+        return 1
+    fi
+    jq -c --argjson now "$(now)" --argjson lat "$REQ_LAT" --argjson lon "$REQ_LON" "$JQ_OM"'
+        if (.hourly.time | type) != "array" or (.hourly.time | length) == 0 then error("serie horaire absente")
+        elif ([.hourly.aerosol_optical_depth, .hourly.dust, .hourly.pm2_5, .hourly.pm10] | map(arrays) | length) == 0
+        then error("aucune des series attendues") else
+            {schema: 1, source: "air", fetched: $now, provider: "open-meteo",
+             req: {lat: $lat, lon: $lon}, cell: {lat: .latitude, lon: .longitude},
+             units: {aod: "", dust: "ug/m3", pm2_5: "ug/m3", pm10: "ug/m3"},
+             hourly: {t: (.hourly.time | times), aod: .hourly.aerosol_optical_depth,
+                      dust: .hourly.dust, pm2_5: .hourly.pm2_5, pm10: .hourly.pm10}}
+        end' "$RAW/raw" > "$TMP/air.json" 2> /dev/null || {
+        ERR=bad_format
+        return 1
+    }
+    publish air.json
+}
+
+# --- Seeing et transparence (7Timer, produit ASTRO). Les valeurs sont des
+# indices : 1 a 9 pour les nuages, 1 a 8 pour le seeing, la transparence et le
+# vent. Ils sont gardes tels quels, la page les traduit. -9999 signifie
+# "indefini" ---
+src_seeing() {
+    HTTP_REDIR=1
+    http_get "$URL_7T?lon=$REQ_LON&lat=$REQ_LAT&product=astro&output=json" "$RAW/raw" || return 1
+    if ! is_json "$RAW/raw"; then
+        ERR=bad_json
+        return 1
+    fi
+    jq -c --argjson now "$(now)" --argjson lat "$REQ_LAT" --argjson lon "$REQ_LON" '
+        def undef: if . == -9999 then null else . end;
+        (.init | tostring) as $i
+        | if ($i | test("^[0-9]{10}$") | not) or (.dataseries | type) != "array" or (.dataseries | length) == 0
+          then error("format 7Timer inattendu") else
+            ("\($i[0:4])-\($i[4:6])-\($i[6:8])T\($i[8:10]):00:00Z" | fromdateiso8601) as $t0
+            | {schema: 1, source: "seeing", fetched: $now, provider: "7timer", product: .product,
+               init: $t0, req: {lat: $lat, lon: $lon},
+               series: [.dataseries[] | {
+                   t: ($t0 + .timepoint * 3600),
+                   cloud: (.cloudcover | undef), seeing: (.seeing | undef),
+                   transparency: (.transparency | undef), lifted_index: (.lifted_index | undef),
+                   rh: (.rh2m | undef), wind_dir: .wind10m.direction, wind: (.wind10m.speed | undef),
+                   temp: (.temp2m | undef), prec: .prec_type}]}
+          end' "$RAW/raw" > "$TMP/seeing.json" 2> /dev/null || {
+        ERR=bad_format
+        return 1
+    }
+    publish seeing.json
+}
+
+# mf_names : cherche le nom et l'altitude des stations dans la liste nationale.
+# Appelee seulement pour des stations qui n'y ont pas encore ete cherchees. Un
+# echec n'est pas grave : la page affichera l'identifiant, et la recherche sera
+# refaite a la collecte suivante.
+mf_names() {
+    printf '[]\n' > "$TMP/mf-meta.json"
+    if ! http_get "$URL_MF/liste-stations" "$TMP/mf-list.csv" "apikey: $KEY"; then
+        # Selon la version de l'API, le format doit etre precise.
+        http_get "$URL_MF/liste-stations?format=csv" "$TMP/mf-list.csv" "apikey: $KEY" || return 1
+    fi
+    jq -R -s -c --arg ids "$MF_IDS" '
+        ($ids | split(" ")) as $want
+        | split("\n") | map(sub("\r$"; "") | select(length > 0) | split(";"))
+        | if length < 2 or ((.[0][0] // "") | ascii_downcase) != "id_station" then error("liste inattendue") else
+            (.[0] | map(ascii_downcase)) as $h
+            | .[1:]
+            | map(. as $r | reduce range(0; $h | length) as $i ({}; .[$h[$i]] = $r[$i]))
+            | map(select(.id_station as $s | any($want[]; . == $s)))
+            | map({id: .id_station, name: (.nom_usuel // null),
+                   lat: (.latitude | tonumber? // null), lon: (.longitude | tonumber? // null),
+                   alt: (.altitude | tonumber? // null)})
+          end' "$TMP/mf-list.csv" > "$TMP/mf-meta.new" 2> /dev/null || return 1
+    mv -f "$TMP/mf-meta.new" "$TMP/mf-meta.json"
+}
+
+# --- Mesures au sol (Meteo-France, DPObs v2, pas de 6 minutes).
+# Unites de l'API : kelvins, m/s, pascals, metres. Le fichier produit est en
+# degres Celsius, m/s, hPa et metres. Une station en echec garde sa mesure
+# precedente, marquee "stale" ---
+src_meteofrance() {
+    key_load "$KEY_MF" header || return 1
+    _mf_old=$(old_json meteofrance.json)
+
+    # Noms et altitudes des stations : repris du fichier precedent. La liste
+    # nationale n'est demandee que si une station n'y a pas encore ete
+    # cherchee (champ "lookup" du fichier).
+    _mf_looked=1
+    if jq -e --arg ids "$MF_IDS" '(($ids | split(" ")) - (.lookup // [])) | length == 0' \
+        "$_mf_old" > /dev/null 2>&1; then
+        printf '[]\n' > "$TMP/mf-meta.json"
+    elif ! mf_names; then
+        _mf_looked=0
+    fi
+
+    _mf_ok=0
+    _mf_bad=0
+    _mf_err=''
+    printf '' > "$TMP/mf.list"
+    for _mf_id in $MF_IDS; do
+        if http_get "$URL_MF/station/infrahoraire-6m?id_station=$_mf_id&format=json" "$RAW/raw" "apikey: $KEY" &&
+            jq -e 'type == "array"' "$RAW/raw" > /dev/null 2>&1; then
+            jq -c --arg id "$_mf_id" '{id: $id, obs: (.[0] // null)}' "$RAW/raw" >> "$TMP/mf.list" 2> /dev/null
+            if jq -e 'length > 0' "$RAW/raw" > /dev/null 2>&1; then
+                _mf_ok=$((_mf_ok + 1))
+            else
+                _mf_bad=$((_mf_bad + 1))
+                if [ -z "$_mf_err" ]; then _mf_err=empty; fi
+            fi
+        else
+            # Echec de la requete, ou reponse qui n'est pas un tableau.
+            _mf_bad=$((_mf_bad + 1))
+            if [ -z "$_mf_err" ]; then _mf_err=${ERR:-bad_format}; fi
+        fi
+    done
+    KEY=''
+    if [ "$_mf_ok" -eq 0 ]; then
+        ERR=${_mf_err:-empty}
+        return 1
+    fi
+
+    jq -cn --argjson now "$(now)" --arg ids "$MF_IDS" --arg temp "$MF_STATION_TEMP" \
+        --arg wind "$MF_STATION_WIND" --arg visi "$MF_STATION_VISI" --argjson looked "$_mf_looked" \
+        --slurpfile list "$TMP/mf.list" --slurpfile meta "$TMP/mf-meta.json" --slurpfile old "$_mf_old" '
+        ($ids | split(" ")) as $want |
+        def k2c: if . == null then null else ((. - 273.15) * 10 | round) / 10 end;
+        def hpa: if . == null then null else (. / 10 | round) / 10 end;
+        def role: if . == "" then null else . end;
+        def stamp: if . == null then null else (sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) end;
+        def station($id):
+            (first($list[] | select(.id == $id)) // null) as $r
+            | (first($meta[0][] | select(.id == $id)) // {}) as $m
+            | (first(($old[0].stations // [])[] | select(.id == $id)) // null) as $o
+            | if $r != null and $r.obs != null then
+                $r.obs as $x
+                | {id: $id, name: ($m.name // $o.name // null), alt: ($m.alt // $o.alt // null),
+                   lat: ($x.lat // $m.lat // $o.lat // null), lon: ($x.lon // $m.lon // $o.lon // null),
+                   time: ($x.validity_time | stamp), fetched: $now, stale: false,
+                   temp: ($x.t | k2c), dew: ($x.td | k2c), rh: ($x.u // null),
+                   wind_dir: ($x.dd // null), wind: ($x.ff // null),
+                   gust_dir: ($x.ddraf10 // $x.dxi10 // null), gust: ($x.raf10 // $x.fxi10 // null),
+                   rain: ($x.rr_per // null), visibility: ($x.vv // null),
+                   pressure: ($x.pres | hpa), pressure_msl: ($x.pmer | hpa)}
+              elif $o != null then $o + {stale: true}
+              else {id: $id, name: ($m.name // null), alt: ($m.alt // null),
+                    lat: ($m.lat // null), lon: ($m.lon // null), time: null, fetched: null, stale: true}
+              end;
+        {schema: 1, source: "meteofrance", fetched: $now, provider: "meteo-france",
+         units: {temp: "C", dew: "C", rh: "%", wind: "m/s", gust: "m/s", rain: "mm",
+                 visibility: "m", pressure: "hPa", pressure_msl: "hPa"},
+         roles: {temp: ($temp | role), wind: ($wind | role), visibility: ($visi | role)},
+         lookup: (if $looked == 1 then $want
+                  else (($old[0].lookup // []) | map(select(. as $x | any($want[]; . == $x)))) end),
+         stations: [$want[] | station(.)]}' > "$TMP/meteofrance.json" 2> /dev/null || {
+        ERR=bad_format
+        return 1
+    }
+    publish meteofrance.json || return 1
+    if [ "$_mf_bad" -gt 0 ]; then ERR=partial; fi
+    return 0
+}
+
+# --- Observation d'aerodrome (METAR, NOAA Aviation Weather Center).
+# Unites gardees telles quelles : degres Celsius, noeuds, miles, hPa, pieds ---
+src_metar() {
+    HTTP_REDIR=1
+    http_get "$URL_AWC?ids=$METAR_ID&format=json" "$RAW/raw" || return 1
+    if ! is_json "$RAW/raw"; then
+        ERR=bad_json
+        return 1
+    fi
+    if jq -e --arg id "$METAR_ID" 'type == "array" and (map(select(.icaoId == $id)) | length) == 0' \
+        "$RAW/raw" > /dev/null 2>&1; then
+        ERR=empty
+        return 1
+    fi
+    jq -c --argjson now "$(now)" --arg id "$METAR_ID" '
+        def vis:
+            if type == "number" then {v: ., plus: false}
+            elif type == "string" then {v: (sub("\\+$"; "") | tonumber? // null), plus: test("\\+$")}
+            else {v: null, plus: false} end;
+        (map(select(.icaoId == $id)) | sort_by(.obsTime) | last) as $m
+        | ($m.visib | vis) as $v
+        | {schema: 1, source: "metar", fetched: $now, provider: "noaa-awc",
+           id: $m.icaoId, name: ($m.name // null), lat: ($m.lat // null), lon: ($m.lon // null),
+           elev: ($m.elev // null), time: $m.obsTime, raw: ($m.rawOb // null),
+           auto: (($m.rawOb // "") | test("(^| )AUTO( |$)")),
+           cover: ($m.cover // null), vert_vis: ($m.vertVis | numbers // null),
+           clouds: [($m.clouds // [])[] | {cover: (.cover // null), base: (.base // null)}],
+           temp: ($m.temp // null), dewp: ($m.dewp // null), wdir: ($m.wdir // null),
+           wspd: ($m.wspd // null), wgst: ($m.wgst // null),
+           visib: $v.v, visib_plus: $v.plus, altim: ($m.altim // null), flt_cat: ($m.fltCat // null),
+           units: {temp: "C", wind: "kt", visib: "mi", altim: "hPa", base: "ft"}}
+        | if (.time | type) != "number" then error("heure absente") else . end' \
+        "$RAW/raw" > "$TMP/metar.json" 2> /dev/null || {
+        ERR=bad_format
+        return 1
+    }
+    publish metar.json
+}
+
+# --- Indice Kp observe et prevu (NOAA SWPC).
+# Piege : time_tag est en UTC sans suffixe. Les heures sont converties ici en
+# secondes Unix, une fois pour toutes. Les deux formes connues de ces produits
+# sont acceptees : tableau d'objets, ou tableau de lignes avec en-tete ---
+src_kp() {
+    HTTP_REDIR=1
+    http_get "$URL_SWPC/products/noaa-planetary-k-index.json" "$TMP/kp-obs.json" || return 1
+    HTTP_REDIR=1
+    http_get "$URL_SWPC/products/noaa-planetary-k-index-forecast.json" "$TMP/kp-fc.json" || return 1
+    if ! is_json "$TMP/kp-obs.json" || ! is_json "$TMP/kp-fc.json"; then
+        ERR=bad_json
+        return 1
+    fi
+    jq -cn --argjson now "$(now)" --slurpfile obs "$TMP/kp-obs.json" --slurpfile fc "$TMP/kp-fc.json" '
+        def rows:
+            if length > 0 and (.[0] | type) == "array" then
+                .[0] as $h | .[1:] | map(. as $r | reduce range(0; $h | length) as $i ({}; .[$h[$i]] = $r[$i]))
+            else . end;
+        def ts:
+            tostring | sub(" "; "T") | sub("\\.[0-9]+"; "")
+            | (if test("Z$") then . else . + "Z" end) | fromdateiso8601;
+        def num: if type == "string" then tonumber else . end;
+        def kpv: (if .Kp != null then .Kp else .kp end) | num;
+        ([$obs[0] | rows | .[] | {t: (.time_tag | ts), kp: kpv}] | sort_by(.t)) as $o
+        | ([$fc[0] | rows | .[] | {t: (.time_tag | ts), kp: kpv,
+              kind: (.observed // null), scale: (.noaa_scale // null)}] | sort_by(.t)) as $f
+        | if ($o | length) == 0 or ($f | length) == 0 then error("serie Kp vide") else
+            {schema: 1, source: "kp", fetched: $now, provider: "noaa-swpc",
+             observed: $o[-24:], forecast: $f}
+          end' > "$TMP/kp.json" 2> /dev/null || {
+        ERR=bad_format
+        return 1
+    }
+    publish kp.json
+}
+
+# --- Ovale auroral (NOAA SWPC, modele OVATION). Le fichier d'origine pese pres
+# d'un mega-octet : seuls les hemispheres ou se trouve au moins un site et les
+# valeurs non nulles sont gardes, equateur exclu : la grille d'origine y porte
+# des valeurs parasites. Chaque point vaut [longitude, latitude, probabilite],
+# range sous la cle de son hemisphere, "north" ou "south" ---
+src_aurora() {
+    HTTP_REDIR=1
+    http_get "$URL_SWPC/json/ovation_aurora_latest.json" "$RAW/raw" || return 1
+    if ! is_json "$RAW/raw"; then
+        ERR=bad_json
+        return 1
+    fi
+    jq -c --argjson now "$(now)" --arg hemis "$HEMIS" '
+        def stamp: if . == null then null else (sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) end;
+        def half($h):
+            [.coordinates[] | select(.[2] > 0 and (if $h == "north" then .[1] > 0 else .[1] < 0 end))] as $p
+            | {max: ([$p[] | .[2]] | max // 0), points: $p};
+        ($hemis | split(" ") | map(select(length > 0))) as $want
+        | if (.coordinates | type) != "array" or (.coordinates | length) < 1000 then error("grille absente") else
+            . as $d
+            | {schema: 1, source: "aurora", fetched: $now, provider: "noaa-swpc",
+               observed: (.["Observation Time"] | stamp), forecast: (.["Forecast Time"] | stamp),
+               hemispheres: $want}
+              + (reduce $want[] as $h ({}; .[$h] = ($d | half($h))))
+        end' "$RAW/raw" > "$TMP/aurora.json" 2> /dev/null || {
+        ERR=bad_format
+        return 1
+    }
+    publish aurora.json
+}
+
+# cloud_image IDENT COUCHE : telecharge une image de nuages dans
+# TMP/clouds-IDENT.jpg et renseigne CLOUD_TIME (heure de prise de vue au format
+# ISO, vide si elle est inconnue).
+cloud_image() {
+    CLOUD_TIME=''
+    _ci_out=$TMP/clouds-$1.jpg
+    case $CLOUD_IMAGE in
+        eumetsat)
+            # Sans parametre TIME, le serveur sert l'image la plus recente et
+            # annonce son heure dans un en-tete "Warning".
+            HTTP_REDIR=1
+            HTTP_DUMP=$TMP/hdr
+            http_get "$URL_EUM?service=WMS&request=GetMap&version=1.3.0&crs=EPSG:4326&styles=&format=image/jpeg&layers=$2&bbox=$BB_CLOUDS&width=$CLOUD_W&height=$CLOUD_H" "$_ci_out" || return 1
+            CLOUD_TIME=$(tr -d '\r' < "$TMP/hdr" 2> /dev/null |
+                sed -n 's/^[Ww][Aa][Rr][Nn][Ii][Nn][Gg]: *99 [Dd]efault value used: time=\([0-9TZ:.-]*\).*/\1/p' |
+                tail -n 1)
+            ;;
+        goes-east)
+            # GIBS n'annonce pas l'heure de l'image par defaut. On demande donc
+            # la derniere heure disponible, puis l'image de cette heure-la. Il
+            # arrive qu'elle soit annoncee avant d'etre servie (image vide) :
+            # on essaie alors l'heure precedente, dix minutes plus tot, puis
+            # l'image par defaut, d'heure inconnue.
+            _ci_base="$URL_GIBS_WMS?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&STYLES=&CRS=EPSG:4326&FORMAT=image/jpeg&LAYERS=$2&BBOX=$BB_CLOUDS&WIDTH=$CLOUD_W&HEIGHT=$CLOUD_H"
+            _ci_span=$(jq -rn --argjson t "$(now)" '[$t - 86400, $t + 86400] | map(strftime("%Y-%m-%d")) | join("/")' 2> /dev/null) || _ci_span=''
+            _ci_t=''
+            HTTP_REDIR=1
+            if [ -n "$_ci_span" ] &&
+                http_get "$URL_GIBS_WMTS?SERVICE=WMTS&REQUEST=DescribeDomains&VERSION=1.0.0&DOMAINS=time&TILEMATRIXSET=2km&LAYER=$2&TIME=$_ci_span" "$TMP/dom.xml"; then
+                _ci_t=$(sed -n 's/.*<Domain>\([^<]*\)<\/Domain>.*/\1/p' "$TMP/dom.xml" 2> /dev/null |
+                    awk -F, '{ print $NF }' | awk -F/ '{ print $2 }' | tail -n 1)
+            fi
+            case $_ci_t in
+                [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z)
+                    _ci_prev=$(jq -rn --arg t "$_ci_t" '$t | fromdateiso8601 - 600 | todate' 2> /dev/null) || _ci_prev=''
+                    for _ci_try in "$_ci_t" "$_ci_prev"; do
+                        [ -n "$_ci_try" ] || continue
+                        HTTP_REDIR=1
+                        if http_get "$_ci_base&TIME=$_ci_try" "$_ci_out" && is_jpeg "$_ci_out" &&
+                            [ "$(fsize "$_ci_out")" -ge "$IMG_MIN" ]; then
+                            CLOUD_TIME=$_ci_try
+                            return 0
+                        fi
+                    done
+                    ;;
+            esac
+            HTTP_REDIR=1
+            http_get "$_ci_base" "$_ci_out" || return 1
+            ;;
+        *)
+            ERR=disabled
+            return 1
+            ;;
+    esac
+    if ! is_jpeg "$_ci_out"; then
+        ERR=bad_image
+        return 1
+    fi
+    if [ "$(fsize "$_ci_out")" -lt "$IMG_MIN" ]; then
+        ERR=empty
+        return 1
+    fi
+    return 0
+}
+
+# --- Images satellite des nuages : une vue infrarouge et une vue en couleurs
+# (nuages bas visibles de nuit), plus un calque transparent des cotes et des
+# frontieres, collecte une seule fois par emprise ---
+src_clouds() {
+    case $CLOUD_IMAGE in
+        eumetsat)
+            _c_ir=$EUM_IR
+            _c_color=$EUM_COLOR
+            ;;
+        *)
+            _c_ir=$GIBS_IR
+            _c_color=$GIBS_COLOR
+            ;;
+    esac
+    _c_old=$(old_json clouds.json)
+    _c_ok=0
+    _c_bad=0
+    _c_err=''
+    printf '' > "$TMP/clouds.list"
+    for _c_id in ir color; do
+        if [ "$_c_id" = ir ]; then _c_layer=$_c_ir; else _c_layer=$_c_color; fi
+        if cloud_image "$_c_id" "$_c_layer" && publish "clouds-$_c_id.jpg"; then
+            _c_ok=$((_c_ok + 1))
+            jq -cn --arg id "$_c_id" --arg layer "$_c_layer" --arg time "$CLOUD_TIME" --argjson now "$(now)" '
+                {id: $id, file: ("clouds-" + $id + ".jpg"), layer: $layer, fetched: $now,
+                 time: (if $time == "" then null
+                        else (try ($time | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) catch null) end)}' \
+                >> "$TMP/clouds.list" 2> /dev/null
+        else
+            _c_bad=$((_c_bad + 1))
+            if [ -z "$_c_err" ]; then _c_err=${ERR:-bad_image}; fi
+        fi
+    done
+    if [ "$_c_ok" -eq 0 ]; then
+        ERR=${_c_err:-bad_image}
+        return 1
+    fi
+
+    # Calque des cotes et frontieres : repris tel quel si l'emprise n'a pas
+    # change, sinon demande a EUMETView, dont les fonds couvrent le monde.
+    _c_overlay=''
+    if [ -s "$OUT_DIR/clouds-overlay.png" ] &&
+        jq -e --argjson bbox "$BB_CLOUDS_JSON" '.bbox == $bbox and .overlay != null' "$_c_old" > /dev/null 2>&1; then
+        _c_overlay=clouds-overlay.png
+    else
+        HTTP_REDIR=1
+        if http_get "$URL_EUM?service=WMS&request=GetMap&version=1.3.0&crs=EPSG:4326&styles=&format=image/png&transparent=true&layers=$EUM_OVERLAY&bbox=$BB_CLOUDS&width=$CLOUD_W&height=$CLOUD_H" "$TMP/clouds-overlay.png" &&
+            is_png "$TMP/clouds-overlay.png" && publish clouds-overlay.png; then
+            _c_overlay=clouds-overlay.png
+        else
+            rm -f "$OUT_DIR/clouds-overlay.png"
+        fi
+    fi
+
+    jq -cn --argjson now "$(now)" --arg provider "$CLOUD_IMAGE" --argjson bbox "$BB_CLOUDS_JSON" \
+        --argjson w "$CLOUD_W" --argjson h "$CLOUD_H" --arg overlay "$_c_overlay" \
+        --slurpfile new "$TMP/clouds.list" --slurpfile old "$_c_old" '
+        ($old[0] | if . != null and .provider == $provider and .bbox == $bbox then (.images // []) else [] end) as $prev
+        | {schema: 1, source: "clouds", fetched: $now, provider: $provider, bbox: $bbox,
+           width: $w, height: $h,
+           images: [("ir", "color") as $id
+               | (first($new[] | select(.id == $id)) // first($prev[] | select(.id == $id)) // empty)],
+           overlay: (if $overlay == "" then null else $overlay end)}' > "$TMP/clouds.json" 2> /dev/null || {
+        ERR=bad_format
+        return 1
+    }
+    publish clouds.json || return 1
+    ERR=''
+    if [ "$_c_bad" -gt 0 ]; then ERR=partial; fi
+    return 0
+}
+
+# --- Soleil du jour (NASA SDO, instrument HMI, 512 pixels) ---
+src_sun() {
+    HTTP_REDIR=1
+    http_get "$URL_SDO" "$TMP/sun.jpg" || return 1
+    if ! is_jpeg "$TMP/sun.jpg"; then
+        ERR=bad_image
+        return 1
+    fi
+    jq -cn --argjson now "$(now)" '
+        {schema: 1, source: "sun", fetched: $now, provider: "nasa-sdo", product: "HMIIC",
+         size: 512, file: "sun.jpg"}' > "$TMP/sun.json" 2> /dev/null || {
+        ERR=bad_format
+        return 1
+    }
+    publish sun.jpg && publish sun.json
+}
+
+# n2yo_ok FICHIER : le service signale ses erreurs dans un champ "error", avec
+# un code HTTP 200.
+n2yo_ok() {
+    if ! is_json "$1"; then
+        ERR=bad_json
+        return 1
+    fi
+    if jq -e 'type != "object" or has("error")' "$1" > /dev/null 2>&1; then
+        ERR=api_error
+        return 1
+    fi
+    return 0
+}
+
+# --- Passages visibles des satellites (N2YO). La cle voyage dans l'URL : elle
+# n'est donc jamais journalisee, et seuls les champs utiles sont gardes.
+# "visible" est le debut de la partie eclairee du passage et "duration" sa
+# duree en secondes : la partie visible va de visible a visible + duration. Le
+# maximum de hauteur peut tomber avant elle ou apres elle, satellite dans
+# l'ombre de la Terre. N2YO ne documente pas ces champs ; constat fait sur des
+# reponses reelles, du matin et du soir : "start" et "start_az" decrivent le
+# lever sur l'horizon, "end" et "end_az" le coucher, mais "start_el" et "end_el"
+# donnent la hauteur au debut et a la fin de la partie visible ---
+src_passes() {
+    key_load "$KEY_N2YO" url || return 1
+    printf '' > "$TMP/passes.list"
+    for _p_id in $SAT_IDS; do
+        if ! http_get "$URL_N2YO/visualpasses/$_p_id/$REQ_LAT/$REQ_LON/$ALT_INT/$PASS_DAYS/$PASS_MIN_S/&apiKey=$KEY" "$RAW/raw" ||
+            ! n2yo_ok "$RAW/raw"; then
+            KEY=''
+            return 1
+        fi
+        jq -c --argjson id "$_p_id" '
+            if .info.satid != $id then error("satellite inattendu") else
+                {id: .info.satid, name: (.info.satname // null),
+                 passes: [(.passes // [])[] | {
+                     start: .startUTC, start_az: .startAz, start_el: .startEl,
+                     max: .maxUTC, max_az: .maxAz, max_el: .maxEl,
+                     end: .endUTC, end_az: .endAz, end_el: .endEl,
+                     visible: (.startVisibility // .startUTC), duration: (.duration // null),
+                     mag: (if .mag == null or .mag >= 99999 then null else .mag end)}]}
+            end' "$RAW/raw" >> "$TMP/passes.list" 2> /dev/null || {
+            KEY=''
+            ERR=bad_format
+            return 1
+        }
+    done
+    KEY=''
+    jq -cn --argjson now "$(now)" --argjson days "$PASS_DAYS" --argjson min "$PASS_MIN_S" \
+        --slurpfile sats "$TMP/passes.list" '
+        {schema: 1, source: "passes", fetched: $now, provider: "n2yo", days: $days,
+         min_visible_s: $min, sats: $sats}' > "$TMP/passes.json" 2> /dev/null || {
+        ERR=bad_format
+        return 1
+    }
+    publish passes.json
+}
+
+# --- Orbites des satellites (N2YO, elements a deux lignes) ---
+src_tle() {
+    key_load "$KEY_N2YO" url || return 1
+    printf '' > "$TMP/tle.list"
+    for _t_id in $SAT_IDS; do
+        if ! http_get "$URL_N2YO/tle/$_t_id&apiKey=$KEY" "$RAW/raw" || ! n2yo_ok "$RAW/raw"; then
+            KEY=''
+            return 1
+        fi
+        jq -c --argjson id "$_t_id" '
+            ((.tle // "") | gsub("\r"; "") | split("\n") | map(select(length > 0))) as $l
+            | if .info.satid != $id or ($l | length) != 2
+                 or ($l[0] | startswith("1 ") | not) or ($l[1] | startswith("2 ") | not)
+              then error("orbite inattendue") else
+                {id: .info.satid, name: (.info.satname // null), line1: $l[0], line2: $l[1]}
+              end' "$RAW/raw" >> "$TMP/tle.list" 2> /dev/null || {
+            KEY=''
+            ERR=bad_format
+            return 1
+        }
+    done
+    KEY=''
+    jq -cn --argjson now "$(now)" --slurpfile sats "$TMP/tle.list" '
+        {schema: 1, source: "tle", fetched: $now, provider: "n2yo", sats: $sats}' \
+        > "$TMP/tle.json" 2> /dev/null || {
+        ERR=bad_format
+        return 1
+    }
+    publish tle.json
+}
+
+# --- Geocroiseurs (NASA NeoWs). La reponse recopie la cle dans chaque champ
+# "links" : seuls les champs utiles sont gardes ---
+src_neo() {
+    key_load "$KEY_NASA" url || return 1
+    _n_dates=$(jq -rn --argjson t "$(now)" --argjson d "$NEO_DAYS" \
+        '[$t, $t + ($d - 1) * 86400] | map(strftime("%Y-%m-%d")) | join(" ")' 2> /dev/null) || _n_dates=''
+    _n_start=${_n_dates%% *}
+    _n_end=${_n_dates##* }
+    if [ -z "$_n_start" ] || [ -z "$_n_end" ]; then
+        KEY=''
+        ERR=bad_format
+        return 1
+    fi
+    if ! http_get "$URL_NEO?start_date=$_n_start&end_date=$_n_end&api_key=$KEY" "$RAW/raw"; then
+        KEY=''
+        return 1
+    fi
+    KEY=''
+    if ! is_json "$RAW/raw"; then
+        ERR=bad_json
+        return 1
+    fi
+    jq -c --argjson now "$(now)" --arg start "$_n_start" --arg end "$_n_end" '
+        def num: if type == "string" then tonumber else . end;
+        if (.near_earth_objects | type) != "object" then error("liste absente") else
+            [.near_earth_objects | to_entries[] | .value[]
+             | .close_approach_data[0] as $ca
+             | select($ca != null)
+             | {name: ((.name // "") | gsub("[()]"; "") | sub("^ +"; "") | sub(" +$"; "")),
+                t: (if $ca.epoch_date_close_approach != null
+                    then ($ca.epoch_date_close_approach / 1000 | floor) else null end),
+                date: ($ca.close_approach_date // null),
+                miss_km: ($ca.miss_distance.kilometers | num),
+                miss_ld: ($ca.miss_distance.lunar | num),
+                miss_au: ($ca.miss_distance.astronomical | num),
+                v_kms: ($ca.relative_velocity.kilometers_per_second | num),
+                d_min_m: (.estimated_diameter.meters.estimated_diameter_min // null),
+                d_max_m: (.estimated_diameter.meters.estimated_diameter_max // null),
+                h: (.absolute_magnitude_h // null),
+                hazardous: (.is_potentially_hazardous_asteroid == true)}]
+            | {schema: 1, source: "neo", fetched: $now, provider: "nasa-neows",
+               start: $start, end: $end, objects: sort_by(.miss_km)}
+        end' "$RAW/raw" > "$TMP/neo.json" 2> /dev/null || {
+        rm -f "$RAW/raw"
+        ERR=bad_format
+        return 1
+    }
+    rm -f "$RAW/raw"
+    publish neo.json
+}
+
+# -----------------------------------------------------------------------------
+# Enchainement
+# -----------------------------------------------------------------------------
+
+# Une "portee" designe ce sur quoi les commandes agissent a un moment donne :
+# les sources generales d'abord, puis chaque site tour a tour. Elle fixe la
+# liste des sources (SCOPE_SOURCES), le dossier de sortie (OUT_DIR) et le
+# fichier d'etat (ST_FILE).
+
+# scope_app : portee des sources generales.
+scope_app() {
+    SCOPE=general
+    SCOPE_TAG=''
+    SCOPE_SOURCES=$SOURCES_APP
+    SCOPE_SHOWN=0
+    OUT_DIR=$DATA_DIR
+    ST_FILE=$DATA_DIR/status.json
+}
+
+# scope_site : portee du site courant, deja charge par site_load, qui a fixe
+# OUT_DIR et ST_FILE.
+scope_site() {
+    SCOPE="site $SITE_ID"
+    SCOPE_TAG="$SITE_ID/"
+    SCOPE_SOURCES=$SOURCES_SITE
+    SCOPE_SHOWN=0
+}
+
+# run_source SOURCE : lance une source et consigne son resultat. Sous cron, le
+# journal systeme ne recoit que les changements d'etat : un echec qui dure
+# n'y est note qu'une fois, son retablissement aussi. Dans le journal, une
+# source de site est precedee de l'identifiant du site : "maison/metar".
+run_source() {
+    _rs=$1
+    src_meta "$_rs" || die "source inconnue : $_rs"
+    if [ -n "$S_OFF" ]; then
+        st_off "$_rs" "$S_OFF"
+        N_OFF=$((N_OFF + 1))
+        line "$_rs" eteinte "$(msg_text "$S_OFF")"
+        return 0
+    fi
+    _rs_prev=$(st_prev "$_rs") || _rs_prev=''
+    # Tentative notee avant toute requete : si l'etat ne peut pas s'ecrire
+    # (dossier non inscriptible, disque plein), rien n'est demande au reseau.
+    if ! st_set "$_rs" error pending; then
+        N_ERR=$((N_ERR + 1))
+        if [ "$INTERACTIVE" -eq 1 ] || [ "$VERBOSE" -eq 1 ]; then
+            line "$_rs" ECHEC "$(msg_text write)"
+        fi
+        return 1
+    fi
+    ERR=''
+    if "src_$_rs"; then
+        st_set "$_rs" ok "$ERR" || warn "status.json : ecriture impossible"
+        N_OK=$((N_OK + 1))
+        line "$_rs" ok "$(msg_text "$ERR")"
+        case $_rs_prev in
+            error/*) note "$SCOPE_TAG$_rs : retabli" ;;
+        esac
+        # L'altitude vient d'etre lue : site.json doit la reprendre.
+        if [ "$_rs" = elevation ]; then write_site; fi
+        return 0
+    fi
+    _rs_err=${ERR:-unknown}
+    st_set "$_rs" error "$_rs_err" || warn "status.json : ecriture impossible"
+    N_ERR=$((N_ERR + 1))
+    if [ "$INTERACTIVE" -eq 1 ] || [ "$VERBOSE" -eq 1 ]; then
+        line "$_rs" ECHEC "$(msg_text "$_rs_err")"
+    elif [ "$_rs_prev" != "error/$_rs_err" ]; then
+        warn "$SCOPE_TAG$_rs : echec ($(msg_text "$_rs_err")), dernier fichier valide conserve"
+    fi
+    return 1
+}
+
+# cmd_auto : dans la portee courante, ne lance que les sources arrivees a
+# echeance.
+cmd_auto() {
+    for _ca in $SCOPE_SOURCES; do
+        src_meta "$_ca"
+        if [ -n "$S_OFF" ]; then
+            st_off "$_ca" "$S_OFF"
+            N_OFF=$((N_OFF + 1))
+            continue
+        fi
+        if st_due "$_ca"; then
+            run_source "$_ca" || :
+        else
+            N_SKIP=$((N_SKIP + 1))
+        fi
+    done
+}
+
+# run_scope COMMANDE... : applique les commandes a la portee courante. Une
+# source nommee qui n'appartient pas a cette portee est ignoree ici : elle est
+# traitee dans la sienne.
+run_scope() {
+    for _rc in "$@"; do
+        case $_rc in
+            auto) cmd_auto ;;
+            all)
+                for _rc_s in $SCOPE_SOURCES; do
+                    run_source "$_rc_s" || :
+                done
+                ;;
+            *)
+                case " $SCOPE_SOURCES " in
+                    *" $_rc "*) run_source "$_rc" || : ;;
+                esac
+                ;;
+        esac
+    done
+}
+
+# sites_prune : retire de data/sites/ les dossiers des sites dont le fichier a
+# disparu, pour que la page ne garde pas les donnees d'un site supprime. Seuls des
+# dossiers au nom d'identifiant sont touches. Rien n'est retire tant que le
+# site de repli est en service : un dossier des sites momentanement absent ne
+# doit pas couter toutes les donnees.
+sites_prune() {
+    if [ "$SITES_FALLBACK" -eq 1 ] || [ ! -d "$SITES_OUT" ]; then
+        return 0
+    fi
+    for _sp_d in "$SITES_OUT"/*/; do
+        [ -d "$_sp_d" ] || continue
+        _sp_n=${_sp_d%/}
+        _sp_n=${_sp_n##*/}
+        case $_sp_n in
+            '' | *[!a-z0-9_-]* | -* | _*) continue ;;
+        esac
+        case " $SITE_IDS " in
+            *" $_sp_n "*) ;;
+            *)
+                rm -rf "${SITES_OUT:?}/$_sp_n"
+                note "site $_sp_n : fichier de site disparu, donnees retirees"
+                ;;
+        esac
+    done
+}
+
+# check_sources SOURCES : une ligne par source de la portee courante, et mise
+# a jour des compteurs de cmd_check.
+check_sources() {
+    for _cs in $1; do
+        src_meta "$_cs"
+        if [ -n "$S_OFF" ]; then
+            _ck_off=$((_ck_off + 1))
+            printf '%-10s %-12s %-8s %s\n' source "$_cs" eteinte "$(msg_text "$S_OFF")"
+        else
+            _ck_on=$((_ck_on + 1))
+            printf '%-10s %-12s %s\n' source "$_cs" active
+        fi
+    done
+}
+
+# cmd_check : verification sans reseau. N'affiche ni coordonnees, ni nom de
+# lieu, ni identifiant de station : vous pouvez copier sa sortie sans rien
+# reveler de vos positions. Y figurent les identifiants des sites, tires des
+# noms que vous avez donnes a leurs fichiers, et le materiel de chaque site tel
+# que le script l'a compris.
+cmd_check() {
+    _ck_bad=0
+    _ck_on=0
+    _ck_off=0
+    printf '%s %s - verification sans reseau\n' "$PROG" "$VERSION"
+    if [ "$CONF_PRESENT" -eq 1 ]; then
+        printf '%-10s %s\n' conf "$CONF"
+        if [ -w "$CONF" ]; then
+            printf '%-10s %s\n' attention "la conf est modifiable par l'utilisateur courant : reservez-la a root"
+        fi
+    else
+        printf '%-10s %s\n' conf "$CONF absente : valeurs par defaut"
+    fi
+    if [ "$SITES_FALLBACK" -eq 1 ]; then
+        printf '%-10s %s\n' sites "aucun fichier .conf dans $SITES_DIR : Paris par defaut"
+    else
+        # shellcheck disable=SC2086  # decoupage voulu : compte des identifiants
+        set -- $SITE_IDS
+        printf '%-10s %s\n' sites "$SITES_DIR, $# site(s)"
+    fi
+    printf '%-10s %s\n' langue "$LANG_DEFAULT"
+    if [ ! -d "$DATA_DIR" ]; then
+        printf '%-10s %s\n' ERREUR "dossier absent : $DATA_DIR"
+        _ck_bad=1
+    elif [ ! -w "$DATA_DIR" ]; then
+        printf '%-10s %s\n' ERREUR "dossier non inscriptible par l'utilisateur courant : $DATA_DIR"
+        _ck_bad=1
+    else
+        printf '%-10s %s\n' donnees "$DATA_DIR, inscriptible"
+    fi
+    for _ck_k in "$KEY_NASA" "$KEY_N2YO" "$KEY_MF"; do
+        if [ -f "$_ck_k" ]; then
+            if [ ! -r "$_ck_k" ]; then
+                printf '%-10s %s\n' attention "cle illisible par l'utilisateur courant : $_ck_k"
+            else
+                if [ -w "$_ck_k" ]; then
+                    printf '%-10s %s\n' attention "cle modifiable par l'utilisateur courant : $_ck_k"
+                fi
+                # La cle Meteo-France part en en-tete, les deux autres dans l'URL.
+                if [ "$_ck_k" = "$KEY_MF" ]; then _ck_mode=header; else _ck_mode=url; fi
+                if ! key_load "$_ck_k" "$_ck_mode"; then
+                    printf '%-10s %s\n' attention "cle vide ou mal formee : $_ck_k"
+                fi
+                KEY=''
+            fi
+            # shellcheck disable=SC2012  # ls -ld : seule la chaine de droits est lue
+            case $(ls -ld "$_ck_k" 2> /dev/null) in
+                ???????r*) printf '%-10s %s\n' attention "cle lisible par tous les comptes : $_ck_k" ;;
+            esac
+        fi
+    done
+
+    printf '[general]\n'
+    check_sources "$SOURCES_APP"
+
+    _ck_n=0
+    _ck_sites=0
+    for _ck_id in $SITE_IDS; do
+        _ck_n=$((_ck_n + 1))
+        if [ -n "$ONLY_SITE" ] && [ "$ONLY_SITE" != "$_ck_id" ]; then
+            continue
+        fi
+        site_file "$_ck_n"
+        site_load "$_ck_id" "$SITE_FILE" || continue
+        _ck_sites=$((_ck_sites + 1))
+        printf '[site %s]\n' "$SITE_ID"
+        if [ "$SITE_FILE" = - ]; then
+            printf '%-10s %s\n' fichier 'aucun : site de repli'
+        else
+            printf '%-10s %s\n' fichier "${SITE_FILE##*/}"
+            if [ -w "$SITE_FILE" ]; then
+                printf '%-10s %s\n' attention "ce fichier est modifiable par l'utilisateur courant : reservez-le a root"
+            fi
+        fi
+        if [ "$SITE_DEFAULT" -eq 1 ]; then
+            printf '%-10s %s\n' lieu 'Paris par defaut (SITE_LAT et SITE_LON vides)'
+        else
+            printf '%-10s %s\n' lieu "defini dans la conf, publie a $PUBLIC_ROUND decimale(s), envoye a $REQ_ROUND decimale(s)"
+        fi
+        if [ "$ROUND_CLAMPED" -eq 1 ]; then
+            printf '%-10s %s\n' attention "REQUEST_ROUND ramene a PUBLIC_ROUND : les reponses publiees trahiraient une position plus fine"
+        fi
+        printf '%-10s %s\n' fuseau "$SITE_TZ"
+        if [ -n "$SITE_ALT" ]; then
+            printf '%-10s %s\n' altitude 'fournie par la conf'
+        else
+            printf '%-10s %s\n' altitude 'lue chez Open-Meteo'
+        fi
+        if [ -n "$INSTR_TEXT" ]; then
+            printf '%s' "$INSTR_TEXT" | sed 's/^/materiel   /'
+        else
+            printf '%-10s %s\n' materiel 'aucun : oeil nu'
+        fi
+        check_sources "$SOURCES_SITE"
+    done
+
+    if [ "$_ck_bad" -ne 0 ]; then
+        printf '%-10s %s\n' resultat 'environnement a corriger'
+        return 2
+    fi
+    printf '%-10s %s\n' resultat "configuration valide, $_ck_sites site(s), $_ck_on source(s) active(s), $_ck_off eteinte(s)"
+    return 0
+}
+
+# status_table TITRE SOURCES : etat de chaque source de la portee courante et
+# age de ses donnees, lus dans son fichier status.json. L'age est celui de la
+# derniere collecte reussie.
+status_table() {
+    printf '[%s]\n' "$1"
+    if [ ! -r "$ST_FILE" ]; then
+        printf 'aucune collecte enregistree\n'
+        return 0
+    fi
+    printf '%-12s %-8s %-8s %s\n' SOURCE ETAT AGE DETAIL
+    st_read | jq -r --arg order "$2" --argjson now "$(now)" '
+        def age:
+            if . == null then "-"
+            elif . < 90 then "\(.) s"
+            elif . < 5400 then "\(. / 60 | round) min"
+            elif . < 172800 then "\(. / 3600 | round) h"
+            else "\(. / 86400 | round) j" end;
+        ($order | split(" "))[] as $s
+        | .sources[$s] as $e
+        | if $e == null then "\($s)|jamais|-|"
+          else "\($s)|\($e.state)|\((if $e.ok != null then $now - $e.ok else null end) | age)|\($e.msg // "")"
+          end' 2> /dev/null |
+        while IFS='|' read -r _st_s _st_state _st_age _st_msg; do
+            case $_st_state in
+                ok) _st_label=ok ;;
+                off) _st_label=eteinte ;;
+                error) _st_label=ECHEC ;;
+                *) _st_label=$_st_state ;;
+            esac
+            printf '%-12s %-8s %-8s %s\n' "$_st_s" "$_st_label" "$_st_age" "$(msg_text "$_st_msg")"
+        done | sed 's/ *$//'
+}
+
+# cmd_status : l'etat des sources generales, puis celui de chaque site.
+cmd_status() {
+    scope_app
+    status_table general "$SOURCES_APP"
+    _cu_n=0
+    for _cu_id in $SITE_IDS; do
+        _cu_n=$((_cu_n + 1))
+        if [ -n "$ONLY_SITE" ] && [ "$ONLY_SITE" != "$_cu_id" ]; then
+            continue
+        fi
+        site_file "$_cu_n"
+        site_load "$_cu_id" "$SITE_FILE" || continue
+        status_table "site $SITE_ID" "$SOURCES_SITE"
+    done
+}
+
+# -----------------------------------------------------------------------------
+# Programme principal
+# -----------------------------------------------------------------------------
+
+while getopts c:s:vhV _opt; do
+    case $_opt in
+        c)
+            CONF=$OPTARG
+            CONF_GIVEN=1
+            ;;
+        s) ONLY_SITE=$OPTARG ;;
+        v) VERBOSE=1 ;;
+        h)
+            usage
+            exit 0
+            ;;
+        V)
+            printf '%s %s\n' "$PROG" "$VERSION"
+            exit 0
+            ;;
+        *)
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+shift $((OPTIND - 1))
+
+if [ "$#" -eq 0 ]; then
+    usage >&2
+    exit 2
+fi
+
+# Chaque commande doit etre connue avant de toucher a quoi que ce soit.
+for _cmd in "$@"; do
+    case " auto all check status $SOURCES " in
+        *" $_cmd "*) ;;
+        *) die "commande inconnue : $_cmd (aide : $PROG -h)" ;;
+    esac
+done
+case " $* " in
+    *' check '* | *' status '*)
+        if [ "$#" -ne 1 ]; then
+            die "check et status s'emploient seules"
+        fi
+        ;;
+esac
+
+for _dep in curl jq flock awk sed tr od wc date id mktemp tail cksum cut; do
+    command -v "$_dep" > /dev/null 2>&1 || die "commande introuvable : $_dep"
+done
+
+# Pas de reseau ni d'analyse de reponses sous root : les fichiers de data/
+# appartiennent a l'utilisateur du serveur web.
+if [ "$(id -u)" -eq 0 ]; then
+    die "ne se lance pas sous root. Exemple : runuser -u www-data -- $PROG $*"
+fi
+
+# Conf de l'application. Celle du chemin par defaut est facultative : sans
+# elle, tout prend sa valeur par defaut. Un dossier ferme a l'utilisateur
+# courant n'est pas une absence : mieux vaut s'arreter que d'ignorer une conf.
+app_defaults
+if [ "$CONF_GIVEN" -eq 1 ] || [ -e "$CONF" ]; then
+    conf_load "$CONF" "$APP_KEYS" "$SITE_KEYS" "dans un fichier de site"
+    CONF_PRESENT=1
+else
+    _m_dir=${CONF%/*}
+    if [ -d "$_m_dir" ] && [ ! -x "$_m_dir" ]; then
+        die "dossier inaccessible a l'utilisateur courant : $_m_dir"
+    fi
+    CONF_LABEL=${CONF##*/}
+fi
+app_check
+# Sans dossier des sites utilisable, impossible d'aller plus loin. Sinon la
+# verification se poursuit : toutes les erreurs, de l'application comme des
+# sites, sont annoncees d'un coup.
+if [ "$CONF_ERRORS" -gt 0 ] && ! safe_path "$SITES_DIR"; then
+    die "configuration invalide : $CONF_ERRORS erreur(s)"
+fi
+
+# Sites d'observation : un par fichier, ou Paris en repli.
+sites_scan
+sites_validate
+if [ -n "$ONLY_SITE" ]; then
+    case " $SITE_IDS " in
+        *" $ONLY_SITE "*) ;;
+        *) die "site inconnu : $ONLY_SITE (sites connus : $SITE_IDS)" ;;
+    esac
+fi
+
+case $1 in
+    check)
+        cmd_check
+        exit $?
+        ;;
+    status)
+        cmd_status
+        exit 0
+        ;;
+esac
+
+if [ ! -d "$DATA_DIR" ]; then
+    die "dossier absent : $DATA_DIR"
+fi
+if [ ! -w "$DATA_DIR" ]; then
+    die "dossier non inscriptible par l'utilisateur courant : $DATA_DIR"
+fi
+if [ ! -e "$LOCK_FILE" ]; then
+    touch "$LOCK_FILE" 2> /dev/null || die "creation du verrou impossible : $LOCK_FILE"
+fi
+if [ ! -r "$LOCK_FILE" ]; then
+    die "verrou illisible : $LOCK_FILE"
+fi
+
+# Le cron n'attend pas : si une execution est en cours, il passe son tour. Une
+# commande lancee a la main patiente un peu.
+LOCK_WAIT=${ASTRO_LOCK_WAIT:-120}
+if ! is_uint "$LOCK_WAIT"; then
+    LOCK_WAIT=120
+fi
+if [ "$*" = auto ]; then
+    LOCK_WAIT=0
+fi
+
+RC=0
+{
+    if [ "$LOCK_WAIT" -eq 0 ]; then
+        if ! flock -n 9; then
+            # Sous cron, rien n'est dit. Devant un terminal ou en mode bavard,
+            # un silence complet laisserait croire que la collecte est faite.
+            say "une collecte est deja en cours : celle-ci passe son tour"
+            exit 0
+        fi
+    elif ! flock -w "$LOCK_WAIT" 9; then
+        printf '%s: une autre execution est en cours (verrou occupe)\n' "$PROG" >&2
+        exit 3
+    fi
+
+    # Dossier de travail prive, dans data/ pour que les renommages restent
+    # atomiques. Nous tenons le verrou : tout autre dossier de travail est le
+    # reste d'une execution interrompue.
+    rm -rf "$DATA_DIR"/.astro-tmp.* 2> /dev/null
+    TMP=$DATA_DIR/.astro-tmp.$$
+    (umask 077 && mkdir "$TMP") || die "creation du dossier de travail impossible : $TMP"
+    # Reponses brutes : hors de la racine servie, dans un dossier prive. Celle
+    # de NeoWs recopie la cle. Un TMPDIR herite d'un autre compte (runuser avec
+    # libpam-tmpdir) n'est pas inscriptible ici : repli sur /tmp.
+    RAW=${TMPDIR:-/tmp}
+    if [ ! -d "$RAW" ] || [ ! -w "$RAW" ] || [ ! -x "$RAW" ]; then
+        RAW=/tmp
+    fi
+    # Le nom porte l'empreinte du dossier data/, dont le verrou est tenu : les
+    # restes d'une execution tuee net s'effacent donc sans risque.
+    _m_tag=$(printf '%s' "$DATA_DIR" | cksum | cut -d ' ' -f 1)
+    rm -rf "$RAW/astro-fetch.$_m_tag".* 2> /dev/null
+    RAW=$(mktemp -d "$RAW/astro-fetch.$_m_tag.XXXXXX") || {
+        rmdir "$TMP" 2> /dev/null
+        die "creation du dossier de travail impossible dans ${TMPDIR:-/tmp}"
+    }
+    trap 'rm -rf "$TMP" "$RAW"' EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+
+    RUN_T0=$(now)
+
+    # Sources generales, une fois pour tous les sites.
+    scope_app
+    write_app
+    run_scope "$@"
+
+    # Puis chaque site, dans l'ordre des boutons.
+    if [ ! -d "$SITES_OUT" ]; then
+        mkdir "$SITES_OUT" || die "creation impossible : $SITES_OUT"
+    fi
+    _m_n=0
+    for _m_id in $SITE_IDS; do
+        _m_n=$((_m_n + 1))
+        if [ -n "$ONLY_SITE" ] && [ "$ONLY_SITE" != "$_m_id" ]; then
+            continue
+        fi
+        site_file "$_m_n"
+        site_load "$_m_id" "$SITE_FILE" || die "site $_m_id : fichier modifie pendant l'execution"
+        scope_site
+        if [ ! -d "$OUT_DIR" ]; then
+            mkdir "$OUT_DIR" || die "creation impossible : $OUT_DIR"
+        fi
+        if [ ! -w "$OUT_DIR" ]; then
+            warn "site $SITE_ID : dossier de donnees non inscriptible, site saute"
+            N_ERR=$((N_ERR + 1))
+            continue
+        fi
+        write_site
+        run_scope "$@"
+    done
+    sites_prune
+
+    say "bilan : $N_OK rafraichie(s), $N_ERR en echec, $N_SKIP a jour, $N_OFF eteinte(s)"
+    if [ "$N_ERR" -gt 0 ]; then
+        RC=1
+    fi
+    rm -rf "$TMP" "$RAW"
+} 9< "$LOCK_FILE"
+
+exit "$RC"

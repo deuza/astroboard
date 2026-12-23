@@ -1,0 +1,46 @@
+Jeux d'essai des tests hors ligne d'astro-fetch
+===============================================
+
+Reponses reelles, capturees le 23 decembre 2026 pour Paris (48.86, 2.35),
+sans aucune cle personnelle :
+
+  om-elevation.json, om-forecast-1model.json, om-forecast-2models.json,
+  om-grid-1model.json, om-grid-2models.json, om-air.json
+      Open-Meteo. Donnees sous licence CC BY 4.0.
+  7timer.json
+      7Timer, produit ASTRO.
+  metar.json
+      NOAA Aviation Weather Center, aerodromes LFPO et KDFW.
+  kp-observed.json, kp-forecast.json, ovation.json.gz
+      NOAA Space Weather Prediction Center.
+  neows.json
+      NASA NeoWs. La cle de demonstration y est remplacee par @@KEY@@ : le
+      faux curl y recopie la cle de test, comme le fait la vraie API.
+  sun.jpg
+      NASA SDO. Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.
+  lights.jpg, blank.jpg, gibs-domains.xml
+      NASA GIBS, couches VIIRS_Black_Marble et GOES-East. blank.jpg est
+      l'image vide servie pour une heure pas encore disponible.
+  clouds.jpg, overlay.png, wms-error.xml
+      EUMETSAT, service EUMETView : image Meteosat, calque des cotes et
+      frontieres (Natural Earth), erreur WMS renvoyee avec un code HTTP 200.
+
+Fichiers construits pour les tests, valeurs fictives :
+
+  mf-liste-stations.csv, mf-*.json
+      Structure de l'API Meteo-France DPObs v2. Les stations du departement
+      99 n'existent pas. Les mesures sont inventees, y compris celles
+      rangees sous l'identifiant 01014002.
+  n2yo-passes-*.json, n2yo-tle-*.json, n2yo-error.json
+      Structure de l'API N2YO. Passages et orbites inventes.
+  kp-observed-legacy.json
+      kp-observed.json remis dans l'ancienne forme du produit (tableau de
+      lignes avec en-tete).
+  empty-array.json
+      Tableau vide.
+  metar-brouillard.json
+      Le bulletin de LFPO de metar.json, retouche en brouillard : ciel
+      invisible, visibilite verticale de 200 pieds.
+  tronque.jpg
+      Les trois premiers octets d'un JPEG, sans rien derriere : une image
+      coupee en route.
