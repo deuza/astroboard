@@ -1,5 +1,5 @@
 // =============================================================================
-// Astro 1.0.0 - rubrique "Satellites"
+// AstroBoard - rubrique "Satellites"
 //
 //   - le prochain passage visible, avec son compte a rebours
 //   - visuel 7 : les passages visibles des dix prochains jours, d'abord en
@@ -34,7 +34,8 @@
 // defaut, la page donne les deux directions connues qui l'encadrent.
 // =============================================================================
 
-import * as sat from './sat.js?v=1.0.0-3';
+import { zoomable } from './lightbox.js?v=1.0.0-9';
+import * as sat from './sat.js?v=1.0.0-9';
 
 export const css = 'css/tab-sats.css';
 
@@ -49,15 +50,20 @@ export const strings = {
         'sa.morning': 'Matin',
         'sa.evening': 'Soir',
         'sa.noPass': 'aucun passage visible',
+        'sa.farSouth': '{name} passe trop au sud pour {site} : {limit}.',
+        'sa.farNorth': '{name} passe trop au nord pour {site} : {limit}.',
+        'sa.low': 'jamais à plus de {alt} au-dessus de l’horizon',
+        'sa.under': 'toujours sous l’horizon',
         'sa.nextTag': 'prochain',
         'sa.chipLabel': '{name}, {day} à {time}, hauteur visible {alt}',
+        'sa.chipNext': '{label}, prochain passage',
         'sa.details': 'Détail des passages',
         'sa.start': 'Début visible',
         'sa.end': 'Fin',
         'sa.endVisible': 'Fin visible',
         'sa.top': 'Au plus haut',
         'sa.topVisible': 'Au plus haut (partie visible)',
-        'sa.computed': '* Valeur calculée à partir de l’orbite reçue. Les autres viennent du tableau de N2YO.',
+        'sa.computed': '* Valeur calculée à partir de l’orbite reçue.',
         'sa.between': 'entre {a} et {b}',
         'sa.colTime': 'Heure',
         'sa.colDir': 'Direction',
@@ -72,8 +78,10 @@ export const strings = {
         'sa.plotTitle': 'Passage dans le ciel : {name}, partie visible de {start} à {end}',
         'sa.plotMismatch': 'Tracé indisponible : l’orbite reçue ne concorde pas avec ce passage.',
         'sa.plotNoOrbit': 'Tracé indisponible : orbite non reçue.',
-        'sa.plotHelp': 'Disque : le ciel vu du site, zénith au centre, horizon au bord, est à gauche comme quand on lève la tête. Le trait est la partie visible du passage, du rond de départ à la flèche.',
-        'sa.passNote': 'Tableau des passages : N2YO. Seule la partie visible est décrite : un satellite ne se voit que s’il est éclairé par le Soleil alors qu’il fait nuit au sol.',
+        'sa.plotFull': '{name}, passage du {day} à {time}',
+        'sa.plotInList': '{title}, dans le détail des passages',
+        'sa.plotHelp': 'Disque : le ciel vu du site, zénith au centre, horizon au bord. L’est se trouve à gauche, comme quand on lève la tête. Le trait est la partie visible du passage, du rond de départ à la flèche.',
+        'sa.passNote': 'ISS : la Station spatiale internationale ; Tiangong : la station spatiale chinoise ; Hubble : le télescope spatial. Seule la partie visible est décrite : un satellite ne se voit que s’il est éclairé par le Soleil alors qu’il fait nuit au sol.',
         'sa.map': 'Position en direct',
         'sa.mapTitle': 'Carte du monde avec la trace au sol des satellites suivis',
         'sa.legPast': 'trait plein : les 45 dernières minutes',
@@ -82,7 +90,7 @@ export const strings = {
         'sa.legNight': 'zone sombre : il y fait nuit',
         'sa.legSun': 'Soleil au zénith',
         'sa.legSite': 'site d’observation',
-        'sa.mapNote': 'Positions calculées dans le navigateur à partir des orbites reçues (modèle SGP4), mises à jour toutes les 5 secondes.',
+        'sa.mapNote': 'Positions recalculées toutes les 5 secondes.',
         'sa.noLand': 'Fond de carte indisponible : seules les traces sont dessinées.',
         'sa.lat': 'Latitude',
         'sa.lon': 'Longitude',
@@ -103,20 +111,25 @@ export const strings = {
         'sa.nextNone': 'No upcoming visible pass in the data received.',
         'sa.in': 'in {delay}',
         'sa.running': 'in progress, {delay} left',
-        'sa.overview': 'Visible passes over {days} days',
+        'sa.overview': 'Visible passes, next {days} days',
         'sa.overviewHint': 'Tap a pass to jump to its details. The number in degrees is the highest visible altitude.',
         'sa.morning': 'Morning',
         'sa.evening': 'Evening',
         'sa.noPass': 'no visible pass',
+        'sa.farSouth': '{name} passes too far south for {site}: {limit}.',
+        'sa.farNorth': '{name} passes too far north for {site}: {limit}.',
+        'sa.low': 'never more than {alt} above the horizon',
+        'sa.under': 'always below the horizon',
         'sa.nextTag': 'next',
         'sa.chipLabel': '{name}, {day} at {time}, visible altitude {alt}',
+        'sa.chipNext': '{label}, next pass',
         'sa.details': 'Pass details',
         'sa.start': 'Visible from',
         'sa.end': 'End',
         'sa.endVisible': 'Visible until',
         'sa.top': 'Highest point',
         'sa.topVisible': 'Highest (visible part)',
-        'sa.computed': '* Value computed from the orbit received. The others come from the N2YO table.',
+        'sa.computed': '* Value computed from the orbit received.',
         'sa.between': 'between {a} and {b}',
         'sa.colTime': 'Time',
         'sa.colDir': 'Direction',
@@ -126,22 +139,24 @@ export const strings = {
         'sa.duration': 'Visible for',
         'sa.mag': 'Magnitude',
         'sa.magUnknown': 'unknown',
-        'sa.maxBefore': 'Announced maximum: {alt} at {time}, before the visible part begins.',
-        'sa.maxAfter': 'Announced maximum: {alt} at {time}, after the visible part ends.',
+        'sa.maxBefore': 'Predicted maximum: {alt} at {time}, before the visible part begins.',
+        'sa.maxAfter': 'Predicted maximum: {alt} at {time}, after the visible part ends.',
         'sa.plotTitle': 'Pass of {name} across the sky, visible part from {start} to {end}',
         'sa.plotMismatch': 'Sky track unavailable: the orbit received does not match this pass.',
         'sa.plotNoOrbit': 'Sky track unavailable: orbit not received.',
-        'sa.plotHelp': 'Disc: the sky seen from the site, zenith at the center, horizon at the edge, east on the left as when you look up. The line is the visible part of the pass, from the starting ring to the arrow.',
-        'sa.passNote': 'Pass table: N2YO. Only the visible part is described: a satellite can be seen only when it is lit by the Sun while it is night on the ground.',
+        'sa.plotFull': '{name}, pass on {day} at {time}',
+        'sa.plotInList': '{title}, in the pass details',
+        'sa.plotHelp': 'The circle is the sky above you: straight overhead at the center, the horizon at the edge, east on the left as when you look up. The line is the visible part of the pass, from the starting ring to the arrow.',
+        'sa.passNote': 'ISS: International Space Station; Tiangong: the Chinese space station; Hubble: the space telescope. Only the visible part is described: a satellite can be seen only when it is lit by the Sun while it is night on the ground.',
         'sa.map': 'Live position',
         'sa.mapTitle': 'World map with the ground track of the tracked satellites',
         'sa.legPast': 'solid line: the last 45 minutes',
         'sa.legNext': 'dashes: the next 90 minutes',
         'sa.legFoot': 'dots: area from which the satellite is above the horizon',
         'sa.legNight': 'dark area: it is night there',
-        'sa.legSun': 'Sun at the zenith',
+        'sa.legSun': 'Sun straight overhead',
         'sa.legSite': 'observing site',
-        'sa.mapNote': 'Positions computed in the browser from the orbits received (SGP4 model), updated every 5 seconds.',
+        'sa.mapNote': 'Positions recomputed every 5 seconds.',
         'sa.noLand': 'Base map unavailable: only the tracks are drawn.',
         'sa.lat': 'Latitude',
         'sa.lon': 'Longitude',
@@ -149,8 +164,8 @@ export const strings = {
         'sa.light': 'Lighting',
         'sa.lit': 'lit by the Sun',
         'sa.shadow': 'in the Earth’s shadow',
-        'sa.fromSite': 'Seen from the site',
-        'sa.above': 'altitude {alt}, {dir} ({az}), {dist} away',
+        'sa.fromSite': 'Seen from here',
+        'sa.above': '{alt} above the horizon, {dir} ({az}), {dist} away',
         'sa.below': 'below the horizon',
         'sa.epoch': 'Orbit dated',
         'sa.old': 'Orbit more than 7 days old: approximate positions.',
@@ -161,10 +176,6 @@ export const strings = {
 
 const RAD = Math.PI / 180;
 
-// Noms d'usage des deux satellites suivis par defaut. N2YO les appelle
-// "SPACE STATION" et "CSS (TIANHE-1)". Tout autre satellite garde le nom recu.
-const SHORT_NAMES = { 25544: 'ISS', 48274: 'Tiangong' };
-
 // Duree des traces au sol, en secondes, et pas de calcul.
 const TRACK_PAST_S = 2700;
 const TRACK_NEXT_S = 5400;
@@ -173,6 +184,10 @@ const TRACK_STEP_S = 30;
 // N2YO calcule ses passages de cinq en cinq secondes : un ecart qui ne depasse
 // pas ce pas ne veut rien dire.
 const PASS_STEP_S = 5;
+
+// Un satellite qui ne monte jamais au-dessus de cette hauteur ne se voit pas : a
+// l'horizon, la brume, les arbres et les toits le cachent.
+const TOO_LOW = 10;
 
 // Au-dela de cet age, une orbite ne donne plus que des positions approchees.
 const OLD_ORBIT_S = 7 * 86400;
@@ -183,10 +198,6 @@ let selectedKey = null;
 let landCache = null;
 // Jours du detail que le visiteur a ouverts ou refermes lui-meme.
 const dayOpen = new Map();
-
-function shortName(entry) {
-    return SHORT_NAMES[entry.id] || entry.name || String(entry.id);
-}
 
 /** Longitude ramenee entre -180 et 180 degres. */
 function wrapLon(lon) {
@@ -236,9 +247,9 @@ function collectPasses(ctx, data) {
     const order = Array.isArray(ctx.app.satellites) ? ctx.app.satellites : [];
     const nowSec = ctx.nowSec();
     const list = [];
-    (data.sats || []).forEach((entry, position) => {
+    (Array.isArray(data.sats) ? data.sats : []).forEach((entry, position) => {
         const index = order.indexOf(entry.id) >= 0 ? order.indexOf(entry.id) : position;
-        for (const pass of entry.passes || []) {
+        for (const pass of Array.isArray(entry.passes) ? entry.passes : []) {
             const win = sat.visibleWindow(pass);
             if (typeof win.start !== 'number' || typeof win.end !== 'number' || win.end <= nowSec) {
                 continue;
@@ -255,7 +266,7 @@ function collectPasses(ctx, data) {
                 key: `${entry.id}-${win.start}`,
                 id: entry.id,
                 index,
-                name: shortName(entry),
+                name: ctx.satName(entry.id, entry.name),
                 pass,
                 start: win.start,
                 end: win.end,
@@ -481,9 +492,22 @@ function passFacts(ctx, item) {
     ];
 }
 
-function plotOrNote(ctx, item, track, orbits) {
+/**
+ * Le trace d'un passage, a agrandir ; key distingue ses deux places dans la
+ * page. Le prochain passage y figure deux fois : inList est vrai pour le trace
+ * de la liste, dont le bouton porte alors un nom a lui.
+ */
+function plotOrNote(ctx, item, track, orbits, key, inList = false) {
     if (track) {
-        return skyPlot(ctx, item, track);
+        const title = ctx.t('sa.plotFull', {
+            name: item.name, day: ctx.fmt.day(item.start, ctx.tz), time: ctx.fmt.time(item.start, ctx.tz)
+        });
+        return zoomable(skyPlot(ctx, item, track), key, {
+            title,
+            name: inList ? ctx.t('sa.plotInList', { title }) : null,
+            note: ctx.t('sa.plotHelp'),
+            cls: 'sa-plot-zoom'
+        });
     }
     return ctx.h('p', { class: 'note sa-plot-missing' },
         ctx.t(orbits.has(item.id) ? 'sa.plotMismatch' : 'sa.plotNoOrbit'));
@@ -497,12 +521,12 @@ function passCard(ctx, item, orbits) {
         id: `sa-pass-${item.key}`,
         tabindex: '-1'
     },
-    h('h4', { class: 'sa-pass-title' },
+    h('h3', { class: 'sa-pass-title' },
         satShape(ctx, item.index, 16),
         h('span', { class: 'sa-pass-name' }, item.name),
         h('span', { class: 'sa-pass-time' }, fmt.time(item.start, tz))),
     h('div', { class: 'sa-pass-head' },
-        h('div', { class: 'sa-pass-plot' }, plotOrNote(ctx, item, track, orbits)),
+        h('div', { class: 'sa-pass-plot' }, plotOrNote(ctx, item, track, orbits, `sa-plot-${item.key}`, true)),
         h('div', { class: 'sa-pass-facts' }, passFacts(ctx, item))),
     stepsTable(ctx, item, track));
 }
@@ -511,7 +535,7 @@ function passCard(ctx, item, orbits) {
 
 function nextCard(ctx, feed, list, orbits) {
     const { t, h, fmt, tz, card, badge } = ctx;
-    const title = [t('sa.next'), badge(feed, 'N2YO')];
+    const title = [t('sa.next'), badge(feed, t('feed.data'))];
     if (list.length === 0) {
         return card(title, ctx.empty(t('sa.nextNone')));
     }
@@ -538,7 +562,7 @@ function nextCard(ctx, feed, list, orbits) {
                 h('p', { class: 'big sa-next-when' }, fmt.time(item.start, tz),
                     h('small', null, ` ${fmt.day(item.start, tz)}`)),
                 h('p', { class: 'sa-next-delay' }, countdown)),
-            h('div', { class: 'sa-next-plot' }, plotOrNote(ctx, item, track, orbits)),
+            h('div', { class: 'sa-next-plot' }, plotOrNote(ctx, item, track, orbits, 'sa-plot-next')),
             h('div', { class: 'sa-next-rows' }, passFacts(ctx, item), stepsTable(ctx, item, track))),
         track ? h('p', { class: 'note' }, t('sa.plotHelp')) : null);
 }
@@ -551,14 +575,22 @@ function dayKey(ctx, when) {
     return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
+/** Nombre de jours que couvre la collecte des passages : dix si le fichier ne le dit pas bien. */
+function passDays(feed) {
+    const days = feed.data.days;
+    return Number.isFinite(days) && days >= 1 && days <= 10 ? Math.round(days) : 10;
+}
+
 /** Les jours locaux de la fenetre des passages, du jour courant au dernier. */
 function listDays(ctx, feed, list) {
     const nowSec = ctx.nowSec();
-    const span = (feed.data.days || 10) * 86400;
+    const span = passDays(feed) * 86400;
     let last = (feed.fetched || nowSec) + span;
     for (const item of list) {
         last = Math.max(last, item.start);
     }
+    // Une date abimee ne doit pas donner une liste de jours sans fin.
+    last = Math.min(last, nowSec + 30 * 86400);
     const days = [];
     const seen = new Set();
     // Pas de six heures : aucun jour local ne peut etre saute, meme quand un
@@ -602,12 +634,15 @@ function focusPass(key) {
 
 function passChip(ctx, item, isNext) {
     const { h, fmt, tz, t } = ctx;
+    const plain = t('sa.chipLabel', {
+        name: item.name, day: fmt.day(item.start, tz), time: fmt.time(item.start, tz), alt: fmt.deg(item.topAlt)
+    });
+    // La marque "prochain" est ecrite sur le bouton : son nom la dit aussi.
+    const label = isNext ? t('sa.chipNext', { label: plain }) : plain;
     return h('button', {
         type: 'button',
         class: ['sa-chip', isNext ? 'is-next' : null],
-        'aria-label': t('sa.chipLabel', {
-            name: item.name, day: fmt.day(item.start, tz), time: fmt.time(item.start, tz), alt: fmt.deg(item.topAlt)
-        }),
+        'aria-label': label,
         on: {
             click: () => {
                 selectedKey = item.key;
@@ -622,7 +657,20 @@ function passChip(ctx, item, isNext) {
     isNext ? h('span', { class: 'sa-chip-tag' }, t('sa.nextTag')) : null);
 }
 
-function overviewCard(ctx, feed, list) {
+/** Satellites suivis que ce lieu ne verra jamais, et pourquoi. */
+function tooLow(ctx, list, orbits) {
+    const { t, h, fmt } = ctx;
+    return [...orbits.values()].filter((orbit) => !list.some((item) => item.id === orbit.id))
+        .map((orbit) => ({ name: ctx.satName(orbit.id, orbit.name), alt: sat.ceilingFrom(orbit, ctx.place) }))
+        .filter(({ alt }) => alt < TOO_LOW)
+        .map(({ name, alt }) => h('p', { class: 'note' }, t(ctx.place.lat > 0 ? 'sa.farSouth' : 'sa.farNorth', {
+            name,
+            site: ctx.place.name,
+            limit: alt > 0 ? t('sa.low', { alt: fmt.deg(Math.ceil(alt)) }) : t('sa.under')
+        })));
+}
+
+function overviewCard(ctx, feed, list, orbits) {
     const { t, h, fmt, tz, card, badge } = ctx;
     const days = listDays(ctx, feed, list);
     const nextKey = list.length > 0 ? list[0].key : null;
@@ -640,10 +688,11 @@ function overviewCard(ctx, feed, list) {
                 ? h('span', { class: 'sa-frise-none' }, t('sa.noPass'))
                 : [half(t('sa.morning'), day.morning), half(t('sa.evening'), day.evening)]);
     });
-    const title = t('sa.overview', { days: feed.data.days || 10 });
-    return card([title, badge(feed, 'N2YO')],
+    const title = t('sa.overview', { days: passDays(feed) });
+    return card([title, badge(feed, t('feed.data'))],
         h('p', { class: 'note' }, t('sa.overviewHint')),
-        h('ul', { class: 'sa-frise', 'aria-label': title }, rows));
+        h('ul', { class: 'sa-frise', 'aria-label': title }, rows),
+        tooLow(ctx, list, orbits));
 }
 
 function detailsCard(ctx, feed, list, orbits) {
@@ -670,14 +719,14 @@ function detailsCard(ctx, feed, list, orbits) {
             on: { toggle: (event) => dayOpen.set(group.key, event.target.open) }
         },
         h('summary', { class: 'sa-day-title' },
-            h('span', { class: 'sa-day-name' }, fmt.day(group.stamp, tz)),
+            h('span', { class: 'sa-day-name' }, fmt.day(group.stamp, tz)), ' ',
             h('span', { class: 'sa-day-count' }, count)),
         h('div', { class: 'sa-pass-list' }, group.items.map((item) => passCard(ctx, item, orbits))));
     };
     // L'aide de lecture des traces figure deja dans le bloc du prochain
     // passage quand celui-ci en montre un.
     const helpHere = !list[0].track && list.some((item) => item.track);
-    return card([t('sa.details'), badge(feed, 'N2YO')],
+    return card([t('sa.details'), badge(feed, t('feed.data'))],
         groups.map(dayBlock),
         helpHere ? h('p', { class: 'note' }, t('sa.plotHelp')) : null,
         h('p', { class: 'note' }, t('sa.passNote')));
@@ -782,16 +831,6 @@ function circlePoints(lat, lon, radius) {
     return points;
 }
 
-/**
- * Point de la Terre ou le Soleil est au zenith. Declinaison et ascension
- * droite du Soleil et temps sideral de Greenwich viennent d'Astronomy Engine.
- */
-function subSolarPoint(ctx, date) {
-    const A = ctx.Astronomy;
-    const sun = A.Equator('Sun', date, new A.Observer(0, 0, 0), true, true);
-    return { lat: sun.dec, lon: wrapLon((sun.ra - A.SiderealTime(date)) * 15) };
-}
-
 /** Contour de la partie de la Terre ou le Soleil est sous l'horizon. */
 function nightPath(ctx, sun) {
     // A l'equinoxe exact la formule diverge : on s'en ecarte d'un rien.
@@ -825,7 +864,7 @@ function placePin(pin, lat, lon) {
 
 function mapCard(ctx, tle, orbits, world) {
     const { t, h, s, fmt, tz, card, badge, kv } = ctx;
-    const title = [t('sa.map'), badge(tle, `N2YO, ${t('sa.orbits')}`)];
+    const title = [t('sa.map'), badge(tle, t('sa.orbits'))];
     if (tle.state !== 'ok') {
         return card(title, ctx.feedMessage(tle));
     }
@@ -855,7 +894,7 @@ function mapCard(ctx, tle, orbits, world) {
     const panels = [];
     (tle.data.sats || []).forEach((entry, position) => {
         const index = order.indexOf(entry.id) >= 0 ? order.indexOf(entry.id) : position;
-        const name = shortName(entry);
+        const name = ctx.satName(entry.id, entry.name);
         // Une orbite lisible mais incoherente ne donne aucune position : elle
         // est traitee comme une orbite absente.
         const known = orbits.get(entry.id);
@@ -897,7 +936,7 @@ function mapCard(ctx, tle, orbits, world) {
     function tick() {
         const date = ctx.now();
         const nowSec = date.getTime() / 1000;
-        const sun = subSolarPoint(ctx, date);
+        const sun = ctx.sky.sunOver(date);
         night.setAttribute('d', nightPath(ctx, sun));
         sunMark.setAttribute('cx', ctx.px(mapX(sun.lon)));
         sunMark.setAttribute('cy', ctx.px(mapY(sun.lat)));
@@ -938,7 +977,10 @@ function mapCard(ctx, tle, orbits, world) {
         return icon;
     };
     return card(title,
-        h('div', { class: 'sa-map' }, svg, overlay),
+        // La carte avance toute seule : sa copie agrandie la suit, a la seconde.
+        zoomable(h('div', { class: 'sa-map' }, svg, overlay), 'sa-map', {
+            label: t('sa.mapTitle'), title: t('sa.map'), note: t('sa.mapNote'), live: 1000
+        }),
         world ? null : h('p', { class: 'note' }, t('sa.noLand')),
         h('ul', { class: 'legend' },
             legendItem(sample('sa-track sa-track-past'), 'sa.legPast'),
@@ -974,7 +1016,7 @@ export async function render(root, ctx) {
             selectedKey = null;
         }
         root.appendChild(stale(ctx.safe(() => nextCard(ctx, passes, list, orbits)), passes));
-        root.appendChild(stale(ctx.safe(() => overviewCard(ctx, passes, list)), passes));
+        root.appendChild(stale(ctx.safe(() => overviewCard(ctx, passes, list, orbits)), passes));
         if (list.length > 0) {
             root.appendChild(stale(ctx.safe(() => detailsCard(ctx, passes, list, orbits)), passes));
         }

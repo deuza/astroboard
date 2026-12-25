@@ -1,5 +1,5 @@
 // =============================================================================
-// Astro 1.0.0 - rubrique "Espace"
+// AstroBoard - rubrique "Espace"
 //
 //   - visuel 11 : l'ovale des aurores sur une carte polaire, avec la position
 //     du site
@@ -7,12 +7,17 @@
 //   - visuel 12 : les geocroiseurs de la semaine, places a l'echelle des
 //     distances Terre-Lune
 //   - visuel 13 : le Soleil du jour
+//   - la Terre entiere vue de l'espace, en photos ou en 3D, avec les sites
+//     (js/earth.js)
 //
 // Toutes ces donnees sont rapatriees par le script de collecte. La rubrique
 // se contente de les dessiner : elle n'ajoute aucune interpretation au-dela
 // de ce que publient la NOAA et la NASA, et le dit quand une valeur est une
 // estimation.
 // =============================================================================
+
+import { earthCard, restEarth } from './earth.js?v=1.0.0-9';
+import { openPhotos, photoButton, zoomable } from './lightbox.js?v=1.0.0-9';
 
 export const css = 'css/tab-space.css';
 
@@ -22,7 +27,7 @@ export const strings = {
         'sp.auroraTitle': 'Carte polaire de l’ovale des aurores, hémisphère {hemi}, avec la position du site {site}',
         'sp.north': 'nord',
         'sp.south': 'sud',
-        'sp.auroraWhat': 'Probabilité d’aurore visible selon le modèle OVATION de la NOAA.',
+        'sp.auroraWhat': 'Probabilité de voir une aurore, calculée par un modèle.',
         'sp.auroraTimes': 'Observation du {obs}, prévision valable à {valid}.',
         'sp.auroraHere': 'Au point de grille le plus proche du site',
         'sp.auroraMax': 'Valeur maximale de l’hémisphère',
@@ -77,19 +82,48 @@ export const strings = {
         'sp.sizeLt': 'moins de {max}',
         'sp.sizeBetween': '{min} à {max}',
         'sp.sizeGt': 'plus de {min}',
-        'sp.neoHazNote': '"Potentiellement dangereux" désigne une classe d’objets, assez gros et dont l’orbite approche celle de la Terre. Ce n’est pas une alerte de collision.',
+        'sp.neoHazNote': '"Potentiellement dangereux" décrit l’objet, pas son passage de cette semaine : il mesure environ 140 m ou plus, et son orbite s’approche à moins de 7,5 millions de km de celle de la Terre, environ 20 fois la distance de la Lune. Ce n’est pas une alerte de collision. L’astéroïde qui a fait disparaître les dinosaures mesurait une dizaine de kilomètres.',
         'sp.neoVNote': 'Diamètre : fourchette estimée à partir de l’éclat. H : magnitude absolue. V estimée : magnitude apparente au plus près, par V = H + 5 log10(r x Δ) avec r = 1 UA. Estimation optimiste, phase ignorée.',
         'sp.sun': 'Soleil du jour',
-        'sp.sunAlt': 'Disque du Soleil en lumière visible, vu par le satellite SDO',
-        'sp.sunWhat': 'Le Soleil en lumière visible, vu par l’instrument HMI du satellite SDO. Les points sombres sont des taches solaires, régions plus froides où le champ magnétique est intense.',
-        'sp.sunWarn': 'Ne regardez jamais le Soleil sans filtre solaire adapté, ni à l’œil nu ni dans un instrument.'
+        'sp.sunAlt': 'Disque du Soleil en lumière visible, photographié depuis l’espace',
+        'sp.sunWhat': 'Le Soleil en lumière visible, photographié depuis l’espace. Les points sombres sont des taches solaires, régions plus froides où le champ magnétique est intense.',
+        'sp.sunWarn': 'Ne regardez jamais le Soleil sans filtre solaire adapté, ni à l’œil nu ni dans un instrument.',
+        'ea.title': 'La Terre vue de l’espace',
+        'ea.alt': 'La Terre entière, photographiée depuis l’espace',
+        'ea.slider': 'Heure de la photo : faire tourner la Terre',
+        'ea.when': '{date}, heure locale ({site})',
+        'ea.seen': 'Sur cette face : {names}',
+        'ea.unseen': 'Aucun de vos lieux sur cette face.',
+        'ea.viewGroup': 'Vue de la Terre',
+        'ea.viewPhotos': 'Photos',
+        'ea.view3d': 'En 3D',
+        'ea.label3d': 'La Terre en 3D, faite des photos d’une même journée, avec le jour et la nuit, vos lieux et les satellites',
+        'ea.timeGroup': 'Heure affichée',
+        'ea.back': '- 1 h',
+        'ea.now': 'Maintenant',
+        'ea.fwd': '+ 1 h',
+        'ea.day': 'Soleil levé : {names}.',
+        'ea.night': 'Soleil couché : {names}.',
+        'ea.inShadow': '{name} (dans l’ombre)',
+        'ea.wait': 'Assemblage des photos en cours.',
+        'ea.what3d': 'Les photos d’une même journée, assemblées en un globe. Faites-le tourner au doigt ou à la souris ; le bouton de lecture fait défiler le temps. Au clavier : les flèches le tournent, + et - changent sa taille, la touche Début le remet en place.',
+        'ea.note3d': 'Le jour et la nuit suivent l’heure affichée. Les nuages, eux, datent du {date} : ces photos sont publiées avec deux ou trois jours de délai.',
+        'ea.pole.north': 'En cette saison, les photos s’estompent vers le nord, puis s’arrêtent : une carte des lumières nocturnes prend le relais.',
+        'ea.pole.south': 'En cette saison, les photos s’estompent vers le sud, puis s’arrêtent : une carte des lumières nocturnes prend le relais.',
+        'ea.pole.both': 'Les photos s’estompent près des pôles : une carte des lumières nocturnes prend le relais.',
+        'ea.noOrbit': 'Orbites introuvables : les satellites ne sont pas montrés.',
+        'ea.tooHigh': 'Les satellites suivis volent trop haut pour tenir dans ce dessin.',
+        'ea.oldOrbit': 'Orbites vieilles de plus de 7 jours : la place des satellites est approximative.',
+        'ea.what': 'Photographiée par un satellite posté à {dist} de nous, du côté du Soleil : il voit toujours la face éclairée.',
+        'ea.turn': 'Faites glisser le curseur pour faire tourner la Terre.',
+        'ea.note': 'Ces photos sont publiées avec deux ou trois jours de délai.'
     },
     en: {
-        'sp.aurora': 'Aurora oval',
-        'sp.auroraTitle': 'Polar map of the aurora oval, {hemi} hemisphere, with the position of {site}',
+        'sp.aurora': 'Auroral oval',
+        'sp.auroraTitle': 'Polar map of the auroral oval, {hemi} hemisphere, with the position of {site}',
         'sp.north': 'northern',
         'sp.south': 'southern',
-        'sp.auroraWhat': 'Probability of visible aurora according to NOAA’s OVATION model.',
+        'sp.auroraWhat': 'Probability of seeing an aurora, computed by a model.',
         'sp.auroraTimes': 'Observed on {obs}, forecast valid at {valid}.',
         'sp.auroraHere': 'At the grid point nearest to the site',
         'sp.auroraMax': 'Highest value in the hemisphere',
@@ -97,14 +131,14 @@ export const strings = {
         'sp.auroraNearValue': '{dist} away, to the {dir}',
         'sp.auroraNearHere': 'the site is inside',
         'sp.auroraNearNone': 'none',
-        'sp.auroraOrientNorth': 'The North Pole is at the center and the site at the bottom: from the site, north is toward the top of the drawing. Circles: parallels every 10°.',
-        'sp.auroraOrientSouth': 'The South Pole is at the center and the site at the bottom: from the site, south is toward the top of the drawing. Circles: parallels every 10°.',
+        'sp.auroraOrientNorth': 'The North Pole is at the center and the site at the bottom: from the site, north is toward the top of the drawing. Circles: every 10° of latitude.',
+        'sp.auroraOrientSouth': 'The South Pole is at the center and the site at the bottom: from the site, south is toward the top of the drawing. Circles: every 10° of latitude.',
         'sp.auroraNoHemi': 'Oval not collected for the hemisphere of this site.',
-        'sp.pctRange': '{min} to {max} %',
-        'sp.pctMore': '{min} % and above',
+        'sp.pctRange': '{min} to {max}%',
+        'sp.pctMore': '{min}% and above',
         'sp.kp': 'Kp index',
         'sp.kpNow': 'Latest observed value',
-        'sp.kpSlot': 'period of {day}, from {start} to {end}',
+        'sp.kpSlot': '{day}, {start} to {end}',
         'sp.kpQuiet': 'quiet',
         'sp.kpUnsettled': 'unsettled',
         'sp.kpStorm': 'geomagnetic storm {scale}',
@@ -116,40 +150,69 @@ export const strings = {
         'sp.kpPredicted': 'hatched: estimated or forecast',
         'sp.kpThreshold': 'horizontal line: Kp 5, G1 storm threshold',
         'sp.kpNowLine': 'vertical line: now',
-        'sp.kpWhat': 'Kp measures how disturbed the Earth’s magnetic field is, from 0 to 9, in 3-hour periods. The higher it is, the further the aurora oval spreads toward mid-latitudes.',
+        'sp.kpWhat': 'Kp measures how disturbed the Earth’s magnetic field is, from 0 to 9, in 3-hour periods. The higher it is, the farther from the poles the auroral oval spreads.',
         'sp.kpNone': 'No usable value.',
         'sp.neo': 'Near-Earth objects this week',
         'sp.neoTitle': 'Miss distance of the closest near-Earth objects, in lunar distances, on a logarithmic scale',
         'sp.neoScale': 'Logarithmic scale: each tick is ten times the previous one. 1 LD (lunar distance) = {moon}.',
         'sp.neoShown': 'Drawing: the {n} closest approaches out of {total}. All are in the table.',
-        'sp.neoNone': 'No close approach announced for the period.',
+        'sp.neoNone': 'No close approach expected in this period.',
         'sp.neoAll': 'Show all {n} approaches',
         'sp.neoLess': 'Shorten the list',
         'sp.earth': 'Earth',
         'sp.moon': 'Moon',
         'sp.ld': '{n} LD',
-        'sp.bigDist': '{n} million mi',
+        'sp.bigDist': '{n} million miles',
         'sp.neoWhen': 'Closest approach',
         'sp.neoName': 'Name',
         'sp.neoDist': 'Distance',
         'sp.neoSize': 'Diameter',
         'sp.neoSpeed': 'Speed',
-        'sp.neoH': 'H',
-        'sp.neoV': 'Estimated V',
+        'sp.neoH': 'Absolute magnitude',
+        'sp.neoV': 'Magnitude from Earth',
         'sp.range': '{min} to {max}',
         'sp.neoHaz': 'potentially hazardous',
         'sp.neoHazShape': 'diamond: object classified as potentially hazardous',
-        'sp.neoRoundShape': 'circle: other object',
+        'sp.neoRoundShape': 'circle: ordinary object',
         'sp.neoSizeLegend': 'mark size: estimated diameter',
         'sp.sizeLt': 'under {max}',
         'sp.sizeBetween': '{min} to {max}',
         'sp.sizeGt': 'over {min}',
-        'sp.neoHazNote': '"Potentially hazardous" names a class of objects, large enough and whose orbit comes close to the Earth’s. It is not a collision warning.',
-        'sp.neoVNote': 'Diameter: range estimated from brightness. H: absolute magnitude. Estimated V: apparent magnitude at closest approach, from V = H + 5 log10(r x Δ) with r = 1 AU. Optimistic estimate, phase ignored.',
+        'sp.neoHazNote': '"Potentially hazardous" describes the object, not this week’s approach: it is about 460 ft wide or more, and its orbit comes within 4.6 million miles of Earth’s, about 20 times the distance to the Moon. It is not a collision warning. The asteroid that wiped out the dinosaurs was about 6 miles wide.',
+        'sp.neoVNote': 'Diameter: range estimated from brightness. Absolute magnitude: how bright the object itself is. Magnitude from Earth: how bright it looks at closest approach, at best; the eye alone stops around 6, and higher numbers are fainter.',
         'sp.sun': 'Today’s Sun',
-        'sp.sunAlt': 'Disc of the Sun in visible light, seen by the SDO spacecraft',
-        'sp.sunWhat': 'The Sun in visible light, seen by the HMI instrument of the SDO spacecraft. The dark spots are sunspots, cooler regions where the magnetic field is intense.',
-        'sp.sunWarn': 'Never look at the Sun without a proper solar filter, neither with the naked eye nor through an instrument.'
+        'sp.sunAlt': 'The Sun’s disk in visible light, photographed from space',
+        'sp.sunWhat': 'The Sun in visible light, photographed from space. The dark spots are sunspots, cooler regions where the magnetic field is intense.',
+        'sp.sunWarn': 'Never look at the Sun without a proper solar filter, whether with the naked eye or through an instrument.',
+        'ea.title': 'Earth from space',
+        'ea.alt': 'The whole Earth, photographed from space',
+        'ea.slider': 'Time of the photo: turn the Earth',
+        'ea.when': '{date} ({site} time)',
+        'ea.seen': 'On this side: {names}',
+        'ea.unseen': 'None of your locations are on this side.',
+        'ea.viewGroup': 'View of the Earth',
+        'ea.viewPhotos': 'Photos',
+        'ea.view3d': 'In 3D',
+        'ea.label3d': 'The Earth in 3D, made from one day of photos, with day and night, your locations and the satellites',
+        'ea.timeGroup': 'Displayed time',
+        'ea.back': '- 1 h',
+        'ea.now': 'Now',
+        'ea.fwd': '+ 1 h',
+        'ea.day': 'Sun up: {names}.',
+        'ea.night': 'Sun down: {names}.',
+        'ea.inShadow': '{name} (in shadow)',
+        'ea.wait': 'Putting the photos together.',
+        'ea.what3d': 'Photos taken over one day, put together into a globe. Turn it with your finger or the mouse; the play button runs time forward. With a keyboard: the arrow keys turn it, + and - change its size, Home puts it back.',
+        'ea.note3d': 'Day and night follow the time shown. The clouds are from {date}: these photos are published two or three days after they are taken.',
+        'ea.pole.north': 'At this time of year, the photos fade out toward the north: a map of night lights takes over.',
+        'ea.pole.south': 'At this time of year, the photos fade out toward the south: a map of night lights takes over.',
+        'ea.pole.both': 'The photos fade out near the poles: a map of night lights takes over.',
+        'ea.noOrbit': 'Orbits not found: the satellites are not shown.',
+        'ea.tooHigh': 'The tracked satellites fly too high to fit in this drawing.',
+        'ea.oldOrbit': 'Orbits more than 7 days old: the satellites’ positions are approximate.',
+        'ea.what': 'Photographed by a satellite stationed {dist} away in the direction of the Sun: it always sees the sunlit side.',
+        'ea.turn': 'Move the slider to turn the Earth.',
+        'ea.note': 'These photos are published with a two- or three-day delay.'
     }
 };
 
@@ -261,7 +324,7 @@ function auroraMap(ctx, points, north, world) {
     };
     const svg = ctx.svgRoot(W, W, t('sp.auroraTitle', {
         hemi: t(north ? 'sp.north' : 'sp.south'), site: place.name
-    }), { class: 'chart sp-aurora-map' });
+    }), { class: 'chart' });
     svg.appendChild(s('defs', null, s('clipPath', { id: 'sp-aurora-clip' }, s('circle', { cx: c, cy: c, r: R }))));
     svg.appendChild(s('circle', { class: 'sp-sea', cx: c, cy: c, r: R }));
     const inside = svg.appendChild(s('g', { 'clip-path': 'url(#sp-aurora-clip)' }));
@@ -372,7 +435,7 @@ function auroraLegend(ctx) {
 
 function auroraCard(ctx, feed, world) {
     const { t, h, fmt, tz, card, kv, badge } = ctx;
-    const title = [t('sp.aurora'), badge(feed, 'NOAA SWPC')];
+    const title = [t('sp.aurora'), badge(feed)];
     if (feed.state !== 'ok') {
         return card(title, ctx.feedMessage(feed));
     }
@@ -391,12 +454,15 @@ function auroraCard(ctx, feed, world) {
             dist: fmt.distKm(facts.near.dist / 1000), dir: fmt.compass(facts.near.dir)
         });
     }
+    const times = t('sp.auroraTimes', {
+        obs: fmt.dateTime(feed.data.observed, tz), valid: fmt.time(feed.data.forecast, tz)
+    });
     return staleBlock(card(title,
-        h('p', { class: 'note' }, t('sp.auroraWhat'), ' ', t('sp.auroraTimes', {
-            obs: fmt.dateTime(feed.data.observed, tz), valid: fmt.time(feed.data.forecast, tz)
-        })),
+        h('p', { class: 'note' }, t('sp.auroraWhat'), ' ', times),
         h('div', { class: 'sp-aurora' },
-            auroraMap(ctx, points, north, world),
+            zoomable(auroraMap(ctx, points, north, world), 'sp-aurora', {
+                title: t('sp.aurora'), note: times, cls: 'sp-aurora-zoom'
+            }),
             h('div', { class: 'sp-aurora-side' },
                 kv(t('sp.auroraHere'), fmt.percent(facts.here)),
                 kv(t('sp.auroraMax'), fmt.percent(half.max)),
@@ -448,10 +514,11 @@ function kpChart(ctx, bars) {
     const top = 12;
     const bottom = 30;
     const t0 = bars[0].t;
-    const t1 = bars[bars.length - 1].t + 10800;
+    // La borne ne sert qu'a une date abimee, qui ferait un graphique sans fin.
+    const t1 = Math.min(bars[bars.length - 1].t, t0 + 15 * 86400) + 10800;
     const x = (at) => left + ((at - t0) / (t1 - t0)) * (W - left - right);
     const y = (kp) => top + (1 - Math.min(9, Math.max(0, kp)) / 9) * (H - top - bottom);
-    const svg = ctx.svgRoot(W, H, t('sp.kpTitle', { site: ctx.place.name }), { class: 'chart sp-kp-chart' });
+    const svg = ctx.svgRoot(W, H, t('sp.kpTitle', { site: ctx.place.name }), { class: 'chart' });
     // Hachures des valeurs estimees ou prevues : un motif, pas une couleur.
     svg.appendChild(s('defs', null, s('pattern', {
         id: 'sp-kp-hatch', width: 4, height: 4, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)'
@@ -525,7 +592,7 @@ function kpChart(ctx, bars) {
 
 function kpCard(ctx, feed) {
     const { t, h, fmt, tz, card, kv, badge } = ctx;
-    const title = [t('sp.kp'), badge(feed, 'NOAA SWPC')];
+    const title = [t('sp.kp'), badge(feed)];
     if (feed.state !== 'ok') {
         return card(title, ctx.feedMessage(feed));
     }
@@ -552,7 +619,7 @@ function kpCard(ctx, feed) {
         last ? h('div', { class: 'sp-kp-now' },
             h('p', { class: 'big' }, `Kp ${fmt.num(last.kp, 2)}`, h('small', null, ` ${kpLevel(ctx, last.kp, last.scale)}`)),
             h('p', { class: 'note' }, `${t('sp.kpNow')}, ${t('sp.kpSlot', slot(last))}`)) : null,
-        kpChart(ctx, bars),
+        zoomable(kpChart(ctx, bars), 'sp-kp', { title: t('sp.kpTitle', { site: ctx.place.name }), cls: 'sp-kp-zoom' }),
         h('ul', { class: 'legend' },
             legend('sp-kp-swatch-observed', 'sp.kpObserved'),
             legend('sp-kp-swatch-predicted', 'sp.kpPredicted'),
@@ -659,14 +726,15 @@ function neoLegend(ctx) {
         svg.appendChild(neoMark(ctx, 9, 9, r, hazardous));
         return svg;
     };
+    const edge = (m) => fmt.size(ctx.lang === 'en' ? Math.round(m * 0.328084) * 10 / 3.28084 : m);
     const sizes = NEO_SIZES.map((entry, i) => {
         let label;
         if (i === 0) {
-            label = t('sp.sizeLt', { max: fmt.size(entry.max) });
+            label = t('sp.sizeLt', { max: edge(entry.max) });
         } else if (entry.max === Infinity) {
-            label = t('sp.sizeGt', { min: fmt.size(NEO_SIZES[i - 1].max) });
+            label = t('sp.sizeGt', { min: edge(NEO_SIZES[i - 1].max) });
         } else {
-            label = t('sp.sizeBetween', { min: fmt.size(NEO_SIZES[i - 1].max), max: fmt.size(entry.max) });
+            label = t('sp.sizeBetween', { min: edge(NEO_SIZES[i - 1].max), max: edge(entry.max) });
         }
         return h('li', null, icon(entry.r, false), label);
     });
@@ -721,7 +789,7 @@ function neoTable(ctx, objects) {
 
 function neoCard(ctx, feed) {
     const { t, h, fmt, card, badge } = ctx;
-    const title = [t('sp.neo'), badge(feed, 'NASA NeoWs')];
+    const title = [t('sp.neo'), badge(feed, t('feed.data'))];
     if (feed.state !== 'ok') {
         return card(title, ctx.feedMessage(feed));
     }
@@ -747,7 +815,9 @@ function neoCard(ctx, feed) {
         : null;
     return staleBlock(card(title,
         h('div', { class: 'sp-neo' },
-            h('div', { class: 'sp-neo-plot' }, neoChart(ctx, objects)),
+            h('div', { class: 'sp-neo-plot' }, zoomable(neoChart(ctx, objects), 'sp-neo', {
+                title: t('sp.neo'), note: t('sp.neoScale', { moon: fmt.distKm(LUNAR_DISTANCE_KM) })
+            })),
             h('div', { class: 'sp-neo-side' },
                 h('p', { class: 'note' }, t('sp.neoScale', { moon: fmt.distKm(LUNAR_DISTANCE_KM) })),
                 objects.length > NEO_ROWS
@@ -764,19 +834,19 @@ function neoCard(ctx, feed) {
 
 function sunCard(ctx, feed) {
     const { t, h, card, badge } = ctx;
-    const title = [t('sp.sun'), badge(feed, 'NASA SDO, HMI')];
+    const title = [t('sp.sun'), badge(feed)];
     if (feed.state !== 'ok' || typeof feed.data.file !== 'string') {
         return card(title, ctx.empty(t('feed.missing')));
     }
+    const src = ctx.fileUrl('sun', feed.data.file, feed.fetched);
+    const alt = t('sp.sunAlt');
     return staleBlock(card(title,
         h('div', { class: 'sp-sun' },
-            h('span', { class: 'photo sp-sun-frame' }, h('img', {
-                class: 'sp-sun-image',
-                src: ctx.fileUrl('sun', feed.data.file, feed.fetched),
-                alt: t('sp.sunAlt'),
-                width: feed.data.size || 512,
-                height: feed.data.size || 512
-            })),
+            photoButton({
+                class: 'sp-sun-image', src, alt, width: feed.data.size || 512, height: feed.data.size || 512
+            }, 'sp-sun', () => openPhotos([{
+                src, alt, caption: [h('strong', null, t('sp.sun')), '\u00a0- ', t('sp.sunWhat')]
+            }], { label: t('sp.sun') })),
             h('div', { class: 'sp-sun-text' },
                 h('p', null, t('sp.sunWhat')),
                 h('p', { class: 'sp-warning' }, ctx.levelShape('poor'), ' ', t('sp.sunWarn'))))), feed);
@@ -785,11 +855,14 @@ function sunCard(ctx, feed) {
 // --- Rubrique ----------------------------------------------------------------------
 
 export async function render(root, ctx) {
-    const [aurora, kp, neo, sun, world] = await Promise.all([
+    const [aurora, kp, neo, sun, earth, tle, places, world] = await Promise.all([
         ctx.feed('aurora'),
         ctx.feed('kp'),
         ctx.feed('neo'),
         ctx.feed('sun'),
+        ctx.feed('earth'),
+        ctx.feed('tle'),
+        ctx.places(),
         ctx.catalog('world').catch(() => null)
     ]);
     // Une source eteinte dans la conf ne laisse aucun bloc.
@@ -798,9 +871,17 @@ export async function render(root, ctx) {
     if (pair.length > 0) {
         root.appendChild(ctx.h('div', { class: 'grid-2' }, pair));
     }
-    for (const node of [block(neo, () => neoCard(ctx, neo)), block(sun, () => sunCard(ctx, sun))]) {
-        if (node) {
-            root.appendChild(node);
-        }
+    const asteroids = block(neo, () => neoCard(ctx, neo));
+    if (asteroids) {
+        root.appendChild(asteroids);
     }
+    const views = [block(sun, () => sunCard(ctx, sun)), block(earth, () => earthCard(ctx, earth, places, tle))].filter(Boolean);
+    if (views.length > 0) {
+        root.appendChild(ctx.h('div', { class: 'grid-2' }, views));
+    }
+}
+
+/** La rubrique est quittee. */
+export function dispose() {
+    restEarth();
 }

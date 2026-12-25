@@ -1,0 +1,340 @@
+[
+  {
+    "image": "epic_1b_20260621000000",
+    "date": "2026-06-21 00:00:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": 170.0
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621001000",
+    "date": "2026-06-21 00:50:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": 157.5
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621002000",
+    "date": "2026-06-21 01:40:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": 145.0
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621003000",
+    "date": "2026-06-21 02:30:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": 132.5
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621004000",
+    "date": "2026-06-21 03:20:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": 120.0
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621005000",
+    "date": "2026-06-21 04:10:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": 107.5
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621006000",
+    "date": "2026-06-21 05:00:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": 95.0
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621007000",
+    "date": "2026-06-21 05:50:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": 82.5
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621008000",
+    "date": "2026-06-21 06:40:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": 70.0
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621009000",
+    "date": "2026-06-21 07:30:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": 57.5
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621010000",
+    "date": "2026-06-21 08:20:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": 45.0
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621011000",
+    "date": "2026-06-21 09:10:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": 32.5
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621012000",
+    "date": "2026-06-21 10:00:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": 20.0
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621013000",
+    "date": "2026-06-21 10:50:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": 7.5
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621014000",
+    "date": "2026-06-21 11:40:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": -5.0
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621015000",
+    "date": "2026-06-21 12:30:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": -17.5
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621016000",
+    "date": "2026-06-21 13:20:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": -30.0
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621017000",
+    "date": "2026-06-21 14:10:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": -42.5
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621018000",
+    "date": "2026-06-21 15:00:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": -55.0
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621019000",
+    "date": "2026-06-21 15:50:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": -67.5
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621020000",
+    "date": "2026-06-21 16:40:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": -80.0
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621021000",
+    "date": "2026-06-21 17:30:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": -92.5
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621022000",
+    "date": "2026-06-21 18:20:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": -105.0
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621023000",
+    "date": "2026-06-21 19:10:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": -117.5
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621024000",
+    "date": "2026-06-21 20:00:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": -130.0
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  },
+  {
+    "image": "epic_1b_20260621025000",
+    "date": "2026-06-21 20:50:00",
+    "centroid_coordinates": {
+      "lat": 23.4,
+      "lon": -142.5
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    }
+  }
+]

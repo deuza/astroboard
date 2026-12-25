@@ -1,5 +1,5 @@
 /* =============================================================================
-   Astro 1.0.0 - rubrique "Ciel"
+   AstroBoard - rubrique "Ciel"
 
    La carte superpose un <canvas> (fond, etoiles, lignes de constellations) et
    un dessin SVG (noms, reperes, zones tactiles). Le canvas est peint avec les
@@ -31,9 +31,15 @@
     min-width: 0;
 }
 
+/* Le cadre a la largeur de la carte : le bouton "Plein ecran" se pose dans son
+   coin, que le cercle du ciel laisse libre. */
 .sk-mapwrap {
+    position: relative;
     grid-area: map;
+    width: 100%;
+    max-width: 700px;
     min-width: 0;
+    margin: 0 auto;
 }
 
 .sk-side {
@@ -141,9 +147,12 @@
 .sk-mapbox {
     position: relative;
     width: 100%;
-    max-width: 700px;
     aspect-ratio: 1;
-    margin: 0 auto;
+}
+
+/* Dans la page, toucher la carte hors des astres l'ouvre en plein ecran. */
+.sk-mapwrap .sk-mapbox {
+    cursor: zoom-in;
 }
 
 .sk-canvas,
@@ -155,6 +164,7 @@
     display: block;
 }
 
+/* --scale : grossissement des noms, pose par la page sur une grande carte. */
 .sk-overlay text {
     font-family: var(--font);
     /* Lisere de la couleur du fond : le nom reste lisible sur les etoiles. */
@@ -172,14 +182,14 @@
 
 .sk-cardinal {
     fill: var(--text);
-    font-size: 14px;
+    font-size: calc(14px * var(--scale, 1));
     font-weight: 700;
     stroke: none;
 }
 
 .sk-ring-label {
     fill: var(--faint);
-    font-size: 10px;
+    font-size: calc(10px * var(--scale, 1));
 }
 
 .sk-minalt {
@@ -191,7 +201,7 @@
 
 .sk-minalt-label {
     fill: var(--fair);
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--scale, 1));
 }
 
 .sk-con-name {
@@ -202,7 +212,7 @@
 
 .sk-label {
     fill: var(--text);
-    font-size: 12px;
+    font-size: calc(12px * var(--scale, 1));
 }
 
 .sk-label-body {
@@ -220,7 +230,7 @@
 
 .sk-label-star {
     fill: var(--text);
-    font-size: 11px;
+    font-size: calc(11px * var(--scale, 1));
 }
 
 .sk-planet,
@@ -328,7 +338,7 @@
     margin-bottom: 4px;
 }
 
-.card h3.sk-detail-title {
+.sk-detail h3.sk-detail-title {
     margin: 0;
     color: var(--text);
     font-size: 1.1rem;
@@ -362,6 +372,90 @@
 svg.sk-sample.sk-planet,
 svg.sk-sample.sk-dso {
     overflow: visible;
+}
+
+/* --- Plein ecran ---------------------------------------------------------------
+   Comme la Lune : la carte prend toute la hauteur, ses reglages et la fiche de
+   l'astre touche se rangent a sa droite ; sur un ecran en hauteur, ils passent
+   dessous. */
+
+.sk-full[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(260px, calc(100vw - 100vh), 400px);
+}
+
+.sk-full-map {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* 100dvh suit la barre d'adresse des telephones ; la premiere valeur sert aux
+   navigateurs qui l'ignorent. */
+.sk-full .sk-mapbox {
+    width: min(100%, 100vh);
+    width: min(100%, 100dvh);
+}
+
+/* La croix est au-dessus de cette colonne : elle commence plus bas. */
+.sk-full-side {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+    padding: 72px 18px 18px 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* Ramenee a l'ecran quand un astre est touche : sous la croix, pas derriere.
+   C'est la colonne du plein ecran qui defile ici, pas la page. */
+.sk-full .sk-detail {
+    scroll-margin-top: 72px;
+}
+
+.sk-list summary {
+    padding: 10px 0;
+    color: var(--accent-2);
+    cursor: pointer;
+}
+
+.sk-list ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.sk-list .sk-btn {
+    text-align: left;
+}
+
+@media (orientation: portrait) {
+    .sk-full[open] {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .sk-full-map {
+        padding-top: max(0px, env(safe-area-inset-top));
+    }
+
+    .sk-full .sk-mapbox {
+        width: min(100%, 72vh);
+        width: min(100%, 72dvh);
+    }
+
+    .sk-full-side {
+        padding: 6px 14px 18px;
+    }
+
+    .sk-full .sk-detail {
+        scroll-margin-top: 6px;
+    }
 }
 
 /* --- Courbes de hauteur ----------------------------------------------------- */
@@ -471,9 +565,10 @@ svg.sk-sample.sk-dso {
     stroke-dasharray: 4 3;
 }
 
-/* --- Cibles du soir ------------------------------------------------------- */
+/* --- Cibles ----------------------------------------------------------------- */
 
-.sk-targets .sk-field {
+.sk-targets .sk-field,
+.sk-targets .sk-pick {
     margin-bottom: 8px;
 }
 
@@ -483,6 +578,13 @@ svg.sk-sample.sk-dso {
 
 table.sk-table td {
     vertical-align: top;
+}
+
+/* Un titre long passe a la ligne : les valeurs seules donnent leur largeur aux
+   colonnes. */
+table.sk-table thead th {
+    white-space: normal;
+    vertical-align: bottom;
 }
 
 table.sk-table td.sk-target-name {
@@ -541,6 +643,34 @@ table.sk-table tr.is-selected td:first-child {
     table.sk-table th,
     table.sk-table td {
         padding: 8px 6px;
+    }
+
+    table.sk-table td.sk-target-name {
+        min-width: 8.2em;
+    }
+}
+
+/* Les plus petits telephones : cases serrees, noms sur deux lignes. */
+@media (max-width: 380px) {
+    table.sk-table th,
+    table.sk-table td {
+        padding: 8px 4px;
+    }
+
+    table.sk-table td.sk-target-name {
+        min-width: 6em;
+    }
+}
+
+/* 320 pixels de large, le plus petit ecran encore courant. */
+@media (max-width: 340px) {
+    table.sk-table th,
+    table.sk-table td {
+        padding: 8px 2px;
+    }
+
+    .sk-target-sub {
+        font-size: 0.74rem;
     }
 }
 

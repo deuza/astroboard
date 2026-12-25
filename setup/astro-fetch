@@ -1,6 +1,6 @@
 #!/bin/sh
 # =============================================================================
-# astro-fetch - collecte des donnees externes du tableau de bord Astro
+# astro-fetch - collecte des donnees externes du tableau de bord AstroBoard
 #
 # Version : 1.0.0
 # Licence : CC0 1.0 (domaine public). Les donnees rapatriees gardent la leur,
@@ -14,9 +14,9 @@
 #
 #   Un meme tableau de bord sert plusieurs sites d'observation : la page
 #   montre un bouton par site. Les sources generales (meteo de l'espace,
-#   Soleil, orbites, geocroiseurs) sont collectees une seule fois ; les
-#   sources de site (meteo, nuages, passages de satellites...) le sont pour
-#   chaque site.
+#   Soleil, orbites, geocroiseurs, image du jour) sont collectees une seule
+#   fois ; les sources de site (meteo, nuages, passages de satellites...) le
+#   sont pour chaque site.
 #
 # Usage
 #   astro-fetch [-c FICHIER] [-s SITE] [-v] COMMANDE [COMMANDE...]
@@ -33,6 +33,9 @@
 #     sun          image du Soleil, NASA SDO (1 h)
 #     tle          orbites des satellites, N2YO (12 h)
 #     neo          geocroiseurs, NASA NeoWs (1 jour)
+#     apod         image d'astronomie du jour, NASA APOD (1 h)
+#     earth        la Terre entiere vue de l'espace, NASA EPIC (6 h)
+#     mars         dernieres photos du robot Perseverance, NASA (3 h)
 #
 #   Sources de site, collectees pour chaque site
 #     elevation    altitude du lieu, Open-Meteo (une fois)
@@ -70,7 +73,12 @@
 #   app.json     ce que la page doit savoir de l'application : liste des
 #                sites, langue, satellites suivis. Aucun secret
 #   status.json  etat de chaque source generale : ok, error ou off
-#   kp.json, aurora.json, sun.json, sun.jpg, tle.json, neo.json
+#   kp.json, aurora.json, sun.json, sun.jpg, tle.json, neo.json, apod.json
+#   apod.jpg     l'image du jour ; .png ou .gif selon ce que la NASA publie
+#   earth.json, earth-DATE-HEURE.jpg
+#                la Terre au fil d'une journee : 10 a 22 photos
+#   mars.json, mars-NOM.jpg, mars-NOMs.jpg
+#                photos de Mars, sous leur nom de la NASA ; s : vignette
 #   sites/IDENT/ un dossier par site, avec :
 #     site.json    ce que la page doit savoir du site, position arrondie
 #     status.json  etat de chaque source du site
@@ -145,7 +153,7 @@ SITES_MAX=12
 INSTR_MAX=12
 
 # Sources generales : collectees une seule fois, communes a tous les sites.
-SOURCES_APP='kp aurora sun tle neo'
+SOURCES_APP='kp aurora sun tle neo apod earth mars'
 
 # Sources de site : collectees pour chaque site, dans cet ordre. L'altitude
 # passe en tete : les passages de satellites en ont besoin.
@@ -177,6 +185,26 @@ LIGHT_H=600
 GRID_ROWS=5
 GRID_COLS=7
 
+# Image du jour : cote maximal demande a la NASA, en pixels. Le service ne
+# compresse pas les PNG, cinq a dix fois plus lourds qu'un JPEG : ils sont
+# demandes plus petits.
+APOD_PX=1600
+APOD_PX_PNG=1200
+
+# Series de photos (Terre, Mars) : temps accorde a chacune, en secondes. Au-dela,
+# la suite attend la tentative suivante : un service lent ne retarde ainsi la
+# meteo que d'une minute ou deux.
+SERIES_S=60
+
+# Photos de la Terre : nombre maximal pour une journee (la NASA en publie de
+# 10 a 22 selon la saison).
+EARTH_MAX=24
+
+# Photos de Mars : nombre garde, et poids en dessous duquel une photo est tenue
+# pour ratee (transmission coupee, vue dans le noir), en octets.
+MARS_MAX=6
+MARS_MIN=45000
+
 # Fenetres demandees aux services.
 NEO_DAYS=7
 PASS_DAYS=10
@@ -192,6 +220,9 @@ URL_SWPC='https://services.swpc.noaa.gov'
 URL_N2YO='https://api.n2yo.com/rest/v1/satellite'
 URL_NEO='https://api.nasa.gov/neo/rest/v1/feed'
 URL_SDO='https://sdo.gsfc.nasa.gov/assets/img/latest/latest_512_HMIIC.jpg'
+URL_APOD='https://science.nasa.gov/wp-json/wp/v2/apod-basic?per_page=1&_fields=date,title,media_type,explanation,credit,alt,hdurl,permalink'
+URL_EPIC='https://epic.gsfc.nasa.gov'
+URL_MARS='https://mars.nasa.gov/rss/api/?feed=raw_images&category=mars2020&feedtype=json&num=60&page=0&order=sol%20desc'
 URL_GIBS_WMS='https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi'
 URL_GIBS_WMTS='https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/wmts.cgi'
 URL_EUM='https://view.eumetsat.int/geoserver/ows'
@@ -211,7 +242,7 @@ GIBS_COLOR='GOES-East_ABI_GeoColor'
 GIBS_LIGHTS='VIIRS_Black_Marble'
 
 # Cles admises dans la conf de l'application, puis dans un fichier de site.
-APP_KEYS='WEB_DIR SITES_DIR LANG_DEFAULT SAT_IDS KEY_NASA KEY_N2YO KEY_MF SHOW_LOGOS DEDICATED_TO'
+APP_KEYS='WEB_DIR SITES_DIR LANG_DEFAULT SAT_IDS KEY_NASA KEY_N2YO KEY_MF SHOW_APOD DEDICATED_TO'
 SITE_KEYS='SITE_NAME SITE_LABEL SITE_LAT SITE_LON SITE_TZ SITE_ALT REQUEST_ROUND PUBLIC_ROUND MIN_ALT SQM BORTLE EYE_PUPIL INSTRUMENT WEATHER_MODEL METAR_ID MF_STATION_TEMP MF_STATION_WIND MF_STATION_VISI CLOUD_IMAGE'
 
 # -----------------------------------------------------------------------------
@@ -256,7 +287,7 @@ NL='
 
 usage() {
     cat << EOF
-$PROG $VERSION - collecte des donnees du tableau de bord Astro
+$PROG $VERSION - collecte des donnees du tableau de bord AstroBoard
 
 Usage : $PROG [-c FICHIER] [-s SITE] [-v] COMMANDE [COMMANDE...]
 
@@ -437,7 +468,13 @@ is_jpeg() {
 }
 
 is_png() {
-    [ "$(od -An -tx1 -N8 "$1" 2> /dev/null | tr -d ' \n')" = 89504e470d0a1a0a ]
+    [ "$(od -An -tx1 -N8 "$1" 2> /dev/null | tr -d ' \n')" = 89504e470d0a1a0a ] &&
+        [ "$(tail -c 8 "$1" 2> /dev/null | od -An -tx1 | tr -d ' \n')" = 49454e44ae426082 ]
+}
+
+is_gif() {
+    [ "$(od -An -tx1 -N4 "$1" 2> /dev/null | tr -d ' \n')" = 47494638 ] &&
+        [ "$(tail -c 1 "$1" 2> /dev/null | od -An -tx1 | tr -d ' \n')" = 3b ]
 }
 
 # Dans tout ce qui suit, OUT_DIR est le dossier de la portee courante : data/
@@ -485,11 +522,11 @@ app_defaults() {
     WEB_DIR=/var/www/html/astro
     SITES_DIR=''
     LANG_DEFAULT=auto
-    SAT_IDS='25544 48274'
+    SAT_IDS='25544 48274 20580'
     KEY_NASA=/var/www/api_keys/nasa.key
     KEY_N2YO=/var/www/api_keys/space.key
     KEY_MF=/var/www/api_keys/meteofrance.key
-    SHOW_LOGOS=0
+    SHOW_APOD=1
     DEDICATED_TO=''
 }
 
@@ -707,9 +744,9 @@ app_check() {
         conf_err "SAT_IDS : 10 satellites au plus"
     fi
 
-    case $SHOW_LOGOS in
+    case $SHOW_APOD in
         0 | 1) ;;
-        *) conf_err "SHOW_LOGOS doit valoir 0 ou 1" ;;
+        *) conf_err "SHOW_APOD doit valoir 0 ou 1" ;;
     esac
 
     if [ "$(ulen "$DEDICATED_TO")" -gt 60 ]; then
@@ -717,7 +754,6 @@ app_check() {
     fi
 
     DATA_DIR=$WEB_DIR/data
-    LOCAL_DIR=$WEB_DIR/local
     SITES_OUT=$DATA_DIR/sites
     LOCK_FILE=$DATA_DIR/.lock
 }
@@ -1245,6 +1281,21 @@ src_meta() {
             S_FILES='neo.json'
             if ! key_present "$KEY_NASA"; then S_OFF=no_key; fi
             ;;
+        apod)
+            S_PERIOD=3600
+            S_FILES='apod.json apod.jpg apod.png apod.gif'
+            if [ "$SHOW_APOD" -eq 0 ]; then S_OFF=disabled; fi
+            ;;
+        # Chaque photo de ces deux sources a son propre nom, donne par le fichier
+        # JSON.
+        earth)
+            S_PERIOD=21600
+            S_FILES='earth.json'
+            ;;
+        mars)
+            S_PERIOD=10800
+            S_FILES='mars.json'
+            ;;
         *) return 1 ;;
     esac
     return 0
@@ -1295,10 +1346,10 @@ http_get() {
     HTTP_DUMP=''
     ERR=''
 
-    # Un guillemet ou une barre oblique inverse casserait le fichier de
-    # configuration passe a curl.
+    # Un guillemet, une barre oblique inverse ou un saut de ligne casserait le
+    # fichier de configuration passe a curl.
     case $_hg_url$_hg_hdr in
-        *\"* | *\\*)
+        *\"* | *\\* | *"$NL"*)
             ERR=bad_request
             return 1
             ;;
@@ -1454,26 +1505,10 @@ put_if_changed() {
 # write_app : data/app.json, commun a tous les sites. La page le lit en premier
 # pour dresser ses boutons : un par site, dans l'ordre de la liste.
 write_app() {
-    # Logos facultatifs : la page ne peut pas lister un dossier, on le fait
-    # pour elle. Seuls des noms simples d'images sont retenus.
-    _wa_logos=''
-    if [ "$SHOW_LOGOS" -eq 1 ] && [ -d "$LOCAL_DIR" ]; then
-        for _wa_f in "$LOCAL_DIR"/*; do
-            [ -f "$_wa_f" ] || continue
-            _wa_n=${_wa_f##*/}
-            case $_wa_n in
-                *[!A-Za-z0-9._-]* | .*) continue ;;
-            esac
-            case $_wa_n in
-                *.png | *.svg | *.jpg | *.jpeg | *.webp | *.gif) _wa_logos="$_wa_logos $_wa_n" ;;
-            esac
-        done
-    fi
-
     modules_scan "$SOURCES_APP"
     jq -n --arg version "$VERSION" --argjson now "$(now)" --arg lang "$LANG_DEFAULT" \
-        --arg dedic "$DEDICATED_TO" --argjson show_logos "$SHOW_LOGOS" --arg logos "$_wa_logos" \
-        --arg sats "$SAT_IDS" --argjson sites "$SITES_JSON" --argjson fallback "$SITES_FALLBACK" \
+        --arg dedic "$DEDICATED_TO" --arg sats "$SAT_IDS" \
+        --argjson sites "$SITES_JSON" --argjson fallback "$SITES_FALLBACK" \
         --arg on "$MODS_ON" --arg off "$MODS_OFF" --arg periods "$PERIODS" '
         def words: split(" ") | map(select(length > 0));
         {
@@ -1482,8 +1517,6 @@ write_app() {
             version: $version,
             lang: $lang,
             dedicated_to: (if $dedic == "" then null else $dedic end),
-            show_logos: ($show_logos == 1),
-            logos: ($logos | words | sort),
             satellites: ($sats | words | map(tonumber)),
             sites: $sites,
             fallback: ($fallback == 1),
@@ -1780,9 +1813,9 @@ src_seeing() {
 # refaite a la collecte suivante.
 mf_names() {
     printf '[]\n' > "$TMP/mf-meta.json"
-    if ! http_get "$URL_MF/liste-stations" "$TMP/mf-list.csv" "apikey: $KEY"; then
+    if ! http_get "$URL_MF/liste-stations" "$RAW/mf-list.csv" "apikey: $KEY"; then
         # Selon la version de l'API, le format doit etre precise.
-        http_get "$URL_MF/liste-stations?format=csv" "$TMP/mf-list.csv" "apikey: $KEY" || return 1
+        http_get "$URL_MF/liste-stations?format=csv" "$RAW/mf-list.csv" "apikey: $KEY" || return 1
     fi
     jq -R -s -c --arg ids "$MF_IDS" '
         ($ids | split(" ")) as $want
@@ -1795,7 +1828,7 @@ mf_names() {
             | map({id: .id_station, name: (.nom_usuel // null),
                    lat: (.latitude | tonumber? // null), lon: (.longitude | tonumber? // null),
                    alt: (.altitude | tonumber? // null)})
-          end' "$TMP/mf-list.csv" > "$TMP/mf-meta.new" 2> /dev/null || return 1
+          end' "$RAW/mf-list.csv" > "$TMP/mf-meta.new" 2> /dev/null || return 1
     mv -f "$TMP/mf-meta.new" "$TMP/mf-meta.json"
 }
 
@@ -1930,14 +1963,14 @@ src_metar() {
 # sont acceptees : tableau d'objets, ou tableau de lignes avec en-tete ---
 src_kp() {
     HTTP_REDIR=1
-    http_get "$URL_SWPC/products/noaa-planetary-k-index.json" "$TMP/kp-obs.json" || return 1
+    http_get "$URL_SWPC/products/noaa-planetary-k-index.json" "$RAW/kp-obs.json" || return 1
     HTTP_REDIR=1
-    http_get "$URL_SWPC/products/noaa-planetary-k-index-forecast.json" "$TMP/kp-fc.json" || return 1
-    if ! is_json "$TMP/kp-obs.json" || ! is_json "$TMP/kp-fc.json"; then
+    http_get "$URL_SWPC/products/noaa-planetary-k-index-forecast.json" "$RAW/kp-fc.json" || return 1
+    if ! is_json "$RAW/kp-obs.json" || ! is_json "$RAW/kp-fc.json"; then
         ERR=bad_json
         return 1
     fi
-    jq -cn --argjson now "$(now)" --slurpfile obs "$TMP/kp-obs.json" --slurpfile fc "$TMP/kp-fc.json" '
+    jq -cn --argjson now "$(now)" --slurpfile obs "$RAW/kp-obs.json" --slurpfile fc "$RAW/kp-fc.json" '
         def rows:
             if length > 0 and (.[0] | type) == "array" then
                 .[0] as $h | .[1:] | map(. as $r | reduce range(0; $h | length) as $i ({}; .[$h[$i]] = $r[$i]))
@@ -2002,32 +2035,31 @@ cloud_image() {
             # Sans parametre TIME, le serveur sert l'image la plus recente et
             # annonce son heure dans un en-tete "Warning".
             HTTP_REDIR=1
-            HTTP_DUMP=$TMP/hdr
+            HTTP_DUMP=$RAW/hdr
             http_get "$URL_EUM?service=WMS&request=GetMap&version=1.3.0&crs=EPSG:4326&styles=&format=image/jpeg&layers=$2&bbox=$BB_CLOUDS&width=$CLOUD_W&height=$CLOUD_H" "$_ci_out" || return 1
-            CLOUD_TIME=$(tr -d '\r' < "$TMP/hdr" 2> /dev/null |
+            CLOUD_TIME=$(tr -d '\r' < "$RAW/hdr" 2> /dev/null |
                 sed -n 's/^[Ww][Aa][Rr][Nn][Ii][Nn][Gg]: *99 [Dd]efault value used: time=\([0-9TZ:.-]*\).*/\1/p' |
                 tail -n 1)
             ;;
         goes-east)
             # GIBS n'annonce pas l'heure de l'image par defaut. On demande donc
-            # la derniere heure disponible, puis l'image de cette heure-la. Il
-            # arrive qu'elle soit annoncee avant d'etre servie (image vide) :
-            # on essaie alors l'heure precedente, dix minutes plus tot, puis
-            # l'image par defaut, d'heure inconnue.
+            # la derniere heure disponible, puis l'image de cette heure-la. Elle
+            # est souvent annoncee avant d'etre servie (image vide) : on remonte
+            # alors de dix en dix minutes, cinq fois au plus, puis on se rabat
+            # sur l'image par defaut, d'heure inconnue.
             _ci_base="$URL_GIBS_WMS?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&STYLES=&CRS=EPSG:4326&FORMAT=image/jpeg&LAYERS=$2&BBOX=$BB_CLOUDS&WIDTH=$CLOUD_W&HEIGHT=$CLOUD_H"
             _ci_span=$(jq -rn --argjson t "$(now)" '[$t - 86400, $t + 86400] | map(strftime("%Y-%m-%d")) | join("/")' 2> /dev/null) || _ci_span=''
             _ci_t=''
             HTTP_REDIR=1
             if [ -n "$_ci_span" ] &&
-                http_get "$URL_GIBS_WMTS?SERVICE=WMTS&REQUEST=DescribeDomains&VERSION=1.0.0&DOMAINS=time&TILEMATRIXSET=2km&LAYER=$2&TIME=$_ci_span" "$TMP/dom.xml"; then
-                _ci_t=$(sed -n 's/.*<Domain>\([^<]*\)<\/Domain>.*/\1/p' "$TMP/dom.xml" 2> /dev/null |
+                http_get "$URL_GIBS_WMTS?SERVICE=WMTS&REQUEST=DescribeDomains&VERSION=1.0.0&DOMAINS=time&TILEMATRIXSET=2km&LAYER=$2&TIME=$_ci_span" "$RAW/dom.xml"; then
+                _ci_t=$(sed -n 's/.*<Domain>\([^<]*\)<\/Domain>.*/\1/p' "$RAW/dom.xml" 2> /dev/null |
                     awk -F, '{ print $NF }' | awk -F/ '{ print $2 }' | tail -n 1)
             fi
             case $_ci_t in
                 [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z)
-                    _ci_prev=$(jq -rn --arg t "$_ci_t" '$t | fromdateiso8601 - 600 | todate' 2> /dev/null) || _ci_prev=''
-                    for _ci_try in "$_ci_t" "$_ci_prev"; do
-                        [ -n "$_ci_try" ] || continue
+                    _ci_times=$(jq -rn --arg t "$_ci_t" '$t | fromdateiso8601 as $u | range(6) | $u - . * 600 | todate' 2> /dev/null) || _ci_times=''
+                    for _ci_try in $_ci_times; do
                         HTTP_REDIR=1
                         if http_get "$_ci_base&TIME=$_ci_try" "$_ci_out" && is_jpeg "$_ci_out" &&
                             [ "$(fsize "$_ci_out")" -ge "$IMG_MIN" ]; then
@@ -2283,6 +2315,378 @@ src_neo() {
     }
     rm -f "$RAW/raw"
     publish neo.json
+}
+
+# --- Image d'astronomie du jour (NASA APOD). Le service rend la derniere
+# publication, son texte en HTML. Il en est fait un texte simple : la page
+# n'affiche jamais le HTML d'un service. L'adresse de l'image vient elle aussi
+# du service : elle n'est suivie que chez l'hebergeur d'images de la NASA, a une
+# taille raisonnable, et seulement quand elle change ---
+src_apod() {
+    HTTP_REDIR=1
+    http_get "$URL_APOD" "$RAW/raw" || return 1
+    if ! is_json "$RAW/raw"; then
+        ERR=bad_json
+        return 1
+    fi
+    _ap_old=$(old_json apod.json)
+    jq -c --argjson now "$(now)" --argjson size "$APOD_PX" --argjson size_png "$APOD_PX_PNG" \
+        --slurpfile old "$_ap_old" '
+        # Un caractere par son numero, s il est permis dans un texte.
+        def char:
+            if . == 9 or . == 10 or (. >= 32 and . <= 126) or (. >= 160 and . <= 55295)
+               or (. >= 57344 and . <= 65533) or (. >= 65536 and . <= 1114111)
+            then [.] | implode else "" end;
+        def hexa: ascii_downcase | explode
+            | reduce .[] as $c (0; . * 16 + (if $c > 96 then $c - 87 else $c - 48 end));
+        def named:
+            {amp: "&", lt: "<", gt: ">", quot: "\"", apos: "\u0027", nbsp: " ", deg: "\u00b0",
+             ndash: "\u2013", mdash: "\u2014", hellip: "\u2026", lsquo: "\u2018", rsquo: "\u2019",
+             ldquo: "\u201c", rdquo: "\u201d"}[.] // "&\(.);";
+        def decode:
+            gsub("&(?<e>#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z]{2,8});";
+                .e | if test("^#[xX]") then .[2:] | hexa | char
+                     elif startswith("#") then .[1:] | tonumber | char
+                     else named end);
+        # Texte simple : balises retirees, entites decodees, une ligne par
+        # paragraphe, espaces ramenes a un seul. Un texte paru tient en quelques
+        # milliers de caracteres, balises comprises : la borne evite un calcul
+        # sans fin.
+        def plain($max):
+            (if type == "string" then .[0:20000] else "" end)
+            | gsub("<(script|style)[^>]*>[\\s\\S]*?</(script|style)[^>]*>"; ""; "i")
+            | gsub("<(br|/p|/div|/li|/h[1-6])[^>]*>"; "\n"; "i") | gsub("<[^>]*>"; "") | decode
+            | gsub("[\\x00-\\x08\\x0b-\\x1f\\x7f]"; "") | gsub("[ \\t\\x{a0}]+"; " ")
+            | gsub(" ?\\n[ \\n]*"; "\n") | sub("^\\s+"; "") | sub("\\s+$"; "")
+            # Une balise retiree laisse parfois une espace de trop.
+            | gsub("\\( +"; "(") | gsub(" +\\)"; ")") | gsub(" +(?<p>[,.;:!?])(?=\\s|\\z)"; .p) | .[0:$max];
+        def orNull: if . == "" then null else . end;
+        # Adresse d image acceptee, avec la taille voulue, ou null. Les
+        # caracteres inhabituels d un nom de fichier sont codes un a un.
+        def picture:
+            if type != "string" then null else
+                sub("[?#][\\s\\S]*"; "") | gsub("(?<c>[^A-Za-z0-9:/._~%-])"; .c | @uri)
+                | if test("^https://assets\\.science\\.nasa\\.gov/content/dam/[A-Za-z0-9/._~%-]+\\z")
+                     # Vignette passe-partout des jours sans image.
+                     and (test("/news-thumbnail\\.[a-z]+\\z") | not)
+                  then (if test("\\.png\\z"; "i") then $size_png else $size end) as $px
+                      | sub("/content/dam/"; "/dynamicimage/assets/") + "?w=\($px)&h=\($px)&fit=clip"
+                  else null end
+            end;
+        (if type == "array" then .[0] else . end) as $in
+        | ($old[0] | objects // {}) as $o
+        | if ($in | type) != "object" or (($in.date | type) != "string")
+             or ($in.date | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}\\z") | not)
+             or ($in.title | plain(200)) == ""
+          then error("publication illisible") else
+            ($in.hdurl | picture) as $image
+            | {schema: 1, source: "apod", fetched: $now, provider: "nasa-apod",
+               date: $in.date,
+               title: ($in.title | plain(200) | gsub("\n"; " ")),
+               media: (if $in.media_type == "image" or $in.media_type == "video" then $in.media_type else "other" end),
+               # Sans son titre, ni l annonce de l image du lendemain.
+               text: ($in.explanation | plain(8000)
+                   | sub("^(Explanation\\s*:\\s*)+"; ""; "i")
+                   | sub("\\n *Tomorrow[^:\\n]{0,20}:[^\\n]*"; "")
+                   | sub("\\s*Tomorrow[\u0027\u2019]s (picture|image|video) ?:[^\\n]*"; ""; "i") | orNull),
+               # Sans son etiquette ("Image Credit & Copyright:"), quand il en a une.
+               credit: ($in.credit | plain(600) | gsub("(?<=[,;:.])\n"; " ") | gsub("\n"; ", ")
+                   | sub("^((artist|image|photo|picture|video|illustration|animation|composite)s? +)*(credit|copyright)s?( *(&|and) *(credit|copyright|licen[cs]e)s?)? *: *"; ""; "i") | orNull),
+               # Texte de remplacement standard de la NASA : il ne decrit rien.
+               alt: ($in.alt | plain(600) | gsub("\n"; " ") | if test("^see explanation"; "i") then "" else . end | orNull),
+               page: (if ($in.permalink | type) == "string"
+                         and ($in.permalink | test("^https://(science|apod)\\.nasa\\.gov/[A-Za-z0-9/._~%-]*\\z"))
+                      then $in.permalink else null end),
+               image: $image}
+            # L image deja en place sert encore tant que son adresse est la meme.
+            | . + (if $image != null and $o.image == $image and ($o.file | type) == "string"
+                      and ($o.file | test("^apod\\.(jpg|png|gif)\\z"))
+                   then {file: $o.file, image_fetched: ($o.image_fetched // $now)}
+                   else {file: null, image_fetched: null} end)
+          end' "$RAW/raw" > "$TMP/apod.json" 2> /dev/null || {
+        rm -f "$RAW/raw"
+        ERR=bad_format
+        return 1
+    }
+    rm -f "$RAW/raw"
+    _ap_image=$(jq -r '.image // ""' "$TMP/apod.json" 2> /dev/null) || _ap_image=''
+    _ap_file=$(jq -r '.file // ""' "$TMP/apod.json" 2> /dev/null) || _ap_file=''
+    if [ -n "$_ap_image" ] && { [ -z "$_ap_file" ] || [ ! -s "$OUT_DIR/$_ap_file" ]; }; then
+        # Si l'image ne vient pas, rien n'est publie : celle de la veille reste
+        # en place, avec son texte, jusqu'a la prochaine tentative.
+        HTTP_TIMEOUT=$T_SLOW
+        http_get "$_ap_image" "$TMP/apod.new" || return 1
+        if is_jpeg "$TMP/apod.new"; then
+            _ap_file=apod.jpg
+        elif is_png "$TMP/apod.new"; then
+            _ap_file=apod.png
+        elif is_gif "$TMP/apod.new"; then
+            _ap_file=apod.gif
+        else
+            ERR=bad_image
+            return 1
+        fi
+        jq -c --arg file "$_ap_file" --argjson now "$(now)" '.file = $file | .image_fetched = $now' \
+            "$TMP/apod.json" > "$TMP/apod.next" 2> /dev/null || {
+            ERR=bad_format
+            return 1
+        }
+        mv -f "$TMP/apod.next" "$TMP/apod.json"
+        mv -f "$TMP/apod.new" "$TMP/$_ap_file"
+        publish "$_ap_file" || return 1
+    fi
+    publish apod.json || return 1
+    # L'image d'un jour precedent, dans un autre format, n'a plus lieu d'etre.
+    for _ap_f in apod.jpg apod.png apod.gif; do
+        if [ "$_ap_f" != "$_ap_file" ]; then
+            rm -f "${OUT_DIR:?}/${_ap_f:?}"
+        fi
+    done
+    return 0
+}
+
+# --- Series de photos. Chaque photo est rangee sous un nom qui n'appartient qu'a
+# elle, des qu'elle arrive ; le JSON qui les cite est ecrit en dernier. La page
+# ne montre donc jamais une photo avec l'heure d'une autre, et une serie
+# interrompue reprend la ou elle s'etait arretee ---
+
+# series_start : a appeler avant la premiere photo d'une serie.
+series_start() {
+    PHOTOS_T0=$(date +%s)
+    PHOTOS_ASKED=0
+}
+
+# photo_get NOM ADRESSE [POIDS] : copie une photo dans OUT_DIR sous NOM. Deja en
+# place, elle n'est pas redemandee. Codes de retour :
+#   0  photo en place
+#   1  la serie s'arrete la (reseau, temps ecoule...), ERR dit pourquoi
+#   2  photo absente ou illisible chez le service : les autres paraissent sans
+#      elle, et elle sera redemandee
+#   3  photo plus legere que POIDS octets : elle reste en place sans etre citee,
+#      pour ne pas etre redemandee si la serie s'interrompt
+photo_get() {
+    if [ ! -s "$OUT_DIR/$1" ]; then
+        if [ "$PHOTOS_ASKED" -gt 0 ] && [ $(($(date +%s) - PHOTOS_T0)) -ge "$SERIES_S" ]; then
+            ERR=timeout
+            return 1
+        fi
+        PHOTOS_ASKED=$((PHOTOS_ASKED + 1))
+        if ! http_get "$2" "$TMP/$1"; then
+            case $ERR in
+                http_403 | http_404) return 2 ;;
+            esac
+            return 1
+        fi
+        if ! is_jpeg "$TMP/$1"; then
+            rm -f "$TMP/$1"
+            ERR=bad_image
+            return 2
+        fi
+        publish "$1" || return 1
+    fi
+    if [ "$(fsize "$OUT_DIR/$1")" -lt "${3:-1}" ]; then
+        ERR=bad_image
+        return 3
+    fi
+    return 0
+}
+
+# series_publish NOM : met en service la serie decrite par TMP/NOM.json, puis
+# retire les photos NOM-*.jpg que ne cite ni ce JSON, ni celui d'avant : une page
+# ouverte avant le changement montre encore les siennes.
+series_publish() {
+    _sp_keep=$(jq -r -s '[.[] | objects | (.frames, .photos) | arrays | .[] | objects | (.file, .thumb) | strings]
+        | unique | join(" ")' "$TMP/$1.json" "$(old_json "$1.json")" 2> /dev/null) || {
+        ERR=bad_format
+        return 1
+    }
+    publish "$1.json" || return 1
+    for _sp_f in "${OUT_DIR:?}/${1:?}"-*.jpg; do
+        case " $_sp_keep " in
+            *" ${_sp_f##*/} "*) ;;
+            *) rm -f "$_sp_f" ;;
+        esac
+    done
+    return 0
+}
+
+# --- La Terre entiere, vue de l'espace (NASA EPIC, a bord du satellite DSCOVR).
+# Une journee de photos parait avec deux ou trois jours de delai. Toutes sont
+# gardees : la page fait ainsi tourner le globe. Avec chacune, le point de la
+# Terre que le satellite avait en face de lui et sa distance : la page y place
+# les sites ---
+src_earth() {
+    HTTP_REDIR=1
+    http_get "$URL_EPIC/api/natural" "$RAW/raw" || return 1
+    if ! is_json "$RAW/raw"; then
+        ERR=bad_json
+        return 1
+    fi
+    jq -c --argjson max "$EARTH_MAX" '
+        if type != "array" then error("liste absente") else . end
+        | [.[] | objects
+           | select((.image | type) == "string" and (.image | test("^epic_[A-Za-z0-9_]{1,40}\\z"))
+                and (.date | type) == "string"
+                and (.date | test("^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\\z")))
+           | (.centroid_coordinates | objects // {}) as $c | (.dscovr_j2000_position | objects // {}) as $p
+           | select(([$c.lat, $c.lon, $p.x, $p.y, $p.z] | map(type) | unique) == ["number"])
+           | (.date | sub(" "; "T") + "Z" | fromdateiso8601) as $t
+           | {id: .image, t: $t, lat: $c.lat, lon: $c.lon,
+              km: ([$p.x, $p.y, $p.z] | map(. * .) | add | sqrt | round),
+              file: ($t | strftime("earth-%Y%m%d-%H%M%S.jpg"))}]
+        | unique_by(.t) | .[0:$max]' "$RAW/raw" > "$TMP/earth.list" 2> /dev/null || {
+        ERR=bad_format
+        return 1
+    }
+    rm -f "$RAW/raw"
+    # Une ligne par photo : son nom ici, son chemin chez la NASA.
+    jq -r '.[] | "\(.file) \(.t | strftime("%Y/%m/%d"))/jpg/\(.id).jpg"' "$TMP/earth.list" > "$TMP/earth.todo" 2> /dev/null
+    if [ ! -s "$TMP/earth.todo" ]; then
+        ERR=empty
+        return 1
+    fi
+    series_start
+    _ea_keep=''
+    _ea_lost=0
+    while IFS=' ' read -r _ea_file _ea_path; do
+        photo_get "$_ea_file" "$URL_EPIC/archive/natural/$_ea_path"
+        case $? in
+            0) _ea_keep="$_ea_keep $_ea_file" ;;
+            1) return 1 ;;
+            *) _ea_lost=$((_ea_lost + 1)) ;;
+        esac
+        # Les trois premieres manquent : la journee n'est pas encore en ligne.
+        if [ -z "$_ea_keep" ] && [ "$_ea_lost" -ge 3 ]; then
+            return 1
+        fi
+    done < "$TMP/earth.todo"
+    if [ -z "$_ea_keep" ]; then
+        return 1
+    fi
+    jq -c --argjson now "$(now)" --arg keep "$_ea_keep" --slurpfile old "$(old_json earth.json)" '
+        ($old[0] | objects // {}) as $o | ($keep | split(" ")) as $k
+        | [.[] | select(.file as $f | any($k[]; . == $f))] as $frames
+        | (($o.frames | arrays // []) | map(objects | .file)) as $had
+        | {schema: 1, source: "earth", fetched: $now, provider: "nasa-epic",
+           image_fetched: (if ($frames | map(.file)) == $had then ($o.image_fetched // $now) else $now end),
+           frames: $frames}' "$TMP/earth.list" > "$TMP/earth.json" 2> /dev/null || {
+        ERR=bad_format
+        return 1
+    }
+    series_publish earth || return 1
+    ERR=''
+    if [ "$_ea_lost" -gt 0 ]; then ERR=partial; fi
+    return 0
+}
+
+# --- Dernieres photos de Mars (robot Perseverance, NASA). Le flux donne toutes
+# les photos brutes, par centaines : seules sont retenues de vraies vues en
+# couleurs, une par direction visee, sans le ciel ni le Soleil. Une photo trop
+# legere est ratee (transmission coupee, vue dans le noir) : la suivante prend
+# sa place, et elle n'est plus redemandee ---
+src_mars() {
+    # Les cameras de navigation d'un cote, celles du mat de l'autre : un
+    # panorama de plusieurs centaines de vues ne chasse pas le reste.
+    HTTP_REDIR=1
+    http_get "$URL_MARS&search=NAVCAM_LEFT%7CFRONT_HAZCAM_LEFT_A%7CREAR_HAZCAM_LEFT" "$RAW/raw" || return 1
+    HTTP_REDIR=1
+    http_get "$URL_MARS&search=MCZ_LEFT%7CMCZ_RIGHT" "$RAW/raw2" || return 1
+    if ! is_json "$RAW/raw" || ! is_json "$RAW/raw2"; then
+        ERR=bad_json
+        return 1
+    fi
+    jq -c -s --slurpfile old "$(old_json mars.json)" '
+        def nombre: if type == "number" then . elif type == "string" then (tonumber? // null) else null end;
+        def adresse: type == "string" and test("^https://mars\\.nasa\\.gov/mars2020-raw-images/[A-Za-z0-9/._-]+\\.jpg\\z");
+        # Direction visee, par secteurs : deux vues voisines ont la meme.
+        def secteur($pas): (. / $pas | round) + 0;
+        (($old[0] | objects // {}).light | arrays // []) as $light
+        | [.[] | (.images | arrays // [])[] | objects
+         | (.camera | objects // {}) as $c | (.extended | objects // {}) as $e
+         | ($c.instrument // "" | tostring
+            | if startswith("NAVCAM") then "navcam" elif startswith("MCZ") then "mastcam"
+              elif startswith("FRONT_HAZCAM") then "front" elif startswith("REAR_HAZCAM") then "rear"
+              else null end) as $kind
+         | [$e.dimension // "" | tostring | scan("[0-9]+") | tonumber] as $size
+         | ($e.mastAz | nombre) as $az | ($e.mastEl | nombre) as $el
+         | select($kind != null and .sample_type == "Full" and ($size | length) == 2
+                  and $size[0] >= 1000 and $size[1] >= 900)
+         # Le debut du nom dit la camera et son filtre : couleurs naturelles.
+         # Ce nom sert aussi a ranger la photo : lettres, chiffres et tirets bas.
+         | select((.imageid | type) == "string" and (.imageid | length) <= 80
+                  and (.imageid | test("^(Z[LR]0_[0-9_]+EBY[A-Z0-9_]*|[NFR][LR]F_[A-Z0-9_]*)\\z")))
+         | ($kind == "navcam" or $kind == "mastcam") as $mast
+         | select(($mast | not) or ($az != null and $el != null and $el <= (if $kind == "navcam" then 26 else 10 end)))
+         | select((.date_taken_utc | type) == "string" and (.date_taken_utc | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}"))
+                  and (.sol | type) == "number")
+         | (.image_files | objects // {}) as $f
+         | select(($f.large | adresse) and ($f.small | adresse))
+         | {id: .imageid, t: (.date_taken_utc[0:19] + "Z" | fromdateiso8601), sol: .sol, kind: $kind,
+            clock: ((.date_taken_mars // "" | tostring | capture("M(?<h>[0-9]{2}:[0-9]{2})").h) // null),
+            credit: ((.credit | strings // "NASA/JPL-Caltech") | gsub("<[^>]*>"; "") | gsub("[^A-Za-z0-9 /.,-]"; "") | .[0:60]),
+            large: $f.large, small: $f.small,
+            view: (if $mast then [$kind, ($az | secteur(45)), ($el | secteur(30))] else [$kind] end)}]
+        | sort_by(.t, .id) | reverse
+        | reduce .[] as $p ([];
+            if any(.[]; .sol == $p.sol and .view == $p.view)
+               or ([.[] | select(.kind == $p.kind and .sol == $p.sol)] | length) >= 3
+            then . else . + [$p] end)
+        | map(.light = (.id as $i | any($light[]; . == $i)))
+        | .[0:12]' "$RAW/raw" "$RAW/raw2" > "$TMP/mars.list" 2> /dev/null || {
+        ERR=bad_format
+        return 1
+    }
+    rm -f "$RAW/raw" "$RAW/raw2"
+    # Une ligne par photo : son nom, ses deux adresses, et 1 si on la sait ratee.
+    jq -r '.[] | "\(.id) \(.large) \(.small) \(if .light then 1 else 0 end)"' "$TMP/mars.list" > "$TMP/mars.todo" 2> /dev/null
+    if [ ! -s "$TMP/mars.todo" ]; then
+        ERR=empty
+        return 1
+    fi
+    series_start
+    _ma_keep=''
+    _ma_light=''
+    _ma_n=0
+    while IFS=' ' read -r _ma_id _ma_large _ma_small _ma_known; do
+        if [ "$_ma_n" -ge "$MARS_MAX" ]; then
+            break
+        fi
+        if [ "$_ma_known" -eq 1 ]; then
+            ERR=bad_image
+            _ma_rc=3
+        else
+            photo_get "mars-$_ma_id.jpg" "$_ma_large" "$MARS_MIN"
+            _ma_rc=$?
+        fi
+        if [ "$_ma_rc" -eq 0 ]; then
+            photo_get "mars-${_ma_id}s.jpg" "$_ma_small"
+            _ma_rc=$?
+        fi
+        case $_ma_rc in
+            0)
+                _ma_keep="$_ma_keep $_ma_id"
+                _ma_n=$((_ma_n + 1))
+                ;;
+            1) return 1 ;;
+            3) _ma_light="$_ma_light $_ma_id" ;;
+        esac
+    done < "$TMP/mars.todo"
+    if [ "$_ma_n" -eq 0 ]; then
+        return 1
+    fi
+    jq -c --argjson now "$(now)" --arg keep "$_ma_keep" --arg light "$_ma_light" '
+        ($keep | split(" ")) as $k
+        | {schema: 1, source: "mars", fetched: $now, provider: "nasa-perseverance",
+           # Photos ratees, pour ne pas les redemander.
+           light: ($light | split(" ") | map(select(. != ""))),
+           photos: [.[] | select(.id as $i | any($k[]; . == $i))
+                    | {id, t, sol, kind, clock, credit, file: "mars-\(.id).jpg", thumb: "mars-\(.id)s.jpg"}]}' "$TMP/mars.list" > "$TMP/mars.json" 2> /dev/null || {
+        ERR=bad_format
+        return 1
+    }
+    series_publish mars || return 1
+    ERR=''
+    return 0
 }
 
 # -----------------------------------------------------------------------------
@@ -2736,7 +3140,7 @@ RC=0
     fi
 
     # Dossier de travail prive, dans data/ pour que les renommages restent
-    # atomiques. Nous tenons le verrou : tout autre dossier de travail est le
+    # atomiques. Le verrou est tenu : tout autre dossier de travail est le
     # reste d'une execution interrompue.
     rm -rf "$DATA_DIR"/.astro-tmp.* 2> /dev/null
     TMP=$DATA_DIR/.astro-tmp.$$

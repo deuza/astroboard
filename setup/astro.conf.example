@@ -1,5 +1,5 @@
 # =============================================================================
-# astro.conf - configuration de l'application Astro 1.0.0
+# astro.conf - configuration de l'application AstroBoard
 #
 # Emplacement : /var/www/api_keys/astro.conf, hors de la racine servie.
 # Droits      : root:www-data, mode 640. Le serveur web doit pouvoir le lire,
@@ -45,15 +45,20 @@ LANG_DEFAULT=auto
 # "Dedicated to ..." en anglais, 60 caracteres au plus. Vide : pas de dedicace.
 DEDICATED_TO=
 
-# 1 : affiche dans le pied de page les images posees dans le dossier local/.
-SHOW_LOGOS=0
+# Onglet APOD, l'image d'astronomie du jour choisie par la NASA : 1 pour
+# l'afficher, 0 pour retirer l'onglet et ne plus rien demander. Beaucoup de ces
+# images appartiennent a leur auteur : si votre page est ouverte au public,
+# mettez 0 ou demandez l'accord des auteurs.
+SHOW_APOD=1
 
 # --- Satellites --------------------------------------------------------------
 
 # Numeros NORAD suivis, separes par des espaces, dix au plus. 25544 : ISS.
-# 48274 : Tiangong. N2YO accepte 100 demandes de passages par heure : gardez
-# le nombre de sites multiplie par le nombre de satellites sous cette limite.
-SAT_IDS="25544 48274"
+# 48274 : Tiangong. 20580 : Hubble, qui ne se voit que des lieux situes a moins
+# de 40 degres environ de l'equateur. N2YO accepte 100 demandes de passages par
+# heure : gardez le nombre de sites multiplie par le nombre de satellites sous
+# cette limite.
+SAT_IDS="25544 48274 20580"
 
 # --- Cles d'API --------------------------------------------------------------
 

@@ -1,11 +1,14 @@
 // =============================================================================
-// Astro 1.0.0 - rubrique "Planetes"
+// AstroBoard - rubrique "Planetes"
 //
 //   - le tableau des planetes : magnitude, hauteur, lever, culmination,
-//     coucher, constellation, elongation, et un verdict pour ce soir
+//     coucher, constellation, elongation, et un verdict pour cette nuit
+//   - les planetes a la meme echelle, avec leur taille apparente et leur phase
+//   - Mars : sa taille au fil des mois, sa boucle parmi les etoiles, sa saison
 //   - visuel 5 : Jupiter et ses quatre lunes, puis l'ouverture des anneaux de
 //     Saturne
 //   - visuel 6 : le Systeme solaire vu de dessus
+//   - Jupiter et le Systeme solaire se montrent aussi en 3D (js/orrery.js)
 //
 // Toutes les positions viennent d'Astronomy Engine. Ce module n'ajoute que la
 // geometrie des dessins : projection sur le plan du ciel, mise a l'echelle.
@@ -13,25 +16,36 @@
 
 /* global Astronomy */
 
+import * as mars from './mars.js?v=1.0.0-9';
+import { dateAfter, jupiterSystem, orbitRadius, solarSystem } from './orrery.js?v=1.0.0-9';
+import { roverCard } from './rover.js?v=1.0.0-9';
+import { eased, makeScene } from './scene3d.js?v=1.0.0-9';
+import { firstOfMonth } from './i18n.js?v=1.0.0-9';
+import { zoomable } from './lightbox.js?v=1.0.0-9';
+
 export const css = 'css/tab-planets.css';
 
 export const strings = {
     fr: {
-        'pl.table': 'Les planètes ce soir',
-        'pl.windowNote': 'Verdict calculé sur la nuit utile (Soleil sous -6°), de {from} à {to}, pour une hauteur minimale de {min}.',
+        'pl.table': 'Les planètes cette nuit',
+        'pl.windowNote': 'Verdict calculé sur la nuit utile (Soleil sous -6°), du {from} au {to}, pour une hauteur minimale de {min}.',
         'pl.noWindow': 'Pas de nuit utile en ce moment à cette latitude : aucun verdict.',
         'pl.col.planet': 'Planète',
-        'pl.col.tonight': 'Ce soir',
+        'pl.col.tonight': 'Cette nuit',
         'pl.col.alt': 'En ce moment',
         'pl.col.const': 'Constellation',
         'pl.col.elong': 'Écart au Soleil',
         'pl.altNow': '{alt}, {dir}',
         'pl.belowNow': 'sous l’horizon',
         'pl.transitValue': '{time}, à {alt}',
+        'pl.transitAlt': 'à {alt}',
         'pl.elongValue': '{angle}, {side}',
         'pl.side.morning': 'matin',
         'pl.side.evening': 'soir',
-        'pl.v.visible': 'Visible ce soir',
+        'pl.v.now': 'Visible en ce moment',
+        'pl.v.evening': 'Visible ce soir',
+        'pl.v.night': 'Visible après minuit',
+        'pl.v.dawn': 'Visible avant l’aube',
         'pl.v.low': 'Sous la hauteur minimale',
         'pl.v.brief': 'Passage trop court',
         'pl.v.sun': 'Trop près du Soleil',
@@ -45,20 +59,81 @@ export const strings = {
         'pl.d.needed': 'Magnitude {mag} : instrument nécessaire ici.',
         'pl.d.faintEye': 'Magnitude {mag} : hors de portée de l’œil nu.',
         'pl.d.faintGear': 'Magnitude {mag} : hors de portée du matériel de ce site.',
-        'pl.computed': 'Positions calculées dans votre navigateur avec Astronomy Engine, pour {site}.',
-        'pl.jup.title': 'Jupiter et ses quatre lunes',
+        'pl.north': 'N',
+        'pl.east': 'E',
+        'pl.west': 'O',
+        'pl.size.title': 'Taille apparente et phase',
+        'pl.size.value': '{value}″',
+        'pl.size.lit': 'éclairée à {pct}',
+        'pl.size.bar': '60″ : tout ce qui est plus petit est un simple point pour l’œil nu.',
+        'pl.size.giant': '{value}″, {n} fois plus large que Jupiter',
+        'pl.size.rose': 'Orientation des dessins : le nord céleste en haut, l’est à gauche',
+        'pl.size.note': 'Les planètes telles qu’elles sont en ce moment, toutes à la même échelle. N et E : le nord et l’est du ciel. ″ : seconde d’arc, la 3600e partie d’un degré.',
+        'pl.size.why': 'À cette échelle, seul le haut de la Lune et du Soleil tient ici. Vus de la Terre, ils paraissent presque de la même taille : le Soleil est en réalité 400 fois plus large que la Lune, mais aussi {n} fois plus loin.',
+        'pl.mars.nearing': 'Mars se rapproche de la Terre.',
+        'pl.mars.leaving': 'Mars s’éloigne de la Terre.',
+        'pl.mars.oppIn': 'Opposition le {date}, dans {n} jours : Mars sera alors au plus brillant, et visible toute la nuit.',
+        'pl.mars.oppTomorrow': 'L’opposition est pour demain : Mars est au plus brillant, et visible toute la nuit.',
+        'pl.mars.oppToday': 'C’est le jour de l’opposition : Mars est au plus brillant, et visible toute la nuit.',
+        'pl.mars.oppYesterday': 'L’opposition était hier : Mars est au plus brillant, et visible toute la nuit.',
+        'pl.mars.oppPast': 'L’opposition a eu lieu le {date}, il y a {n} jours.',
+        'pl.mars.curve': 'Sa taille au fil des mois',
+        'pl.mars.curveLabel': 'Taille apparente de Mars en secondes d’arc, du {from} au {to} : {now} aujourd’hui, {max} à l’opposition du {date}',
+        'pl.mars.today': 'aujourd’hui',
+        'pl.mars.curveNote': 'Diamètre apparent en secondes d’arc (″). Plus il est grand, plus un télescope montre de détails.',
+        'pl.mars.loop': 'Sa boucle parmi les étoiles',
+        'pl.mars.curveFull': 'Mars, sa taille au fil des mois',
+        'pl.mars.loopFull': 'Mars, sa boucle parmi les étoiles',
+        'pl.mars.loopLabel': 'Trajet de Mars parmi les étoiles du {from} au {to}, avec un recul du {start} au {end}',
+        'pl.mars.loopNote': 'Du {start} au {end}, Mars semble reculer parmi les étoiles (trait épais). Elle ne fait pas demi-tour : c’est la Terre, plus rapide, qui la dépasse.',
+        'pl.mars.loopEast': 'Comme sur une carte du ciel, l’est se trouve à gauche.',
+        'pl.mars.loopOther': 'Les autres planètes sont à leur place d’aujourd’hui.',
+        'pl.mars.size': 'Taille en ce moment',
+        'pl.mars.sizeValue': '{size}, éclairée à {pct}',
+        'pl.mars.max': 'À l’opposition',
+        'pl.mars.maxValue': '{size}, magnitude {mag}',
+        'pl.mars.closest': 'Au plus près de la Terre',
+        'pl.mars.closestValue': '{date}, à {dist}',
+        'pl.mars.dist': '{n} millions de km',
+        'pl.mars.distance': 'Distance en ce moment',
+        'pl.mars.light': 'Sa lumière met {time} à nous parvenir.',
+        'pl.mars.season': 'Saison sur Mars',
+        'pl.mars.season.0': 'printemps au nord, automne au sud',
+        'pl.mars.season.1': 'été au nord, hiver au sud',
+        'pl.mars.season.2': 'automne au nord, printemps au sud',
+        'pl.mars.season.3': 'hiver au nord, été au sud',
+        'pl.mars.seasonEnd': 'Jusqu’au {date}.',
+        'pl.mars.pole': 'Pôle penché vers nous',
+        'pl.mars.poleNorth': 'nord, de {angle}',
+        'pl.mars.poleSouth': 'sud, de {angle}',
+        'pl.mars.great': 'Prochaine grande opposition',
+        'pl.mars.greatValue': '{date}, {size}',
+        'pl.rover.title': 'Mars, dernières photos reçues',
+        'pl.rover.what': 'Prises par le robot Perseverance, posé sur Mars le {date}. La plus récente est en tête.',
+        'pl.rover.note': 'Photos brutes, choisies automatiquement parmi les dernières arrivées. Les teintes varient d’une caméra à l’autre.',
+        'pl.rover.others': 'Autres photos',
+        'pl.rover.alt': 'Mars, le {date} : {camera}',
+        'pl.rover.clock': '{clock}, heure de Mars, jour {sol} de la mission',
+        'pl.rover.sol': 'jour {sol} de la mission',
+        'pl.rover.navcam': 'caméra de navigation',
+        'pl.rover.mastcam': 'caméra du mât',
+        'pl.rover.front': 'caméra avant, près du sol',
+        'pl.rover.rear': 'caméra arrière, près du sol',
+        'pl.jup.title': 'Jupiter et ses quatre grandes lunes',
         'pl.jup.group': 'Instant affiché',
         'pl.jup.back': '- 1 h',
         'pl.jup.now': 'Maintenant',
         'pl.jup.fwd': '+ 1 h',
         'pl.jup.at': 'Le {date}',
-        'pl.jup.viewGroup': 'Orientation du dessin',
+        'pl.jup.viewGroup': 'Vue',
         'pl.jup.viewNorth': 'Nord céleste en haut',
         'pl.jup.viewSky': 'Comme dans le ciel',
+        'pl.jup.view3d': 'En 3D',
         'pl.jup.label': 'Jupiter et ses lunes vus depuis {site} le {date}',
-        'pl.jup.east': 'E',
-        'pl.jup.west': 'O',
-        'pl.jup.north': 'N',
+        'pl.jup.full': 'Jupiter et ses quatre grandes lunes, le {date}',
+        'pl.jup.label3d': 'Jupiter et ses lunes en 3D',
+        'pl.jup.inShadow': '{name} (dans l’ombre)',
+        'pl.jup.toEarth': 'vers la Terre',
         'pl.jup.zenith': 'zénith',
         'pl.jup.scale': '10 rayons de Jupiter',
         'pl.moon.io': 'Io',
@@ -70,13 +145,17 @@ export const strings = {
         'pl.jup.col.state': 'État',
         'pl.jup.posEast': '{n} rayons à l’est',
         'pl.jup.posWest': '{n} rayons à l’ouest',
+        'pl.jup.posEast1': '{n} rayon à l’est',
+        'pl.jup.posWest1': '{n} rayon à l’ouest',
         'pl.jup.visible': 'visible',
         'pl.jup.transit': 'devant le disque',
         'pl.jup.occulted': 'cachée derrière Jupiter',
         'pl.jup.eclipsed': 'dans l’ombre de Jupiter',
-        'pl.jup.noteNorth': 'Nord céleste en haut, est à gauche. Les lunes s’alignent sur l’équateur de Jupiter, penché par rapport à l’est-ouest du ciel. Écarts en rayons de Jupiter.',
+        'pl.jup.noteNorth': 'Les lunes s’alignent sur l’équateur de Jupiter, penché par rapport à l’est-ouest du ciel. Écarts en rayons de Jupiter.',
         'pl.jup.noteSky': 'Zénith en haut : la disposition que montrent des jumelles depuis {site}. Écarts en rayons de Jupiter.',
-        'pl.jup.noteBelow': 'Jupiter est sous l’horizon à cet instant : le dessin est présenté nord céleste en haut. Écarts en rayons de Jupiter.',
+        'pl.jup.noteRise': 'Jupiter est sous l’horizon à cet instant : le dessin est tourné comme à son prochain lever, le {date}. Écarts en rayons de Jupiter.',
+        'pl.jup.noteBelow': 'Jupiter ne se lève pas ici en ce moment : le dessin est présenté nord céleste en haut. Écarts en rayons de Jupiter.',
+        'pl.jup.note3d': 'Faites glisser pour tourner la vue, touchez-la pour l’agrandir. Au clavier : les flèches tournent la vue, + et - changent sa taille, la touche Début la remet en place. Distances et taille de Jupiter à la même échelle, lunes grossies. La traînée montre d’où vient chaque lune ; la colonne claire est l’ombre de Jupiter, où les lunes s’éteignent.',
         'pl.sat.title': 'Anneaux de Saturne',
         'pl.sat.tilt': 'Inclinaison des anneaux',
         'pl.sat.face': 'Face tournée vers la Terre',
@@ -85,10 +164,21 @@ export const strings = {
         'pl.sat.label': 'Saturne : anneaux inclinés de {tilt}, {face} tournée vers la Terre',
         'pl.sat.edge': 'Anneaux presque vus par la tranche : ils sont difficiles à distinguer.',
         'pl.sat.note': 'Dessin de principe : anneaux à l’horizontale, nord de Saturne en haut. À 0° les anneaux se présentent par la tranche ; ils s’ouvrent au plus de 27° environ.',
-        'pl.sys.title': 'Système solaire vu de dessus',
+        'pl.sys.title': 'Système solaire',
+        'pl.sys.viewGroup': 'Vue',
+        'pl.sys.viewFlat': 'À plat',
+        'pl.sys.view3d': 'En 3D',
+        'pl.sys.dateGroup': 'Date affichée',
+        'pl.sys.back': '- 1 mois',
+        'pl.sys.now': 'Aujourd’hui',
+        'pl.sys.fwd': '+ 1 mois',
+        'pl.sys.at': 'Le {date}',
+        'pl.sys.full': 'Système solaire, le {date}',
         'pl.sys.label': 'Position des planètes autour du Soleil le {date}, vues depuis le nord de l’écliptique',
+        'pl.sys.label3d': 'Le Système solaire en 3D',
+        'pl.sys.note3d': 'Faites glisser pour tourner la vue, touchez-la pour l’agrandir. Au clavier : les flèches tournent la vue, + et - changent sa taille, la touche Début la remet en place. Directions, inclinaisons, axes et côtés éclairés sont exacts. Les distances au Soleil sont resserrées (échelle logarithmique) ; le Soleil et les planètes sont grossis, sans garder leurs proportions. La traînée montre d’où vient chaque planète, le trait pointillé prolonge la ligne Soleil-Terre. UA : unité astronomique, la distance de la Terre au Soleil (150 millions de km).',
         'pl.sys.vernal': 'point vernal',
-        'pl.sys.note': 'Vue depuis le nord de l’écliptique : les planètes tournent dans le sens inverse des aiguilles d’une montre. Les angles sont exacts ; les distances sont resserrées (échelle logarithmique) et les orbites dessinées en cercles. Le trait pointillé prolonge la ligne Soleil-Terre : une planète extérieure proche de ce trait est à l’opposition.',
+        'pl.sys.note': 'Vue depuis le nord de l’écliptique : les planètes tournent dans le sens inverse des aiguilles d’une montre. Les angles sont exacts ; les distances sont resserrées (échelle logarithmique) et les orbites dessinées en cercles. Le trait pointillé prolonge la ligne Soleil-Terre : une planète extérieure proche de ce trait est à l’opposition. UA : unité astronomique, la distance de la Terre au Soleil (150 millions de km).',
         'pl.sys.col.lon': 'Longitude',
         'pl.sys.col.sun': 'Distance au Soleil',
         'pl.sys.col.earth': 'Distance à la Terre',
@@ -96,8 +186,8 @@ export const strings = {
     },
     en: {
         'pl.table': 'The planets tonight',
-        'pl.windowNote': 'Verdict computed over the usable night (Sun below -6°), from {from} to {to}, for a minimum altitude of {min}.',
-        'pl.noWindow': 'No usable night at this latitude right now: no verdict.',
+        'pl.windowNote': 'Based on the hours when it is dark enough, {from} to {to}; a planet counts as visible when it is at least {min} up.',
+        'pl.noWindow': 'It never gets dark enough at this latitude right now: no verdict.',
         'pl.col.planet': 'Planet',
         'pl.col.tonight': 'Tonight',
         'pl.col.alt': 'Right now',
@@ -106,37 +196,102 @@ export const strings = {
         'pl.altNow': '{alt}, {dir}',
         'pl.belowNow': 'below the horizon',
         'pl.transitValue': '{time}, at {alt}',
+        'pl.transitAlt': 'at {alt}',
         'pl.elongValue': '{angle}, {side}',
         'pl.side.morning': 'morning',
         'pl.side.evening': 'evening',
-        'pl.v.visible': 'Visible tonight',
+        'pl.v.now': 'Visible right now',
+        'pl.v.evening': 'Visible before midnight',
+        'pl.v.night': 'Visible after midnight',
+        'pl.v.dawn': 'Visible before dawn',
         'pl.v.low': 'Below the minimum altitude',
         'pl.v.brief': 'Too brief',
         'pl.v.sun': 'Too close to the Sun',
         'pl.v.below': 'Below the horizon tonight',
-        'pl.v.none': 'No usable night',
+        'pl.v.none': 'Never dark enough',
         'pl.v.faint': 'Too faint here',
         'pl.d.window': 'Above {min} from {from} to {to}, highest at {time} ({alt}).',
         'pl.d.brief': 'Above {min} for a few minutes only, highest at {time} ({alt}).',
-        'pl.d.low': 'Does not rise above {alt} during the usable night.',
+        'pl.d.low': 'Never gets above {alt} while it is dark.',
         'pl.d.sun': 'Only {angle} from the Sun.',
-        'pl.d.needed': 'Magnitude {mag}: an instrument is needed here.',
-        'pl.d.faintEye': 'Magnitude {mag}: beyond the naked eye.',
-        'pl.d.faintGear': 'Magnitude {mag}: beyond the equipment of this site.',
-        'pl.computed': 'Positions computed in your browser with Astronomy Engine, for {site}.',
-        'pl.jup.title': 'Jupiter and its four moons',
+        'pl.d.needed': 'Magnitude {mag}: binoculars or a telescope needed here.',
+        'pl.d.faintEye': 'Magnitude {mag}: too faint for the naked eye.',
+        'pl.d.faintGear': 'Magnitude {mag}: too faint for the equipment here.',
+        'pl.north': 'N',
+        'pl.east': 'E',
+        'pl.west': 'W',
+        'pl.size.title': 'Apparent size and phase',
+        'pl.size.value': '{value}″',
+        'pl.size.lit': '{pct} lit',
+        'pl.size.bar': '60″: anything smaller is just a dot to the naked eye.',
+        'pl.size.giant': '{value}″, {n} times as wide as Jupiter',
+        'pl.size.rose': 'Orientation of the drawings: celestial north up, east to the left',
+        'pl.size.note': 'The planets as they are right now, all drawn to the same scale. N and E: north and east on the sky. ″: arcsecond, 1/3600 of a degree.',
+        'pl.size.why': 'At this scale, only the tops of the Moon and the Sun fit here. Seen from Earth, they look almost the same size: the Sun is really 400 times as wide as the Moon, but also {n} times as far away.',
+        'pl.mars.nearing': 'Mars is getting closer to Earth.',
+        'pl.mars.leaving': 'Mars is moving away from Earth.',
+        'pl.mars.oppIn': 'Opposition on {date}, in {n} days, when Earth passes between Mars and the Sun: Mars at its brightest, and visible all night.',
+        'pl.mars.oppTomorrow': 'Opposition is tomorrow: Mars is at its brightest, and visible all night.',
+        'pl.mars.oppToday': 'Today is opposition day: Mars is at its brightest, and visible all night.',
+        'pl.mars.oppYesterday': 'Opposition was yesterday: Mars is at its brightest, and visible all night.',
+        'pl.mars.oppPast': 'Opposition was on {date}, {n} days ago.',
+        'pl.mars.curve': 'How big it looks, month by month',
+        'pl.mars.curveLabel': 'Apparent size of Mars in arcseconds, from {from} to {to}: {now} today, {max} at the opposition of {date}',
+        'pl.mars.today': 'today',
+        'pl.mars.curveNote': 'Apparent diameter in arcseconds (″). The larger it is, the more detail a telescope shows.',
+        'pl.mars.loop': 'Its loop among the stars',
+        'pl.mars.curveFull': 'Mars, how big it looks month by month',
+        'pl.mars.loopFull': 'Mars, its loop among the stars',
+        'pl.mars.loopLabel': 'Path of Mars among the stars from {from} to {to}, moving backward from {start} to {end}',
+        'pl.mars.loopNote': 'From {start} to {end}, Mars seems to move backward among the stars (thick line). It does not turn around: Earth, which moves faster, is overtaking it.',
+        'pl.mars.loopEast': 'As on a sky map, east is on the left.',
+        'pl.mars.loopOther': 'The other planets are shown where they are today.',
+        'pl.mars.size': 'Size right now',
+        'pl.mars.sizeValue': '{size}, {pct} lit',
+        'pl.mars.max': 'At opposition',
+        'pl.mars.maxValue': '{size}, magnitude {mag}',
+        'pl.mars.closest': 'Closest to Earth',
+        'pl.mars.closestValue': '{date}, at {dist}',
+        'pl.mars.dist': '{n} million miles',
+        'pl.mars.distance': 'Distance right now',
+        'pl.mars.light': 'Its light takes {time} to reach us.',
+        'pl.mars.season': 'Season on Mars',
+        'pl.mars.season.0': 'spring in the north, fall in the south',
+        'pl.mars.season.1': 'summer in the north, winter in the south',
+        'pl.mars.season.2': 'fall in the north, spring in the south',
+        'pl.mars.season.3': 'winter in the north, summer in the south',
+        'pl.mars.seasonEnd': 'Until {date}.',
+        'pl.mars.pole': 'Pole tipped toward us',
+        'pl.mars.poleNorth': 'north, by {angle}',
+        'pl.mars.poleSouth': 'south, by {angle}',
+        'pl.mars.great': 'Next great opposition',
+        'pl.mars.greatValue': '{date}, {size}',
+        'pl.rover.title': 'Latest photos from Mars',
+        'pl.rover.what': 'Taken by the Perseverance rover, on Mars since {date}. The most recent comes first.',
+        'pl.rover.note': 'Raw photos, picked automatically from the latest arrivals. Colors vary from one camera to another.',
+        'pl.rover.others': 'Other photos',
+        'pl.rover.alt': 'Mars, {date}: {camera}',
+        'pl.rover.clock': '{clock} Mars time, day {sol} of the mission',
+        'pl.rover.sol': 'day {sol} of the mission',
+        'pl.rover.navcam': 'navigation camera',
+        'pl.rover.mastcam': 'mast camera',
+        'pl.rover.front': 'front camera, close to the ground',
+        'pl.rover.rear': 'rear camera, close to the ground',
+        'pl.jup.title': 'Jupiter and its four largest moons',
         'pl.jup.group': 'Displayed time',
         'pl.jup.back': '- 1 h',
         'pl.jup.now': 'Now',
         'pl.jup.fwd': '+ 1 h',
         'pl.jup.at': 'On {date}',
-        'pl.jup.viewGroup': 'Drawing orientation',
+        'pl.jup.viewGroup': 'View',
         'pl.jup.viewNorth': 'Celestial north up',
         'pl.jup.viewSky': 'As seen in the sky',
+        'pl.jup.view3d': 'In 3D',
         'pl.jup.label': 'Jupiter and its moons seen from {site} on {date}',
-        'pl.jup.east': 'E',
-        'pl.jup.west': 'W',
-        'pl.jup.north': 'N',
+        'pl.jup.full': 'Jupiter and its four largest moons on {date}',
+        'pl.jup.label3d': 'Jupiter and its moons in 3D',
+        'pl.jup.inShadow': '{name} (in shadow)',
+        'pl.jup.toEarth': 'toward Earth',
         'pl.jup.zenith': 'zenith',
         'pl.jup.scale': '10 Jupiter radii',
         'pl.moon.io': 'Io',
@@ -145,16 +300,20 @@ export const strings = {
         'pl.moon.callisto': 'Callisto',
         'pl.jup.col.moon': 'Moon',
         'pl.jup.col.pos': 'Offset from Jupiter',
-        'pl.jup.col.state': 'State',
+        'pl.jup.col.state': 'Status',
         'pl.jup.posEast': '{n} radii east',
         'pl.jup.posWest': '{n} radii west',
+        'pl.jup.posEast1': '{n} radii east',
+        'pl.jup.posWest1': '{n} radii west',
         'pl.jup.visible': 'visible',
-        'pl.jup.transit': 'in front of the disc',
+        'pl.jup.transit': 'in front of Jupiter',
         'pl.jup.occulted': 'hidden behind Jupiter',
-        'pl.jup.eclipsed': 'in the shadow of Jupiter',
-        'pl.jup.noteNorth': 'Celestial north up, east to the left. The moons line up along the equator of Jupiter, which is tilted from the east-west line of the sky. Offsets in Jupiter radii.',
-        'pl.jup.noteSky': 'Zenith up: the layout binoculars show from {site}. Offsets in Jupiter radii.',
-        'pl.jup.noteBelow': 'Jupiter is below the horizon at this time: the drawing is shown with celestial north up. Offsets in Jupiter radii.',
+        'pl.jup.eclipsed': 'in Jupiter’s shadow',
+        'pl.jup.noteNorth': 'The moons line up along the equator of Jupiter, which is tilted from the east-west line of the sky. Offsets in Jupiter radii.',
+        'pl.jup.noteSky': 'How the moons line up in binoculars from {site}. Offsets in Jupiter radii.',
+        'pl.jup.noteRise': 'Jupiter is below the horizon at this time: the drawing is turned the way it will look when Jupiter next rises, on {date}. Offsets in Jupiter radii.',
+        'pl.jup.noteBelow': 'Jupiter does not rise here at the moment: the drawing is shown with celestial north up. Offsets in Jupiter radii.',
+        'pl.jup.note3d': 'Drag to turn the view; tap it to enlarge it. With a keyboard: the arrow keys turn the view, + and - change its size, Home puts it back. Jupiter and the distances are to the same scale; the moons are enlarged. The trail shows where each moon comes from; the pale column is the shadow of Jupiter, where moons go dark.',
         'pl.sat.title': 'Rings of Saturn',
         'pl.sat.tilt': 'Ring tilt',
         'pl.sat.face': 'Face turned toward Earth',
@@ -163,10 +322,21 @@ export const strings = {
         'pl.sat.label': 'Saturn: rings tilted by {tilt}, {face} turned toward Earth',
         'pl.sat.edge': 'Rings almost edge-on: they are hard to make out.',
         'pl.sat.note': 'Schematic drawing: rings horizontal, north of Saturn up. At 0° the rings are edge-on; they open to about 27° at most.',
-        'pl.sys.title': 'Solar System seen from above',
+        'pl.sys.title': 'Solar System',
+        'pl.sys.viewGroup': 'View',
+        'pl.sys.viewFlat': 'Flat',
+        'pl.sys.view3d': 'In 3D',
+        'pl.sys.dateGroup': 'Displayed date',
+        'pl.sys.back': '- 1 month',
+        'pl.sys.now': 'Today',
+        'pl.sys.fwd': '+ 1 month',
+        'pl.sys.at': 'On {date}',
+        'pl.sys.full': 'Solar System on {date}',
         'pl.sys.label': 'Position of the planets around the Sun on {date}, seen from north of the ecliptic',
+        'pl.sys.label3d': 'The Solar System in 3D',
+        'pl.sys.note3d': 'Drag to turn the view; tap it to enlarge it. With a keyboard: the arrow keys turn the view, + and - change its size, Home puts it back. Directions, orbit tilts, axes and sunlit sides are accurate. Distances from the Sun are compressed (logarithmic scale); the Sun and the planets are enlarged and not to scale with each other. The trail shows where each planet comes from; the dashed line extends the Sun-Earth line. AU: astronomical unit, the Earth-Sun distance (93 million miles).',
         'pl.sys.vernal': 'vernal equinox',
-        'pl.sys.note': 'Seen from north of the ecliptic: the planets move counterclockwise. Angles are exact; distances are compressed (logarithmic scale) and orbits drawn as circles. The dashed line extends the Sun-Earth line: an outer planet close to it is at opposition.',
+        'pl.sys.note': 'Seen from north of the ecliptic: the planets move counterclockwise. Angles are exact; distances are compressed (logarithmic scale) and orbits drawn as circles. The dashed line extends the Sun-Earth line: an outer planet close to it is at opposition. AU: astronomical unit, the Earth-Sun distance (93 million miles).',
         'pl.sys.col.lon': 'Longitude',
         'pl.sys.col.sun': 'Distance from the Sun',
         'pl.sys.col.earth': 'Distance from Earth',
@@ -179,9 +349,26 @@ export const strings = {
 // Heures ajoutees a l'instant present pour faire tourner les lunes de Jupiter.
 let jupiterShift = 0;
 
-// Orientation du dessin de Jupiter : "north" (nord celeste en haut) ou "sky"
-// (zenith en haut, comme on le voit depuis le site).
+// Vue de Jupiter : "north" (nord celeste en haut), "sky" (zenith en haut, comme
+// on le voit depuis le site) ou "3d".
 let jupiterMode = 'north';
+
+// Vue du Systeme solaire, "flat" ou "3d", et jours ajoutes a la date du jour.
+let systemMode = 'flat';
+let systemShift = 0;
+
+// Camera des deux scenes en 3D, gardee d'un affichage a l'autre, et leur vue de
+// depart. Celle du Systeme solaire montre les anneaux de Saturne ouverts, celle
+// de Jupiter regarde depuis la Terre, un peu de cote.
+const systemView = {};
+const SYSTEM_START = { yaw: -55, pitch: 34, zoom: 1 };
+const jupiterView3d = {};
+const JUPITER_START = { yaw: 66, pitch: 21, zoom: 1 };
+
+// Temps qui passe pendant la lecture, pour une seconde : douze jours autour du
+// Soleil, trois heures autour de Jupiter.
+const SYSTEM_DAYS_PER_S = 12;
+const JUPITER_HOURS_PER_S = 3;
 
 const PLANETS = ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'];
 const MOONS = ['io', 'europa', 'ganymede', 'callisto'];
@@ -200,6 +387,27 @@ const SUN_GLARE = 12;
 // Pas de l'examen de la nuit, en millisecondes.
 const STEP_MS = 2 * 60000;
 const MIN_SPAN_MS = 10 * 60000;
+
+// Une planete qui n'apparait que dans les trois dernieres heures de la nuit
+// est annoncee "avant l'aube".
+const DAWN_MS = 3 * 3600000;
+
+const DAY_MS = 86400000;
+const LOCALES = { fr: 'fr-FR', en: 'en-US' };
+
+// Anneaux de Saturne, en rayons equatoriaux de la planete : bord interieur,
+// bord exterieur et classe de l'anneau C, de l'anneau B et de l'anneau A.
+const RINGS = [
+    [1.239, 1.527, 'pl-ring pl-ring-c'],
+    [1.527, 1.951, 'pl-ring'],
+    [2.027, 2.269, 'pl-ring pl-ring-a']
+];
+
+// Sous cette part eclairee, la phase se voit : elle est dessinee.
+const PHASE_SHOWN = 0.985;
+
+// Attente maximale des etoiles avant d'afficher la rubrique, en millisecondes.
+const STARS_WAIT_MS = 400;
 
 // --- Petits outils -------------------------------------------------------------
 
@@ -231,7 +439,23 @@ function clock(ctx, date) {
     if (!date) {
         return '-';
     }
-    return sameDay(ctx, date, ctx.now()) ? ctx.fmt.time(date, ctx.tz) : ctx.fmt.dateTime(date, ctx.tz);
+    return sameDay(ctx, date, ctx.now()) ? ctx.fmt.time(ctx.fmt.minute(date), ctx.tz) : ctx.fmt.dateTime(ctx.fmt.minute(date), ctx.tz);
+}
+
+/** Cellule du tableau : une valeur, et un complement discret sur une seconde ligne. */
+function cell(ctx, value, extra) {
+    const { h } = ctx;
+    return h('td', null, value, extra ? h('span', { class: 'pl-sub' }, extra) : null);
+}
+
+/** Heure d'un evenement sur une ligne, sa date dessous s'il n'est pas pour aujourd'hui. */
+function clockCell(ctx, date, extra) {
+    const { fmt, tz } = ctx;
+    if (!date) {
+        return cell(ctx, '-', null);
+    }
+    const day = sameDay(ctx, date, ctx.now()) ? null : fmt.day(fmt.minute(date), tz);
+    return cell(ctx, fmt.time(fmt.minute(date), tz), [day, extra].filter(Boolean).join(', '));
 }
 
 /** Petit disque decoratif d'une planete ; son nom est toujours ecrit a cote. */
@@ -305,7 +529,22 @@ function watch(ctx, row, span) {
 }
 
 /**
- * Verdict d'une planete pour ce soir : { level, label, detail }.
+ * Moment ou une planete visible se montre : "now" si elle l'est deja,
+ * "evening" si elle apparait avant minuit, "dawn" si ce n'est que dans les
+ * trois dernieres heures de la nuit, "night" sinon.
+ */
+function momentOf(ctx, seen, span) {
+    if (seen.first === span.start && ctx.now().getTime() >= span.start) {
+        return 'now';
+    }
+    if (ctx.partsInZone(new Date(seen.first), ctx.tz).hour >= 12) {
+        return 'evening';
+    }
+    return span.end - seen.first <= DAWN_MS ? 'dawn' : 'night';
+}
+
+/**
+ * Verdict d'une planete pour cette nuit : { level, label, detail }.
  * level suit les niveaux des pastilles : good, fair ou poor.
  *   eyeLimit  magnitude limite a l'oeil nu sur ce site
  *   reach     celle du meilleur instrument du site, ou de l'oeil sans materiel
@@ -341,7 +580,7 @@ function verdict(ctx, row, span, eyeLimit, reach) {
         if (row.mag > eyeLimit) {
             detail = `${detail} ${t('pl.d.needed', { mag: fmt.mag(row.mag) })}`;
         }
-        return { level: 'good', label: t('pl.v.visible'), detail };
+        return { level: 'good', label: t(`pl.v.${momentOf(ctx, seen, span)}`), detail };
     }
     if (seen.first !== null) {
         return {
@@ -375,6 +614,8 @@ function planetRow(ctx, body, constellations, span) {
     return {
         body,
         mag: illum.mag,
+        fraction: illum.phase_fraction,
+        size: ctx.sky.apparentDiameter(body, illum.geo_dist),
         sunDist: illum.helio_dist,
         earthDist: illum.geo_dist,
         ringTilt: illum.ring_tilt,
@@ -427,10 +668,11 @@ function planetTable(ctx, rows) {
                         ctx.levelPill(row.verdict.level, row.verdict.label),
                         row.verdict.detail ? h('span', { class: 'pl-detail' }, row.verdict.detail) : null),
                     h('td', null, text.mag),
-                    h('td', null, text.alt),
-                    h('td', null, text.rise),
-                    h('td', null, text.transit),
-                    h('td', null, text.set),
+                    h('td', { class: 'pl-wrap' }, text.alt),
+                    clockCell(ctx, row.rise, null),
+                    clockCell(ctx, row.transit && row.transit.time,
+                        row.transit ? t('pl.transitAlt', { alt: ctx.fmt.deg(row.transit.alt) }) : null),
+                    clockCell(ctx, row.set, null),
                     h('td', null, row.constellation),
                     h('td', null, text.elong));
             }))));
@@ -471,8 +713,7 @@ function tableCard(ctx, rows, span) {
     return ctx.card(t('pl.table'),
         planetTable(ctx, rows),
         planetCards(ctx, rows),
-        h('p', { class: 'note pl-table-note' }, note),
-        h('p', { class: 'note' }, t('pl.computed', { site: ctx.place.name })));
+        h('p', { class: 'note pl-table-note' }, note));
 }
 
 // --- Etiquettes des dessins ----------------------------------------------------
@@ -485,14 +726,18 @@ function tableCard(ctx, rows, span) {
  */
 function settle(options, fixed) {
     const placed = (fixed || []).slice();
-    // Une etiquette peut toucher le point qu'elle nomme (zone marquee "owner").
-    const hits = (a, b) => !(b.owner && b.owner === a.mark) &&
-        a.x0 - 4 < b.x1 && b.x0 - 4 < a.x1 && Math.abs(a.y - b.y) < 12;
     return options.map((choices) => {
-        const chosen = choices.find((trial) => !placed.some((other) => hits(trial, other))) || choices[0];
+        const chosen = choices.find((trial) => !collides(trial, placed)) || choices[0];
         placed.push(chosen);
         return chosen;
     });
+}
+
+/** Vrai si une etiquette mord sur une zone deja prise. */
+function collides(label, taken) {
+    // Une etiquette peut toucher le point qu'elle nomme (zone marquee "owner").
+    return taken.some((other) => !(other.owner && other.owner === label.mark) &&
+        label.x0 - 4 < other.x1 && other.x0 - 4 < label.x1 && Math.abs(label.y - other.y) < 12);
 }
 
 /** Les memes places decalees vers le bas et vers le haut, de plus en plus loin. */
@@ -505,6 +750,612 @@ function textWidth(text) {
     return text.length * 6.3 + 4;
 }
 
+/**
+ * Petite rose du ciel : le nord et l'est, traces depuis le point (ox, oy).
+ * north est la direction du nord sur le dessin, x vers la droite et y vers le
+ * haut ; l'est s'en deduit, un quart de tour sur sa gauche.
+ */
+function rose(ctx, ox, oy, north) {
+    const { t, s, px } = ctx;
+    const east = { x: -north.y, y: north.x };
+    const letter = (to, key) => s('text', {
+        x: px(ox + to.x * 22), y: px(oy - to.y * 22 + 4), 'text-anchor': 'middle'
+    }, t(key));
+    return [
+        s('path', {
+            class: 'axis',
+            d: `M${px(ox + east.x * 15)} ${px(oy - east.y * 15)}L${ox} ${oy}L${px(ox + north.x * 15)} ${px(oy - north.y * 15)}`
+        }),
+        letter(north, 'pl.north'),
+        letter(east, 'pl.east')
+    ];
+}
+
+/** La rose seule, pour des dessins tournes nord celeste en haut. */
+function northRose(ctx) {
+    const svg = ctx.svgRoot(36, 34, ctx.t('pl.size.rose'), { class: 'chart pl-rose' });
+    for (const part of rose(ctx, 30, 27, { x: 0, y: 1 })) {
+        svg.appendChild(part);
+    }
+    return svg;
+}
+
+// --- Taille apparente et phase ---------------------------------------------------
+
+/**
+ * Orientation d'une planete sur le ciel, nord celeste en haut : direction de
+ * son axe de rotation et direction du Soleil, x vers la droite du dessin et y
+ * vers le haut.
+ */
+function skyFrame(body, date) {
+    const time = Astronomy.MakeTime(date);
+    const planet = arr(Astronomy.GeoVector(body, time, true));
+    const sun = arr(Astronomy.GeoVector('Sun', time, true));
+    const line = unit(planet);
+    const across = (v) => unit(sub(v, scale(line, dot(v, line))));
+    const up = across(celestialNorth(time));
+    const right = cross(line, up);
+    const flat = (v) => ({ x: dot(v, right), y: dot(v, up) });
+    return {
+        axis: flat(across(arr(Astronomy.RotationAxis(body, time).north))),
+        sun: flat(across(sub(sun, planet)))
+    };
+}
+
+/** Partie eclairee d'un disque de rayon r centre en 0, Soleil vers la droite. */
+function litPath(ctx, r, fraction) {
+    const { px } = ctx;
+    const bulge = px(r * Math.abs(1 - 2 * fraction));
+    const side = fraction < 0.5 ? 0 : 1;
+    return `M0 ${px(-r)}A${px(r)} ${px(r)} 0 0 1 0 ${px(r)}A${bulge} ${px(r)} 0 0 ${side} 0 ${px(-r)}Z`;
+}
+
+/** Anneaux de Saturne autour d'un globe de rayon r centre en 0. */
+function ringsGroup(ctx, r, tilt) {
+    const { s } = ctx;
+    const ratio = Math.abs(Math.sin(tilt * Math.PI / 180));
+    return s('g', null, RINGS.map(([inner, outer, cls]) => s('path', {
+        class: cls, 'fill-rule': 'evenodd', d: ringPath(ctx, 0, 0, r * outer, r * inner, ratio)
+    })));
+}
+
+/**
+ * Dessin d'une planete dans une unite commune a toutes : une unite du dessin
+ * vaut une seconde d'arc. La feuille de style donne a chaque seconde d'arc la
+ * meme largeur a l'ecran (--pl-as) : toutes les planetes sont donc a la meme
+ * echelle, sur ordinateur comme sur telephone.
+ */
+function sizeDrawing(ctx, row) {
+    const { s, px } = ctx;
+    const r = row.size / 2;
+    const [equatorial, polar] = ctx.sky.RADII[row.body];
+    const frame = skyFrame(row.body, ctx.now());
+    const half = r * (row.body === 'Saturn' ? RINGS[2][1] : 1) + 0.4;
+    const side = px(2 * half);
+    const cls = `pl-body pl-${row.body.toLowerCase()}`;
+    const svg = ctx.svgRoot(side, side, '', {
+        class: 'pl-size-svg', style: { '--as': side }, 'aria-hidden': 'true', role: null, 'aria-label': null
+    });
+    const middle = s('g', { transform: `translate(${px(half)} ${px(half)})` });
+    svg.appendChild(middle);
+    if (row.fraction < PHASE_SHOWN) {
+        // Une phase visible : le disque sombre, puis sa partie eclairee tournee
+        // vers le Soleil.
+        const toSun = px(-Math.atan2(frame.sun.y, frame.sun.x) * 180 / Math.PI);
+        middle.appendChild(s('circle', { class: 'pl-dark', cx: 0, cy: 0, r: px(r) }));
+        middle.appendChild(s('path', { class: cls, d: litPath(ctx, r, row.fraction), transform: `rotate(${toSun})` }));
+        return svg;
+    }
+    // Pleine face : le globe aplati aux poles, penche comme son axe.
+    const lean = px(Math.atan2(frame.axis.x, frame.axis.y) * 180 / Math.PI);
+    const globe = s('g', { transform: `rotate(${lean})` });
+    middle.appendChild(globe);
+    const tilt = typeof row.ringTilt === 'number' ? row.ringTilt : 0;
+    if (row.body === 'Saturn') {
+        globe.appendChild(ringsGroup(ctx, r, tilt));
+    }
+    globe.appendChild(s('ellipse', { class: cls, cx: 0, cy: 0, rx: px(r), ry: px(r * polar / equatorial) }));
+    if (row.body === 'Jupiter') {
+        const width = (y) => px(r * Math.sqrt(1 - (y * equatorial / polar) ** 2) * 0.99);
+        for (const y of [-0.27, 0.2]) {
+            globe.appendChild(s('path', {
+                class: 'pl-size-band', 'stroke-width': px(r * 0.16), d: `M${-width(y)} ${px(y * r)}H${width(y)}`
+            }));
+        }
+    }
+    if (row.body === 'Saturn') {
+        // La moitie proche des anneaux passe devant le globe : celle du haut
+        // quand leur face sud est tournee vers nous.
+        svg.insertBefore(s('defs', null, s('clipPath', { id: 'pl-size-front' },
+            s('rect', { x: px(-half), y: tilt > 0 ? px(-half) : 0, width: side, height: px(half) }))), middle);
+        const front = ringsGroup(ctx, r, tilt);
+        front.setAttribute('clip-path', 'url(#pl-size-front)');
+        globe.appendChild(front);
+    }
+    return svg;
+}
+
+function sizesCard(ctx, rows) {
+    const { t, h, fmt } = ctx;
+    const size = (row) => t('pl.size.value', { value: fmt.num(row.size, 1) });
+    const jupiter = rows.find((row) => row.body === 'Jupiter');
+    // La Lune et le Soleil mesurent une trentaine de minutes d'arc : leur bord, a
+    // la meme echelle, donne un ordre de grandeur que chacun connait.
+    const moon = Astronomy.Libration(ctx.now());
+    const sunDist = Astronomy.GeoVector('Sun', ctx.now(), true).Length();
+    const giant = (cls, name, arcsec) => h('div', { class: ['pl-giant', cls], style: { '--as': arcsec } },
+        h('span', { class: 'pl-giant-sky' }, h('span', { class: 'pl-giant-disc' })),
+        h('p', { class: 'pl-giant-text' },
+            h('span', { class: 'pl-size-name' }, name), ' ',
+            t('pl.size.giant', { value: fmt.int(arcsec), n: fmt.int(arcsec / jupiter.size) })));
+    return ctx.card(t('pl.size.title'),
+        zoomable(h('div', { class: 'pl-size-box' },
+            h('div', { class: 'pl-sizes' }, rows.map((row) => h('figure', { class: 'pl-size-item' },
+                h('div', { class: 'pl-size-stage' }, sizeDrawing(ctx, row)),
+                h('figcaption', { class: 'pl-size-caption' },
+                    h('span', { class: 'pl-size-name' }, t(`planet.${row.body}`)),
+                    h('span', { class: 'pl-size-value' }, size(row)),
+                    h('span', { class: 'pl-size-lit' }, t('pl.size.lit', { pct: fmt.percent(row.fraction * 100) })))))),
+            h('div', { class: 'pl-scale' },
+                // Les disques sont tous tournes de la meme facon : une rose le dit.
+                northRose(ctx),
+                h('span', { class: 'pl-scale-bar', 'aria-hidden': 'true' }),
+                h('span', null, t('pl.size.bar'))),
+            giant('is-moon', t('planet.Moon'), moon.diam_deg * 3600),
+            giant('is-sun', t('planet.Sun'), ctx.sky.apparentDiameter('Sun', sunDist))),
+        'pl-sizes', { title: t('pl.size.title'), note: t('pl.size.note') }),
+        h('p', { class: 'note' }, t('pl.size.note'), ' ',
+            // A la dizaine : la distance de la Lune change d'un jour a l'autre.
+            t('pl.size.why', { n: fmt.int(Math.round(sunDist * Astronomy.KM_PER_AU / moon.dist_km / 10) * 10) })));
+}
+
+// --- Mars --------------------------------------------------------------------------
+
+/**
+ * Format de date propre aux dessins, absent des formats communs. Les
+ * graduations suivent le mois universel, les evenements le fuseau du site.
+ */
+function dateText(ctx, date, zone, options) {
+    return firstOfMonth(new Intl.DateTimeFormat(LOCALES[ctx.lang] || LOCALES.fr, {
+        timeZone: zone, ...options
+    }).format(date));
+}
+
+/** Premiers jours de mois compris entre deux dates. */
+function monthStarts(from, to) {
+    const list = [];
+    let date = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 1));
+    while (date <= to) {
+        list.push(date);
+        date = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1));
+    }
+    return list;
+}
+
+/** Nombre de jours du calendrier du site entre deux instants. */
+function calendarDays(ctx, from, to) {
+    const day = (date) => {
+        const p = ctx.partsInZone(date, ctx.tz);
+        return Date.UTC(p.year, p.month - 1, p.day) / DAY_MS;
+    };
+    return day(to) - day(from);
+}
+
+/** Places d'une etiquette autour d'un point, par ordre de preference. */
+function around(text, x, y, order, mark) {
+    const width = textWidth(text);
+    const spots = {
+        up: { x, y: y - 10, anchor: 'middle' },
+        down: { x, y: y + 19, anchor: 'middle' },
+        right: { x: x + 9, y: y + 4, anchor: 'start' },
+        left: { x: x - 9, y: y + 4, anchor: 'end' },
+        upRight: { x: x + 7, y: y - 8, anchor: 'start' },
+        upLeft: { x: x - 7, y: y - 8, anchor: 'end' },
+        downRight: { x: x + 7, y: y + 17, anchor: 'start' },
+        downLeft: { x: x - 7, y: y + 17, anchor: 'end' }
+    };
+    return order.map((name) => {
+        const spot = spots[name];
+        const x0 = { start: spot.x, middle: spot.x - width / 2, end: spot.x - width }[spot.anchor];
+        return { ...spot, text, mark, x0, x1: x0 + width };
+    });
+}
+
+/** Ne garde que les places qui tiennent dans un cadre ; toutes a defaut. */
+function inside(choices, x0, x1, y0, y1) {
+    const kept = choices.filter((c) => c.x0 >= x0 && c.x1 <= x1 && c.y - 10 >= y0 && c.y + 3 <= y1);
+    return kept.length > 0 ? kept : choices;
+}
+
+/**
+ * Taille apparente de Mars autour de l'opposition de reference, de sept mois
+ * avant a cinq mois apres, et toujours a partir d'aujourd'hui au plus tard.
+ */
+function marsCurve(ctx, opposition) {
+    const { t, s, px, fmt, tz } = ctx;
+    const now = ctx.now();
+    const W = 360;
+    const H = 214;
+    const box = { left: 30, right: W - 8, top: 24, bottom: H - 26 };
+    const from = Math.min(now.getTime() - 20 * DAY_MS, opposition.getTime() - 210 * DAY_MS);
+    const to = opposition.getTime() + 150 * DAY_MS;
+    const points = [];
+    for (let i = 0; i <= 160; i += 1) {
+        const ms = from + (to - from) * i / 160;
+        points.push({ ms, size: mars.sizeAt(new Date(ms)) });
+    }
+    const peak = mars.sizeAt(opposition);
+    const current = mars.sizeAt(now);
+    const top = Math.ceil(Math.max(peak, ...points.map((p) => p.size)) / 5) * 5;
+    const X = (ms) => box.left + (box.right - box.left) * (ms - from) / (to - from);
+    const Y = (size) => box.bottom - (box.bottom - box.top) * size / top;
+    const value = (size) => t('pl.size.value', { value: fmt.num(size, 1) });
+    const svg = ctx.svgRoot(W, H, t('pl.mars.curveLabel', {
+        from: fmt.date(new Date(from), tz), to: fmt.date(new Date(to), tz),
+        now: value(current), max: value(peak), date: fmt.date(opposition, tz)
+    }), { class: 'chart pl-mars-chart' });
+
+    for (let size = 0; size <= top; size += 5) {
+        svg.appendChild(s('line', { class: 'grid-line', x1: box.left, y1: px(Y(size)), x2: box.right, y2: px(Y(size)) }));
+        svg.appendChild(s('text', { x: box.left - 5, y: px(Y(size) + 4), 'text-anchor': 'end' }, `${size}″`));
+    }
+    // Une graduation par mois, un nom tous les un, deux, trois, quatre ou six
+    // mois selon la place ; janvier porte toujours son annee.
+    const months = monthStarts(new Date(from), new Date(to));
+    const every = [1, 2, 3, 4, 6].find((step) => months.length / step <= 7) || 12;
+    for (const month of months) {
+        const x = px(X(month.getTime()));
+        const january = month.getUTCMonth() === 0;
+        svg.appendChild(s('line', { class: 'axis', x1: x, y1: box.bottom, x2: x, y2: box.bottom + (january ? 7 : 4) }));
+        if (month.getUTCMonth() % every === 0) {
+            svg.appendChild(s('text', { class: january ? 'label-strong' : null, x, y: H - 6, 'text-anchor': 'middle' },
+                january ? String(month.getUTCFullYear()) : dateText(ctx, month, 'UTC', { month: 'short' })));
+        }
+    }
+    const line = points.map((p) => [X(p.ms), Y(p.size)]);
+    svg.appendChild(s('path', {
+        class: 'pl-mars-area', d: `${ctx.pathFrom(line)}L${box.right} ${box.bottom}L${box.left} ${box.bottom}Z`
+    }));
+    svg.appendChild(s('path', { class: 'pl-mars-line', d: ctx.pathFrom(line) }));
+
+    // Les deux reperes : aujourd'hui, et le jour de l'opposition.
+    const marks = [
+        {
+            x: X(opposition.getTime()), y: Y(peak), cls: 'pl-mars-peak',
+            text: `${dateText(ctx, opposition, tz, { day: 'numeric', month: 'short' })} : ${value(peak)}`,
+            order: ['up', 'upLeft', 'upRight', 'right', 'left']
+        },
+        {
+            x: X(now.getTime()), y: Y(current), cls: 'pl-mars-now',
+            text: `${t('pl.mars.today')} : ${value(current)}`,
+            order: now < opposition
+                ? ['upLeft', 'left', 'downRight', 'upRight', 'down']
+                : ['upRight', 'right', 'downLeft', 'upLeft', 'down']
+        }
+    ];
+    if (ctx.lang === 'en') {
+        for (const mark of marks) {
+            mark.text = mark.text.replace(' : ', ': ');
+        }
+    }
+    svg.appendChild(s('line', {
+        class: 'now-line', x1: px(marks[1].x), y1: px(marks[1].y), x2: px(marks[1].x), y2: box.bottom
+    }));
+    const labels = settle(marks.map((m) => inside(around(m.text, m.x, m.y, m.order, m), 2, W - 2, 0, box.bottom)), []);
+    for (const mark of marks) {
+        svg.appendChild(s('circle', { class: mark.cls, cx: px(mark.x), cy: px(mark.y), r: 4.4 }));
+    }
+    for (const label of labels) {
+        svg.appendChild(s('text', {
+            class: 'pl-halo', x: px(label.x), y: px(label.y), 'text-anchor': label.anchor
+        }, label.text));
+    }
+    return svg;
+}
+
+/**
+ * Projection stereographique du ciel autour d'un point, en degres : x vers la
+ * droite (ouest), y vers le haut (nord).
+ */
+function skyProjection(ra0, dec0) {
+    const rad = Math.PI / 180;
+    const sin0 = Math.sin(dec0 * rad);
+    const cos0 = Math.cos(dec0 * rad);
+    return (ra, dec) => {
+        const d = (ra - ra0) * rad;
+        const sin = Math.sin(dec * rad);
+        const cos = Math.cos(dec * rad);
+        const c = sin0 * sin + cos0 * cos * Math.cos(d);
+        // Le point oppose du ciel n'a pas de place sur la carte.
+        if (c < -0.5) {
+            return null;
+        }
+        const k = 2 / (1 + c) / rad;
+        return { x: -k * cos * Math.sin(d), y: k * (cos0 * sin - sin0 * cos * Math.cos(d)) };
+    };
+}
+
+/**
+ * Trajet de Mars parmi les etoiles autour d'une opposition, le recul en trait
+ * epais. La carte est cadree sur le trajet : son echelle change d'une
+ * opposition a l'autre.
+ */
+function marsLoop(ctx, back, stars, constellations) {
+    const { t, s, px, fmt, tz } = ctx;
+    const now = ctx.now();
+    const W = 360;
+    const H = 248;
+    const from = new Date(back.start.getTime() - 46 * DAY_MS);
+    const to = new Date(back.end.getTime() + 56 * DAY_MS);
+    const path = mars.track(from, to, 2, ctx.observer);
+
+    // Centre et echelle : le trajet entier, avec de la place pour les dates.
+    const first = skyProjection(path[Math.floor(path.length / 2)].ra, path[Math.floor(path.length / 2)].dec);
+    const rough = path.map((p) => first(p.ra, p.dec));
+    const range = (key) => [Math.min(...rough.map((p) => p[key])), Math.max(...rough.map((p) => p[key]))];
+    const [x0, x1] = range('x');
+    const [y0, y1] = range('y');
+    const zoom = Math.min((W - 86) / (x1 - x0), (H - 84) / (y1 - y0), 16);
+    const at = (ra, dec) => {
+        const p = first(ra, dec);
+        return p ? { x: W / 2 + (p.x - (x0 + x1) / 2) * zoom, y: H / 2 - (p.y - (y0 + y1) / 2) * zoom } : null;
+    };
+    const within = (p, margin) => p && p.x > margin && p.x < W - margin && p.y > margin && p.y < H - margin;
+
+    const svg = ctx.svgRoot(W, H, t('pl.mars.loopLabel', {
+        from: fmt.date(from, tz), to: fmt.date(to, tz), start: fmt.date(back.start, tz), end: fmt.date(back.end, tz)
+    }), { class: 'chart pl-loop' });
+    svg.appendChild(s('defs', null, s('clipPath', { id: 'pl-loop-frame' },
+        s('rect', { x: 0, y: 0, width: W, height: H, rx: 10 }))));
+    const scene = s('g', { 'clip-path': 'url(#pl-loop-frame)' });
+    svg.appendChild(scene);
+    scene.appendChild(s('rect', { class: 'pl-loop-sky', x: 0, y: 0, width: W, height: H }));
+
+    // Etiquettes : chacune propose ses places, les premieres de la liste sont
+    // servies d'abord.
+    const wanted = [];
+    const ask = (text, p, order, cls, mark) => {
+        wanted.push(inside(around(text, p.x, p.y, order, mark || null), 3, W - 3, 2, H - 2)
+            .map((choice) => ({ ...choice, cls })));
+    };
+    const fixed = [];
+
+    // Le nord, l'est et l'ouest au bord de la carte. Ils sont places en dernier :
+    // une date ou un nom garde sa place, et la lettre glisse le long de son bord
+    // jusqu'a un endroit libre (dx et dy : le pas de ce glissement).
+    const sides = [
+        { key: 'pl.north', x: W / 2, y: 14, anchor: 'middle', x0: W / 2 - 5, x1: W / 2 + 5, dx: 18, dy: 0 },
+        { key: 'pl.east', x: 7, y: H / 2 + 4, anchor: 'start', x0: 7, x1: 15, dx: 0, dy: 14 },
+        { key: 'pl.west', x: W - 7, y: H / 2 + 4, anchor: 'end', x0: W - 17, x1: W - 7, dx: 0, dy: 14 }
+    ];
+
+    // Fond : traits des constellations, puis etoiles.
+    let lines = '';
+    for (const item of constellations.values()) {
+        for (const chain of item.lines || []) {
+            const spots = chain.map(([ra, dec]) => at(ra, dec));
+            if (spots.some((p) => within(p, -40))) {
+                lines += ctx.pathFrom(spots.map((p) => (p ? [p.x, p.y] : null)));
+            }
+        }
+    }
+    if (lines) {
+        scene.appendChild(s('path', { class: 'pl-loop-lines', d: lines }));
+    }
+    const names = new Map();
+    if (stars) {
+        for (const [index, name] of stars.names || []) {
+            names.set(index, name);
+        }
+        if (ctx.lang === 'fr') {
+            for (const [index, name] of stars.names_fr || []) {
+                names.set(index, name);
+            }
+        }
+        (stars.stars || []).forEach(([ra, dec, mag]) => {
+            const p = at(ra, dec);
+            if (!within(p, 0) || mag > 5.6) {
+                return;
+            }
+            scene.appendChild(s('circle', {
+                class: 'pl-star', cx: px(p.x), cy: px(p.y), r: px(Math.max(0.55, 2.7 - 0.42 * mag))
+            }));
+        });
+    }
+
+    // Le trajet : avant, pendant et apres le recul.
+    const ends = [mars.place('Mars', back.start, ctx.observer), mars.place('Mars', back.end, ctx.observer)];
+    const parts = [
+        [...path.filter((p) => p.date < back.start), ends[0]],
+        [ends[0], ...path.filter((p) => p.date > back.start && p.date < back.end), ends[1]],
+        [ends[1], ...path.filter((p) => p.date > back.end)]
+    ].map((part) => part.map((p) => at(p.ra, p.dec)));
+    parts.forEach((part, index) => {
+        scene.appendChild(s('path', {
+            class: ['pl-loop-path', index === 1 ? 'pl-loop-back' : null],
+            d: ctx.pathFrom(part.map((p) => [p.x, p.y]))
+        }));
+        // Une fleche au milieu de chaque partie donne le sens de la marche.
+        const middle = Math.floor(part.length * 0.5);
+        const a = part[Math.max(0, middle - 1)];
+        const b = part[Math.min(part.length - 1, middle + 1)];
+        const turn = px(Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI);
+        scene.appendChild(s('path', {
+            class: ['pl-loop-arrow', index === 1 ? 'pl-loop-back-arrow' : null],
+            d: 'M-4.5 -4.5L4.5 0L-4.5 4.5Z',
+            transform: `translate(${px(part[middle].x)} ${px(part[middle].y)}) rotate(${turn})`
+        }));
+        // Rien ne s'ecrit sur le trajet lui-meme.
+        for (let i = 0; i < part.length; i += 2) {
+            fixed.push({ x0: part[i].x - 2, x1: part[i].x + 2, y: part[i].y + 4 });
+        }
+    });
+
+    // Mars aujourd'hui, et les autres planetes du jour qui passent par la.
+    const dots = [];
+    let others = false;
+    if (now >= from && now <= to) {
+        const here = mars.place('Mars', now, ctx.observer);
+        const spot = at(here.ra, here.dec);
+        ask(t('pl.mars.today'), spot, ['down', 'up', 'downLeft', 'downRight', 'upLeft', 'upRight'], 'pl-halo pl-loop-today', spot);
+        dots.push(s('circle', { class: 'pl-body pl-mars pl-loop-mars', cx: px(spot.x), cy: px(spot.y), r: 5.2 }));
+        for (const body of PLANETS.filter((one) => one !== 'Mars')) {
+            const other = mars.place(body, now, ctx.observer);
+            const p = at(other.ra, other.dec);
+            if (within(p, 8)) {
+                others = true;
+                ask(t(`planet.${body}`), p, ['right', 'left', 'up', 'down', 'upRight', 'downLeft'], 'pl-halo', p);
+                dots.push(s('circle', { class: `pl-body pl-${body.toLowerCase()}`, cx: px(p.x), cy: px(p.y), r: 4 }));
+                fixed.push({ x0: p.x - 5, x1: p.x + 5, y: p.y + 4, owner: p });
+            }
+        }
+        fixed.push({ x0: spot.x - 6, x1: spot.x + 6, y: spot.y + 4, owner: spot });
+    }
+    // Le premier de chaque mois.
+    for (const month of monthStarts(from, to)) {
+        const where = mars.place('Mars', month, ctx.observer);
+        const p = at(where.ra, where.dec);
+        scene.appendChild(s('circle', { class: 'pl-loop-tick', cx: px(p.x), cy: px(p.y), r: 2.2 }));
+        ask(dateText(ctx, month, 'UTC', { day: 'numeric', month: 'short' }), p,
+            ['up', 'down', 'upRight', 'upLeft', 'downRight', 'downLeft', 'right', 'left'], 'pl-halo', null);
+    }
+    // Les etoiles les plus brillantes portent leur nom, puis les constellations.
+    if (stars) {
+        for (const [index, name] of names) {
+            const [ra, dec, mag] = stars.stars[index];
+            const p = at(ra, dec);
+            if (mag <= 2.7 && within(p, 6)) {
+                ask(name, p, ['right', 'left', 'down', 'up', 'downRight', 'upLeft'], 'pl-loop-name', null);
+            }
+        }
+    }
+    for (const item of constellations.values()) {
+        const p = Array.isArray(item.label) ? at(item.label[0], item.label[1]) : null;
+        if (within(p, 24)) {
+            const name = ctx.lang === 'fr' && item.fr ? item.fr : item.la;
+            ask(name.toUpperCase(), p, ['down', 'up', 'right', 'left'], 'pl-loop-con', null);
+        }
+    }
+    for (const node of dots) {
+        scene.appendChild(node);
+    }
+    // Une etiquette sans place libre n'est pas ecrite, sauf celle d'aujourd'hui.
+    const placed = [];
+    let located = false;
+    for (const choices of wanted) {
+        const [chosen] = settle([choices], [...fixed, ...placed]);
+        if (!collides(chosen, [...fixed, ...placed]) || chosen.cls.includes('pl-loop-today')) {
+            placed.push(chosen);
+            located = located || chosen.cls === 'pl-loop-con';
+            scene.appendChild(s('text', {
+                class: chosen.cls, x: px(chosen.x), y: px(chosen.y), 'text-anchor': chosen.anchor
+            }, chosen.text));
+        }
+    }
+    // Aucun nom de constellation n'a trouve place : celle ou se tient Mars au
+    // milieu de son recul est ecrite dans un coin.
+    if (!located) {
+        const half = mars.place('Mars', new Date((back.start.getTime() + back.end.getTime()) / 2), ctx.observer);
+        const found = Astronomy.Constellation(half.ra / 15, half.dec);
+        const known = constellations.get(found.symbol);
+        scene.appendChild(s('text', { class: 'pl-loop-con', x: 12, y: H - 11 },
+            (ctx.lang === 'fr' && known && known.fr ? known.fr : found.name).toUpperCase()));
+    }
+    for (const side of sides) {
+        const slots = [0, 1, -1, 2, -2, 3, -3, 4, -4].map((k) => ({
+            x: side.x + k * side.dx, y: side.y + k * side.dy,
+            x0: side.x0 + k * side.dx, x1: side.x1 + k * side.dx, mark: null
+        }));
+        const spot = slots.find((slot) => !collides(slot, [...fixed, ...placed])) || slots[0];
+        placed.push(spot);
+        scene.appendChild(s('text', {
+            class: 'pl-halo', x: px(spot.x), y: px(spot.y), 'text-anchor': side.anchor
+        }, t(side.key)));
+    }
+    svg.appendChild(s('rect', { class: 'pl-loop-edge', x: 0.5, y: 0.5, width: W - 1, height: H - 1, rx: 10 }));
+    return { svg, others };
+}
+
+/**
+ * Carte de Mars : sa taille au fil des mois, sa boucle, sa saison, ses dates.
+ *   row     ligne de Mars dans le tableau des planetes
+ *   stars   catalogue d'etoiles, null s'il n'est pas encore arrive
+ *   later   promesse de ce catalogue ; elle rend null s'il manque
+ */
+function marsCard(ctx, row, stars, later, constellations) {
+    const { t, h, fmt, tz, kv } = ctx;
+    const now = ctx.now();
+    const opposition = mars.referenceOpposition(now);
+    const closest = mars.closestApproach(opposition);
+    const back = mars.retrograde(opposition);
+    const season = mars.season(now);
+    const tilt = mars.poleTilt(now);
+    const great = mars.nextGreatOpposition(now);
+    const size = (value) => t('pl.size.value', { value: fmt.num(value, 1) });
+    // Distances en millions de kilometres ou de miles : les unites pres n'ont
+    // pas de sens ici.
+    const far = (au) => {
+        const km = au * Astronomy.KM_PER_AU / 1e6;
+        return t('pl.mars.dist', { n: fmt.num(ctx.imperial ? km * 0.6213712 : km, km < 100 ? 1 : 0) });
+    };
+    const nearing = mars.distance(new Date(now.getTime() + DAY_MS / 2)) < mars.distance(new Date(now.getTime() - DAY_MS / 2));
+    const days = calendarDays(ctx, now, opposition);
+    let key = 'pl.mars.oppPast';
+    if (days > 1) {
+        key = 'pl.mars.oppIn';
+    } else if (days >= -1) {
+        key = { 1: 'pl.mars.oppTomorrow', 0: 'pl.mars.oppToday' }[days] || 'pl.mars.oppYesterday';
+    }
+    const when = t(key, { date: fmt.date(opposition, tz), n: fmt.int(Math.abs(days)) });
+    // L'annee n'est ecrite qu'une fois, sauf si le recul enjambe le Nouvel An.
+    const year = (date) => ctx.partsInZone(date, tz).year;
+    const day = {
+        start: year(back.start) === year(back.end)
+            ? dateText(ctx, back.start, tz, { day: 'numeric', month: 'long' })
+            : fmt.date(back.start, tz),
+        end: fmt.date(back.end, tz)
+    };
+    const loop = marsLoop(ctx, back, stars, constellations);
+    const loopNote = `${t('pl.mars.loopNote', day)}${loop.others ? ` ${t('pl.mars.loopOther')}` : ''} ${t('pl.mars.loopEast')}`;
+    const enlarged = (svg) => zoomable(svg, 'pl-mars-loop', { title: t('pl.mars.loopFull'), note: loopNote });
+    const loopStage = h('div', { class: 'pl-mars-stage' }, enlarged(loop.svg));
+    if (!stars) {
+        // Les etoiles ne sont pas encore la : le dessin est refait avec elles.
+        later.then((list) => {
+            if (list) {
+                ctx.fill(loopStage, enlarged(marsLoop(ctx, back, list, constellations).svg));
+            }
+        });
+    }
+    return ctx.card([glyph(ctx, 'Mars'), t('planet.Mars')],
+        h('p', { class: 'pl-mars-lead' }, `${t(nearing ? 'pl.mars.nearing' : 'pl.mars.leaving')} ${when}`),
+        h('div', { class: 'pl-mars-charts' },
+            h('div', null,
+                h('h3', null, t('pl.mars.curve')),
+                h('div', { class: 'pl-mars-stage' }, zoomable(marsCurve(ctx, opposition), 'pl-mars-curve', {
+                    title: t('pl.mars.curveFull'), note: t('pl.mars.curveNote')
+                })),
+                h('p', { class: 'note' }, t('pl.mars.curveNote'))),
+            h('div', null,
+                h('h3', null, t('pl.mars.loop')),
+                loopStage,
+                h('p', { class: 'note' }, loopNote))),
+        h('div', { class: 'pl-mars-facts' },
+            h('div', null,
+                kv(t('pl.mars.size'), t('pl.mars.sizeValue', { size: size(row.size), pct: fmt.percent(row.fraction * 100) })),
+                kv(t('pl.mars.max'), t('pl.mars.maxValue', {
+                    size: size(mars.sizeAt(opposition)), mag: fmt.mag(Astronomy.Illumination('Mars', opposition).mag)
+                })),
+                kv(t('pl.mars.closest'), t('pl.mars.closestValue', { date: fmt.date(closest, tz), dist: far(mars.distance(closest)) })),
+                great ? kv(t('pl.mars.great'), t('pl.mars.greatValue', { date: fmt.date(great.date, tz), size: size(great.size) })) : null),
+            h('div', null,
+                kv(t('pl.mars.distance'), far(row.earthDist),
+                    t('pl.mars.light', { time: fmt.duration(row.earthDist / Astronomy.C_AUDAY * 86400) })),
+                kv(t('pl.mars.season'), t(`pl.mars.season.${season.index}`), t('pl.mars.seasonEnd', { date: fmt.date(season.end, tz) })),
+                kv(t('pl.mars.pole'), t(tilt >= 0 ? 'pl.mars.poleNorth' : 'pl.mars.poleSouth', { angle: fmt.deg(Math.abs(tilt)) })))),
+        tonightLine(ctx, row));
+}
+
 // --- Visuel 5a : Jupiter et ses lunes ------------------------------------------
 
 /**
@@ -513,6 +1364,7 @@ function textWidth(text) {
  * quarantaine de minutes a nous parvenir : les lunes sont donc calculees a
  * l'instant ou elle les a quittees.
  *   zenithUp  vrai si le haut du dessin est le zenith du site
+ *   rise      lever dont l'orientation est montree, si Jupiter est couchee
  *   axis      direction de l'axe de rotation de Jupiter sur le dessin
  *   north     direction du nord celeste sur le dessin
  *   moons     [{ key, x, y, gap, east, state }]
@@ -529,11 +1381,21 @@ function jupiterView(ctx, date) {
     const north = across(celestialNorth(time));
     const west = cross(line, north);
 
-    const hor = ctx.sky.horizontal('Jupiter', date, ctx.observer);
-    const zenithUp = jupiterMode === 'sky' && hor.alt > 0;
-    const zenith = arr(Astronomy.RotateVector(
-        Astronomy.Rotation_HOR_EQJ(time, ctx.observer), new Astronomy.Vector(0, 0, 1, time)));
-    const up = zenithUp ? across(zenith) : north;
+    // Vue du ciel : le haut du dessin est le zenith. Sous l'horizon, Jupiter ne se
+    // voit pas : le dessin prend l'orientation de son prochain lever.
+    let up = north;
+    let rise = null;
+    let zenithUp = false;
+    if (jupiterMode === 'sky') {
+        const below = ctx.sky.horizontal('Jupiter', date, ctx.observer).alt <= -0.3;
+        rise = below ? ctx.sky.nextRise('Jupiter', ctx.observer, date) : null;
+        zenithUp = !below || rise !== null;
+        if (zenithUp) {
+            const angle = ctx.sky.zenithAngle('Jupiter', ctx.observer, rise || date);
+            // Est du ciel a gauche du nord : l'angle se compte vers lui.
+            up = sub(scale(north, Math.cos(angle)), scale(west, Math.sin(angle)));
+        }
+    }
     const right = cross(line, up);
     const flat = (v) => {
         const x = dot(v, right);
@@ -548,6 +1410,7 @@ function jupiterView(ctx, date) {
     return {
         date,
         zenithUp,
+        rise,
         axis: flat(arr(Astronomy.RotationAxis('Jupiter', emitted).north)),
         north: flat(north),
         moons: MOONS.map((key) => {
@@ -589,27 +1452,17 @@ function jupiterDrawing(ctx, view) {
     if (view.zenithUp) {
         // Zenith en haut, et une petite rose donnant le nord et l'est du ciel.
         svg.appendChild(s('text', { class: 'label-strong', x: cx, y: 12, 'text-anchor': 'middle' }, t('pl.jup.zenith')));
-        const ox = 24;
         const oy = H - 40;
-        const n = view.north;
-        const e = { x: -n.y, y: n.x };
-        svg.appendChild(s('path', {
-            class: 'axis',
-            d: `M${px(ox + e.x * 15)} ${px(oy - e.y * 15)}L${ox} ${oy}L${px(ox + n.x * 15)} ${px(oy - n.y * 15)}`
-        }));
-        svg.appendChild(s('text', {
-            x: px(ox + n.x * 22), y: px(oy - n.y * 22 + 4), 'text-anchor': 'middle'
-        }, t('pl.jup.north')));
-        svg.appendChild(s('text', {
-            x: px(ox + e.x * 22), y: px(oy - e.y * 22 + 4), 'text-anchor': 'middle'
-        }, t('pl.jup.east')));
-        fixed.push({ x0: 0, x1: 50, y: oy - 12 }, { x0: 0, x1: 50, y: oy }, { x0: 0, x1: 50, y: oy + 12 });
+        for (const part of rose(ctx, 30, oy, view.north)) {
+            svg.appendChild(part);
+        }
+        fixed.push({ x0: 0, x1: 58, y: oy - 12 }, { x0: 0, x1: 58, y: oy }, { x0: 0, x1: 58, y: oy + 12 });
     } else {
         // Nord en haut : l'axe est-ouest du ciel passe par Jupiter.
         svg.appendChild(s('line', { class: 'grid-line', x1: 16, y1: cy, x2: W - 16, y2: cy }));
-        svg.appendChild(s('text', { class: 'label-strong', x: 3, y: cy + 4 }, t('pl.jup.east')));
-        svg.appendChild(s('text', { class: 'label-strong', x: W - 3, y: cy + 4, 'text-anchor': 'end' }, t('pl.jup.west')));
-        svg.appendChild(s('text', { class: 'label-strong', x: cx, y: 12, 'text-anchor': 'middle' }, t('pl.jup.north')));
+        svg.appendChild(s('text', { class: 'label-strong', x: 3, y: cy + 4 }, t('pl.east')));
+        svg.appendChild(s('text', { class: 'label-strong', x: W - 3, y: cy + 4, 'text-anchor': 'end' }, t('pl.west')));
+        svg.appendChild(s('text', { class: 'label-strong', x: cx, y: 12, 'text-anchor': 'middle' }, t('pl.north')));
         fixed.push({ x0: 0, x1: 14, y: cy + 4 }, { x0: W - 14, x1: W, y: cy + 4 });
     }
 
@@ -677,38 +1530,101 @@ function jupiterDrawing(ctx, view) {
     return svg;
 }
 
-function jupiterCard(ctx, jupiter) {
+/** Rangee de boutons d'une carte. */
+function controls(ctx, label, ...children) {
+    return ctx.h('div', { class: 'pl-controls', role: 'group', 'aria-label': label }, children);
+}
+
+function toolButton(ctx, label, handler) {
+    return ctx.h('button', { type: 'button', class: 'tool pl-btn', on: { click: handler } }, label);
+}
+
+const press = (button, on) => button.setAttribute('aria-pressed', on ? 'true' : 'false');
+
+/**
+ * sky : le fond des scenes en 3D. sky.stars() rend le catalogue des etoiles, ou
+ * null tant qu'il n'est pas arrive ; sky.ready est la promesse de son arrivee.
+ */
+function jupiterCard(ctx, jupiter, sky) {
     const { t, h, fmt, tz } = ctx;
     const stage = h('div', { class: 'pl-stage' });
     const stamp = h('p', { class: 'pl-stamp' });
     const note = h('p', { class: 'note' });
     const body = h('tbody', null);
-    const button = (label, handler) => h('button', { type: 'button', class: 'tool pl-btn', on: { click: handler } }, label);
-    const nowButton = button(t('pl.jup.now'), () => shift(0, true));
-    const northButton = button(t('pl.jup.viewNorth'), () => orient('north'));
-    const skyButton = button(t('pl.jup.viewSky'), () => orient('sky'));
+    const nowButton = toolButton(ctx, t('pl.jup.now'), () => shift(0, true));
+    const views = [['north', 'pl.jup.viewNorth'], ['sky', 'pl.jup.viewSky'], ['3d', 'pl.jup.view3d']]
+        .map(([mode, key]) => ({ mode, node: toolButton(ctx, t(key), () => orient(mode)) }));
+    const dateOf = () => new Date(ctx.now().getTime() + jupiterShift * 3600000);
+    let scene = null;
 
-    function paint() {
-        const date = new Date(ctx.now().getTime() + jupiterShift * 3600000);
+    /** La date et le tableau, sans toucher au dessin. */
+    function paintValues() {
+        const date = dateOf();
         const view = jupiterView(ctx, date);
-        ctx.fill(stage, jupiterDrawing(ctx, view));
         stamp.textContent = t('pl.jup.at', { date: fmt.dateTime(date, tz) });
-        nowButton.setAttribute('aria-pressed', jupiterShift === 0 ? 'true' : 'false');
-        northButton.setAttribute('aria-pressed', jupiterMode === 'north' ? 'true' : 'false');
-        skyButton.setAttribute('aria-pressed', jupiterMode === 'sky' ? 'true' : 'false');
-        let key = 'pl.jup.noteNorth';
-        if (jupiterMode === 'sky') {
-            key = view.zenithUp ? 'pl.jup.noteSky' : 'pl.jup.noteBelow';
-        }
-        note.textContent = t(key, { site: ctx.place.name });
+        press(nowButton, jupiterShift === 0);
         ctx.fill(body, view.moons.map((moon) => h('tr', null,
             h('th', { scope: 'row' }, t(`pl.moon.${moon.key}`)),
-            h('td', null, t(moon.east ? 'pl.jup.posEast' : 'pl.jup.posWest', { n: fmt.num(moon.gap, 1) })),
+            // Le francais met le pluriel a partir de deux.
+            h('td', null, t(`pl.jup.${moon.east ? 'posEast' : 'posWest'}${moon.gap < 1.95 ? '1' : ''}`, { n: fmt.num(moon.gap, 1) })),
             h('td', null, t(`pl.jup.${moon.state}`)))));
+        return view;
+    }
+
+    const followTime = eased(paintValues);
+
+    /** Scene en 3D, faite a la premiere demande. */
+    function makeJupiter3d() {
+        return makeScene({
+            id: 'jupiter',
+            view: jupiterView3d,
+            start: JUPITER_START,
+            label: t('pl.jup.label3d'),
+            paint: jupiterSystem(ctx, { stars: sky.stars, dateOf }),
+            caption: () => fmt.dateTime(dateOf(), tz),
+            advance(seconds) {
+                jupiterShift += seconds * JUPITER_HOURS_PER_S;
+                followTime();
+            },
+            rewind() {
+                jupiterShift = 0;
+                followTime();
+            },
+            onBack: (redone) => (redone ? ctx.rerender() : paintValues())
+        });
+    }
+
+    function paint() {
+        const view = paintValues();
+        for (const { mode, node } of views) {
+            press(node, mode === jupiterMode);
+        }
+        stage.classList.toggle('is-3d', jupiterMode === '3d');
+        if (jupiterMode === '3d') {
+            if (!scene) {
+                scene = makeJupiter3d();
+                ctx.fill(stage, scene.stage);
+            }
+            scene.redraw();
+            note.textContent = t('pl.jup.note3d');
+            return;
+        }
+        scene = null;
+        jupiterView3d.playing = false;
+        const drawing = jupiterDrawing(ctx, view);
+        ctx.fill(stage, zoomable(drawing, 'pl-jupiter', {
+            title: t('pl.jup.full', { date: fmt.dateTime(view.date, tz) }), note: () => note.textContent
+        }));
+        let key = 'pl.jup.noteNorth';
+        if (jupiterMode === 'sky') {
+            key = view.rise ? 'pl.jup.noteRise' : view.zenithUp ? 'pl.jup.noteSky' : 'pl.jup.noteBelow';
+        }
+        note.textContent = t(key, { site: ctx.place.name, date: view.rise ? fmt.dateTime(view.rise, tz) : '' });
     }
 
     function shift(hours, absolute) {
-        jupiterShift = absolute ? hours : Math.max(-240, Math.min(240, jupiterShift + hours));
+        jupiterView3d.playing = false;
+        jupiterShift = absolute ? hours : jupiterShift + hours;
         paint();
     }
 
@@ -718,13 +1634,14 @@ function jupiterCard(ctx, jupiter) {
     }
 
     paint();
+    sky.ready.then(() => scene && scene.redraw());
     return ctx.card(t('pl.jup.title'),
-        h('div', { class: 'pl-controls', role: 'group', 'aria-label': t('pl.jup.group') },
-            button(t('pl.jup.back'), () => shift(-1, false)),
+        controls(ctx, t('pl.jup.group'),
+            toolButton(ctx, t('pl.jup.back'), () => shift(-1, false)),
             nowButton,
-            button(t('pl.jup.fwd'), () => shift(1, false)),
+            toolButton(ctx, t('pl.jup.fwd'), () => shift(1, false)),
             stamp),
-        h('div', { class: 'pl-controls', role: 'group', 'aria-label': t('pl.jup.viewGroup') }, northButton, skyButton),
+        controls(ctx, t('pl.jup.viewGroup'), views.map((one) => one.node)),
         stage,
         h('div', { class: 'table-wrap' },
             h('table', { class: 'data pl-moons' },
@@ -765,7 +1682,7 @@ function saturnDrawing(ctx, tilt, faceKey) {
     const cy = H / 2;
     const globe = 46;
     const ratio = Math.abs(Math.sin(tilt * Math.PI / 180));
-    const svg = ctx.svgRoot(W, H, t('pl.sat.label', { tilt: fmt.deg(Math.abs(tilt), 1), face: t(faceKey) }), { class: 'chart pl-sat' });
+    const svg = ctx.svgRoot(W, H, t('pl.sat.label', { tilt: fmt.deg(Math.abs(tilt), 1), face: t(faceKey) }), { class: 'chart' });
 
     // Rayons des anneaux, en rayons equatoriaux de Saturne : anneau C, anneau
     // B, division de Cassini, anneau A.
@@ -794,7 +1711,9 @@ function saturnCard(ctx, saturn) {
     // tournee vers la Terre : c'est le cas de 2025 a 2038.
     const faceKey = tilt > 0 ? 'pl.sat.south' : 'pl.sat.north';
     return ctx.card(t('pl.sat.title'),
-        saturnDrawing(ctx, tilt, faceKey),
+        zoomable(saturnDrawing(ctx, tilt, faceKey), 'pl-saturn', {
+            title: t('pl.sat.title'), note: t('pl.sat.note'), cls: 'pl-sat-zoom'
+        }),
         kv(t('pl.sat.tilt'), fmt.deg(Math.abs(tilt), 2)),
         kv(t('pl.sat.face'), t(faceKey)),
         kv(t('common.mag'), fmt.mag(saturn.mag)),
@@ -804,11 +1723,6 @@ function saturnCard(ctx, saturn) {
 }
 
 // --- Visuel 6 : Systeme solaire vu de dessus -----------------------------------
-
-/** Rayon d'une orbite sur le dessin : echelle logarithmique, de Mercure a Neptune. */
-function orbitRadius(au) {
-    return 24 + 57.1 * (Math.log10(au) - Math.log10(0.387));
-}
 
 function systemDrawing(ctx, date, bodies) {
     const { t, s, px, fmt, tz } = ctx;
@@ -916,24 +1830,121 @@ function systemDrawing(ctx, date, bodies) {
     return svg;
 }
 
-function systemCard(ctx, rows) {
-    const { t, h, fmt } = ctx;
-    const date = ctx.now();
-    const byName = new Map(rows.map((row) => [row.body, row]));
-    const bodies = ORBITS.map(([body, orbit]) => {
-        const helio = Astronomy.HelioVector(body, date);
-        return {
-            body,
-            orbit,
-            lon: Astronomy.Ecliptic(helio).elon,
-            sunDist: helio.Length(),
-            earthDist: byName.has(body) ? byName.get(body).earthDist : null
-        };
-    });
+/**
+ * Jours qui separent une date de la meme, "months" mois plus tard, dans le
+ * calendrier du site. Dans un mois trop court, c'est le dernier jour qui compte :
+ * le 31 janvier est suivi du 28 fevrier.
+ */
+function daysToMonth(ctx, date, months) {
+    const { year, month, day } = ctx.partsInZone(date, ctx.tz);
+    // Le jour 0 du mois suivant est le dernier du mois voulu.
+    const last = new Date(Date.UTC(year, month + months, 0)).getUTCDate();
+    return Math.round((Date.UTC(year, month - 1 + months, Math.min(day, last)) - Date.UTC(year, month - 1, day)) / DAY_MS);
+}
+
+/** sky : voyez jupiterCard(). */
+function systemCard(ctx, sky) {
+    const { t, h, fmt, tz } = ctx;
+    const stage = h('div', { class: 'pl-sys-drawing' });
+    const stamp = h('p', { class: 'pl-stamp' });
+    const note = h('p', { class: 'note' });
+    const table = h('tbody', null);
+    const nowButton = toolButton(ctx, t('pl.sys.now'), () => shift(0, true));
+    const views = [['flat', 'pl.sys.viewFlat'], ['3d', 'pl.sys.view3d']]
+        .map(([mode, key]) => ({ mode, node: toolButton(ctx, t(key), () => look(mode)) }));
+    const dateOf = () => dateAfter(ctx.now(), systemShift);
     const au = (value) => (fmt.known(value) ? t('pl.au', { value: fmt.num(value, 2) }) : '-');
+    let scene = null;
+
+    /** La date et le tableau, sans toucher au dessin. */
+    function paintValues() {
+        const date = dateOf();
+        const bodies = ORBITS.map(([body, orbit]) => {
+            const helio = Astronomy.HelioVector(body, date);
+            return {
+                body,
+                orbit,
+                lon: Astronomy.Ecliptic(helio).elon,
+                sunDist: helio.Length(),
+                earthDist: body === 'Earth' ? null : Astronomy.GeoVector(body, date, true).Length()
+            };
+        });
+        stamp.textContent = t('pl.sys.at', { date: fmt.date(date, tz) });
+        press(nowButton, systemShift === 0);
+        ctx.fill(table, bodies.map((b) => h('tr', null,
+            h('th', { scope: 'row', class: 'pl-name' }, glyph(ctx, b.body), t(`planet.${b.body}`)),
+            h('td', null, fmt.deg(b.lon)),
+            h('td', null, au(b.sunDist)),
+            h('td', null, au(b.earthDist)))));
+        return { date, bodies };
+    }
+
+    const followTime = eased(paintValues);
+
+    /** Scene en 3D, faite a la premiere demande. */
+    function makeSystem3d() {
+        return makeScene({
+            id: 'system',
+            view: systemView,
+            start: SYSTEM_START,
+            label: t('pl.sys.label3d'),
+            paint: solarSystem(ctx, { stars: sky.stars, dateOf }),
+            caption: () => fmt.date(dateOf(), tz),
+            advance(seconds) {
+                systemShift += seconds * SYSTEM_DAYS_PER_S;
+                followTime();
+            },
+            rewind() {
+                systemShift = 0;
+                followTime();
+            },
+            onBack: (redone) => (redone ? ctx.rerender() : paintValues())
+        });
+    }
+
+    function paint() {
+        const { date, bodies } = paintValues();
+        for (const { mode, node } of views) {
+            press(node, mode === systemMode);
+        }
+        if (systemMode === '3d') {
+            if (!scene) {
+                scene = makeSystem3d();
+                ctx.fill(stage, scene.stage);
+            }
+            scene.redraw();
+        } else {
+            scene = null;
+            systemView.playing = false;
+            ctx.fill(stage, zoomable(systemDrawing(ctx, date, bodies), 'pl-system', {
+                title: t('pl.sys.full', { date: fmt.date(date, tz) }), note: () => note.textContent
+            }));
+        }
+        note.textContent = t(systemMode === '3d' ? 'pl.sys.note3d' : 'pl.sys.note');
+    }
+
+    function shift(months, absolute) {
+        systemView.playing = false;
+        systemShift = absolute ? months : systemShift + daysToMonth(ctx, dateOf(), months);
+        paint();
+    }
+
+    function look(mode) {
+        systemMode = mode;
+        paint();
+    }
+
+    paint();
+    sky.ready.then(() => scene && scene.redraw());
     return ctx.card(t('pl.sys.title'),
+        controls(ctx, t('pl.sys.dateGroup'),
+            toolButton(ctx, t('pl.sys.back'), () => shift(-1, false)),
+            nowButton,
+            toolButton(ctx, t('pl.sys.fwd'), () => shift(1, false)),
+            stamp),
+        controls(ctx, t('pl.sys.viewGroup'), views.map((one) => one.node)),
         h('div', { class: 'pl-sys-layout' },
-            h('div', { class: 'pl-sys-drawing' }, systemDrawing(ctx, date, bodies)),
+            stage,
             h('div', { class: 'table-wrap' },
                 h('table', { class: 'data pl-sys-table' },
                     h('thead', null, h('tr', null,
@@ -941,18 +1952,18 @@ function systemCard(ctx, rows) {
                         h('th', { scope: 'col' }, t('pl.sys.col.lon')),
                         h('th', { scope: 'col' }, t('pl.sys.col.sun')),
                         h('th', { scope: 'col' }, t('pl.sys.col.earth')))),
-                    h('tbody', null, bodies.map((b) => h('tr', null,
-                        h('th', { scope: 'row', class: 'pl-name' }, glyph(ctx, b.body), t(`planet.${b.body}`)),
-                        h('td', null, fmt.deg(b.lon)),
-                        h('td', null, au(b.sunDist)),
-                        h('td', null, au(b.earthDist)))))))),
-        h('p', { class: 'note' }, t('pl.sys.note')));
+                    table))),
+        note);
 }
 
 // --- Rubrique ------------------------------------------------------------------
 
 export async function render(root, ctx) {
     const { h } = ctx;
+    // Fond d'etoiles de la boucle de Mars et des scenes en 3D, demande tout de
+    // suite. Ce catalogue est lourd : la page ne l'attend qu'un instant.
+    const later = ctx.catalog('stars').catch(() => null);
+    const photos = ctx.feed('mars');
 
     // Noms francais des constellations : sans le catalogue, le nom latin de la
     // bibliotheque suffit.
@@ -965,6 +1976,9 @@ export async function render(root, ctx) {
     } catch {
         // Catalogue absent : rien a faire.
     }
+    const stars = await Promise.race([later, new Promise((resolve) => {
+        window.setTimeout(resolve, STARS_WAIT_MS, null);
+    })]);
 
     const span = usableWindow(ctx);
     const pupil = typeof ctx.observing.eye_pupil === 'number' ? ctx.observing.eye_pupil : 7;
@@ -978,8 +1992,28 @@ export async function render(root, ctx) {
     const byName = new Map(rows.map((row) => [row.body, row]));
 
     root.appendChild(tableCard(ctx, rows, span));
+    root.appendChild(ctx.safe(() => sizesCard(ctx, rows)));
+    root.appendChild(ctx.safe(() => marsCard(ctx, byName.get('Mars'), stars, later, constellations)));
+    const rover = await photos;
+    if (rover.state !== 'off') {
+        root.appendChild(ctx.safe(() => roverCard(ctx, rover)));
+    }
+    // Les scenes en 3D prennent les etoiles des qu'elles sont la.
+    let known = stars;
+    const sky = {
+        stars: () => known,
+        ready: later.then((catalog) => {
+            known = catalog;
+        })
+    };
     root.appendChild(h('div', { class: 'grid-2' },
-        jupiterCard(ctx, byName.get('Jupiter')),
+        ctx.safe(() => jupiterCard(ctx, byName.get('Jupiter'), sky)),
         saturnCard(ctx, byName.get('Saturn'))));
-    root.appendChild(systemCard(ctx, rows));
+    root.appendChild(ctx.safe(() => systemCard(ctx, sky)));
+}
+
+/** La rubrique est quittee : au retour, le temps ne defile pas tout seul. */
+export function dispose() {
+    systemView.playing = false;
+    jupiterView3d.playing = false;
 }

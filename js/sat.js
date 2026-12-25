@@ -1,5 +1,5 @@
 // =============================================================================
-// Astro 1.0.0 - satellites
+// AstroBoard - satellites
 //
 // Position des satellites calculee dans le navigateur a partir de leurs
 // orbites (fichier data/tle.json), avec la bibliotheque satellite.js
@@ -17,6 +17,8 @@ import {
 } from '../lib/satellite.min.js';
 
 const RAD = Math.PI / 180;
+// Rayon de la Terre a l'equateur.
+const EARTH_KM = 6378.137;
 
 /** Jour julien d'une date : c'est ce qu'attend sunPos. */
 function julianDay(date) {
@@ -106,20 +108,30 @@ export function lookFrom(state, place) {
     };
 }
 
+// Duree la plus longue d'une trajectoire dans le ciel, en secondes. Un passage
+// visible dure quelques minutes : au-dela d'une heure, les instants recus sont
+// faux, et les suivre point par point figerait la page.
+const PATH_MAX_S = 3600;
+
 /**
  * Trajectoire dans le ciel entre deux instants (secondes Unix), un point tous
  * les "step" secondes, plus un a la fin meme quand le pas n'y tombe pas :
- * [{ t, alt, az, range, lit, height }].
+ * [{ t, alt, az, range, lit, height }]. Elle s'arrete au bout d'une heure, et
+ * elle est vide si l'un des deux instants n'est pas un nombre.
  */
 export function skyPath(sat, place, startSec, endSec, step) {
     const out = [];
+    if (!Number.isFinite(startSec) || !Number.isFinite(endSec)) {
+        return out;
+    }
     const pace = Math.max(1, step || 10);
+    const lastSec = Math.min(endSec, startSec + PATH_MAX_S);
     const times = [];
-    for (let t = startSec; t < endSec; t += pace) {
+    for (let t = startSec; t < lastSec; t += pace) {
         times.push(t);
     }
-    if (endSec >= startSec) {
-        times.push(endSec);
+    if (lastSec >= startSec) {
+        times.push(lastSec);
     }
     for (const t of times) {
         const state = stateAt(sat, new Date(t * 1000));
@@ -149,12 +161,51 @@ export function groundTrack(sat, startSec, endSec, step) {
 }
 
 /**
+ * Le tour d'orbite qui s'acheve a un instant : count + 1 points [x, y, z] en rayons
+ * terrestres, dans le repere qui tourne avec la Terre, le dernier etant la place du
+ * satellite. Tous sont donnes pour ce meme instant : c'est l'orbite elle-meme, un
+ * cercle ou presque, et non la trace au sol. Rend null si le modele echoue.
+ */
+export function ringOf(sat, date, count) {
+    const turnMs = 2 * Math.PI / sat.rec.no * 60000;
+    const gmst = gstime(date);
+    const cos = Math.cos(gmst) / EARTH_KM;
+    const sin = Math.sin(gmst) / EARTH_KM;
+    const out = [];
+    for (let i = 0; i <= count; i += 1) {
+        let pv;
+        try {
+            pv = propagate(sat.rec, new Date(date.getTime() - turnMs * (1 - i / count)));
+        } catch {
+            return null;
+        }
+        if (!pv || !pv.position || !Number.isFinite(pv.position.x)) {
+            return null;
+        }
+        const { x, y, z } = pv.position;
+        out.push([x * cos + y * sin, y * cos - x * sin, z / EARTH_KM]);
+    }
+    return out;
+}
+
+/**
  * Rayon, en degres d'arc a la surface, du cercle d'ou un satellite a cette
  * altitude (km) est au-dessus de l'horizon.
  */
 export function footprintRadius(heightKm) {
     const earth = 6371;
     return Math.acos(earth / (earth + Math.max(0, heightKm))) / RAD;
+}
+
+/**
+ * Plus grande hauteur qu'un satellite peut prendre dans le ciel d'un lieu, en
+ * degres : a son apogee, sur le meridien du lieu, aussi pres de lui que
+ * l'inclinaison de l'orbite le permet. Negative s'il ne s'y leve jamais.
+ */
+export function ceilingFrom(sat, place) {
+    const tilt = sat.rec.inclo / RAD;
+    const gap = Math.max(0, Math.abs(place.lat) - Math.min(tilt, 180 - tilt)) * RAD;
+    return Math.atan2(Math.cos(gap) - 1 / (1 + sat.rec.alta), Math.sin(gap)) / RAD;
 }
 
 /**

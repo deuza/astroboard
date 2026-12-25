@@ -1,5 +1,5 @@
 // =============================================================================
-// Astro 1.0.0 - rubrique "Ce soir"
+// AstroBoard - rubrique "Ce soir"
 //
 //   - la nuit en cours ou a venir : deux verdicts, meilleur creneau, horaires
 //   - visuel 1 : la frise defilante des sept prochaines nuits, avec coucher et
@@ -9,6 +9,8 @@
 //
 // Tout ce qui vient d'une prevision est une estimation, et la page le dit.
 // =============================================================================
+
+import { zoomable } from './lightbox.js?v=1.0.0-9';
 
 export const css = 'css/tab-tonight.css';
 
@@ -79,11 +81,11 @@ export const strings = {
         'tn.metarObscuredAt': 'ciel invisible, visibilité verticale {height}',
         'tn.metarBase': '{cover} à {base}',
         'tn.metarAuto': 'Station automatique : elle ne voit qu’à sa verticale.',
-        'tn.seeingIndex': 'Indice 7Timer',
+        'tn.seeingIndex': 'Indice, de 1 (le meilleur) à 8',
         'tn.seeingArc': '{range} seconde d’arc',
         'tn.jet': 'Vent à 10 km d’altitude',
         'tn.jetNote': 'Niveau du courant-jet (250 hPa) : ce vent ne se sent pas au sol, mais il trouble les images. Seeing estimé mauvais au-dessus de 126 km/h (35 m/s), et aussi en dessous de 18 km/h (5 m/s).',
-        'tn.transpIndex': 'Indice 7Timer',
+        'tn.transpIndex': 'Indice, de 1 (le meilleur) à 8',
         'tn.transpMag': '{range} magnitude par masse d’air',
         'tn.aod': 'Aérosols (épaisseur optique)',
         'tn.dust': 'Poussières',
@@ -103,9 +105,10 @@ export const strings = {
         'tn.visPlus': '{value} ou plus',
         'tn.pressure': 'Pression (niveau de la mer)',
         'tn.stationAt': '{name}, à {dist}',
-        'tn.metar': 'METAR',
+        'tn.station': 'Station météo',
+        'tn.airport': 'Aéroport',
         'tn.liveNone': 'Aucune mesure au sol pour ce site : les valeurs ci-dessous sont des prévisions.',
-        'tn.liveForecast': 'Prévision Open-Meteo pour l’heure en cours',
+        'tn.liveForecast': 'Prévision pour l’heure en cours',
         'tn.cover.CAVOK': 'CAVOK',
         'tn.cover.CLR': 'aucun nuage détecté',
         'tn.cover.SKC': 'ciel dégagé signalé',
@@ -118,25 +121,25 @@ export const strings = {
     },
     en: {
         'tn.tonight': 'Tonight',
-        'tn.nextNight': 'Next night',
+        'tn.nextNight': 'Tonight',
         'tn.planetary': 'Planets and Moon',
         'tn.deepSky': 'Deep sky',
         'tn.noDark': 'no full darkness',
-        'tn.noUsable': 'no usable night',
+        'tn.noUsable': 'not tonight',
         'tn.nonStop': 'around the clock',
         'tn.polar': 'Polar night: the Sun does not rise. The night is counted from one solar noon to the next.',
         'tn.polarEnd': 'End of the polar night: this night is counted from the last solar noon.',
         'tn.line': '{label}: {value}',
         'tn.estimated': '{level} (estimate)',
-        'tn.usableShort': 'Usable night',
+        'tn.usableShort': 'Dark enough',
         'tn.darkShort': 'Full darkness',
         'tn.best': 'Best window',
         'tn.bestValue': '{start} - {end}, average score {mean}',
         'tn.bestNone': 'no hour scoring 50 or more',
         'tn.sunset': 'Sunset',
         'tn.sunrise': 'Sunrise',
-        'tn.usable': 'Usable night (Sun below -6°)',
-        'tn.dark': 'Full darkness (Sun below -18°)',
+        'tn.usable': 'Dark enough (Sun 6° below horizon)',
+        'tn.dark': 'Full darkness (Sun 18° below horizon)',
         'tn.range': '{start} - {end}',
         'tn.moon': 'Moon',
         'tn.moonValue': '{phase}, {pct} lit',
@@ -144,14 +147,14 @@ export const strings = {
         'tn.moonset': 'sets {time}',
         'tn.moonUpAllNight': 'up all night',
         'tn.moonDownAllNight': 'down all night',
-        'tn.seeing': 'Seeing',
+        'tn.seeing': 'Steadiness (seeing)',
         'tn.transparency': 'Transparency',
         'tn.dew': 'Dew',
         'tn.dewGood': 'low risk',
         'tn.dewFair': 'moderate risk',
         'tn.dewPoor': 'high risk',
         'tn.strip': 'The next seven nights',
-        'tn.stripHint': 'Scroll the strip to the right for the following nights.',
+        'tn.stripHint': 'Swipe or scroll sideways to see the following nights.',
         'tn.noNight': 'The Sun does not set at this latitude right now: there is no night to show.',
         'tn.noForecast': 'Forecast unavailable: only the times are shown.',
         'tn.rowScore': 'Score',
@@ -165,7 +168,7 @@ export const strings = {
         'tn.legNaut': 'nautical twilight',
         'tn.legAstro': 'astronomical twilight',
         'tn.legNight': 'full darkness',
-        'tn.legScore': 'score out of 100: 70 excellent, 50 good, 30 mediocre',
+        'tn.legScore': 'score out of 100: 70+ excellent, 50+ good, 30+ fair',
         'tn.legLayers': 'clouds in % of the sky, then by level: the lighter the cell, the cloudier the sky',
         'tn.legMoon': 'Moon above the horizon',
         'tn.legNow': 'now',
@@ -176,29 +179,29 @@ export const strings = {
         'tn.cloudMid': 'Mid-level clouds',
         'tn.cloudHigh': 'High clouds',
         'tn.metarLow': 'Clouds observed from the ground',
-        'tn.metarNone': 'no low cloud',
+        'tn.metarNone': 'no low clouds',
         'tn.metarUnknown': 'not reported',
         'tn.metarObscured': 'sky obscured',
         'tn.metarObscuredAt': 'sky obscured, vertical visibility {height}',
         'tn.metarBase': '{cover} at {base}',
-        'tn.metarAuto': 'Automatic station: it only sees straight overhead.',
-        'tn.seeingIndex': '7Timer index',
-        'tn.seeingArc': '{range} arcseconds',
+        'tn.metarAuto': 'Automated station: it only sees straight overhead.',
+        'tn.seeingIndex': 'Index, from 1 (best) to 8',
+        'tn.seeingArc': 'stars blurred to {range} arcseconds',
         'tn.jet': 'Wind at 34,000 ft',
-        'tn.jetNote': 'Jet stream level (250 hPa): this wind is not felt on the ground, but it blurs the view. Seeing is estimated as poor above 78 mph (35 m/s), and also below 11 mph (5 m/s).',
-        'tn.transpIndex': '7Timer index',
-        'tn.transpMag': '{range} magnitude per air mass',
+        'tn.jetNote': 'Jet stream level: this wind is not felt on the ground, but it blurs the view. Seeing is estimated as poor above 78 mph, and also below 11 mph.',
+        'tn.transpIndex': 'Index, from 1 (best) to 8',
+        'tn.transpMag': 'stars overhead dimmed by {range} magnitude',
         'tn.aod': 'Aerosols (optical depth)',
         'tn.dust': 'Dust',
         'tn.spread': 'Temperature - dew point spread',
         'tn.humidity': 'Humidity',
         'tn.moonAlt': 'Altitude right now',
         'tn.moonBelow': 'below the horizon',
-        'tn.moonIllum': 'Illuminated fraction',
+        'tn.moonIllum': 'lit',
         'tn.live': 'Live measurements',
         'tn.temp': 'Temperature',
         'tn.dewPoint': 'Dew point',
-        'tn.rain': 'Rain over 6 minutes',
+        'tn.rain': 'Rain in the last 6 minutes',
         'tn.wind': 'Wind',
         'tn.windValue': '{speed}, from {dir}',
         'tn.gust': 'Gusts',
@@ -206,13 +209,14 @@ export const strings = {
         'tn.visPlus': '{value} or more',
         'tn.pressure': 'Sea-level pressure',
         'tn.stationAt': '{name}, {dist} away',
-        'tn.metar': 'METAR',
+        'tn.station': 'Weather station',
+        'tn.airport': 'Airport',
         'tn.liveNone': 'No ground measurement for this site: the values below are forecasts.',
-        'tn.liveForecast': 'Open-Meteo forecast for the current hour',
+        'tn.liveForecast': 'Forecast for the current hour',
         'tn.cover.CAVOK': 'CAVOK',
-        'tn.cover.CLR': 'no cloud detected',
+        'tn.cover.CLR': 'no clouds detected',
         'tn.cover.SKC': 'clear sky reported',
-        'tn.cover.NSC': 'no significant cloud',
+        'tn.cover.NSC': 'no significant clouds',
         'tn.cover.FEW': 'few clouds',
         'tn.cover.SCT': 'scattered clouds',
         'tn.cover.BKN': 'broken clouds',
@@ -268,10 +272,10 @@ function moonLine(ctx, night) {
         pct: fmt.percent(night.moon.fraction * 100)
     })];
     if (night.moonrise) {
-        parts.push(t('tn.moonrise', { time: fmt.time(night.moonrise, tz) }));
+        parts.push(t('tn.moonrise', { time: fmt.time(fmt.minute(night.moonrise), tz) }));
     }
     if (night.moonset) {
-        parts.push(t('tn.moonset', { time: fmt.time(night.moonset, tz) }));
+        parts.push(t('tn.moonset', { time: fmt.time(fmt.minute(night.moonset), tz) }));
     }
     if (!night.moonrise && !night.moonset) {
         parts.push(t(night.moon.alt > 0 ? 'tn.moonUpAllNight' : 'tn.moonDownAllNight'));
@@ -340,13 +344,13 @@ function rangeOf(ctx, night, start, end, noneKey) {
 function tonightCard(ctx, night, report, forecast, seeing) {
     const { t, h, fmt, tz, card, kv, badge } = ctx;
     const started = night.sunset <= ctx.now();
-    // Ce qui vient des previsions porte sa source et son age, et se grise a
-    // part quand la prevision est perimee : les horaires, eux, sont calcules
-    // et ne periment pas.
+    // Ce qui vient des previsions porte son age, et se grise a part quand la
+    // prevision est perimee : les horaires, eux, sont calcules et ne periment
+    // pas.
     const fromForecast = forecast.state === 'off' ? null : h('div', { class: 'tn-forecast stale-owner' },
         h('div', { class: 'tn-forecast-head' },
-            badge(forecast, `Open-Meteo, ${t('feed.forecast')}`),
-            seeing.state === 'ok' ? badge(seeing, '7Timer') : null),
+            badge(forecast, t('feed.forecast')),
+            seeing.state === 'ok' ? badge(seeing, t('tn.seeing')) : null),
         verdictRow(ctx, report),
         report.hours.length ? kv(t('tn.best'), bestText(ctx, report)) : h('p', { class: 'empty' }, t('tn.noForecast')),
         report.hours.length ? qualityPills(ctx, report) : null);
@@ -356,10 +360,10 @@ function tonightCard(ctx, night, report, forecast, seeing) {
         night.noSunset || night.noSunrise
             ? h('p', { class: 'note' }, t(night.noSunrise ? 'tn.polar' : 'tn.polarEnd'))
             : null,
-        night.noSunset ? null : kv(t('tn.sunset'), fmt.time(night.sunset, tz)),
+        night.noSunset ? null : kv(t('tn.sunset'), fmt.time(fmt.minute(night.sunset), tz)),
         kv(t('tn.usable'), rangeOf(ctx, night, night.civilEnd, night.civilStart, 'tn.noUsable')),
         kv(t('tn.dark'), rangeOf(ctx, night, night.darkStart, night.darkEnd, 'tn.noDark')),
-        night.noSunrise ? null : kv(t('tn.sunrise'), fmt.time(night.sunrise, tz)),
+        night.noSunrise ? null : kv(t('tn.sunrise'), fmt.time(fmt.minute(night.sunrise), tz)),
         kv(t('tn.moon'), moonLine(ctx, night)));
 }
 
@@ -523,20 +527,22 @@ function nightChart(ctx, night, report) {
     }
 
     // Heures de debut et de fin de la nuit, aux deux bouts.
-    svg.appendChild(s('text', { class: 'label-strong', x: left, y: H - 3 }, fmt.time(night.sunset, tz)));
+    svg.appendChild(s('text', { class: 'label-strong', x: left, y: H - 3 }, fmt.time(fmt.minute(night.sunset), tz)));
     svg.appendChild(s('text', {
         class: 'label-strong', x: W - right, y: H - 3, 'text-anchor': 'end'
-    }, fmt.time(night.sunrise, tz)));
+    }, fmt.time(fmt.minute(night.sunrise), tz)));
     return svg;
 }
 
 function nightCard(ctx, night, report) {
     const { t, h, fmt, tz } = ctx;
     const line = (label, value) => h('p', { class: 'note' }, t('tn.line', { label, value }));
+    const chart = nightChart(ctx, night, report);
     return h('article', { class: 'card tn-night', style: { '--tn-ratio': nightRatio(night).toFixed(3) } },
         h('h3', { class: 'tn-night-title' }, t('common.night', { day: fmt.day(night.sunset, tz) })),
         verdictRow(ctx, report),
-        nightChart(ctx, night, report),
+        // Chaque nuit a son bouton : le coucher du Soleil les distingue.
+        zoomable(chart, `tn-chart-${Math.round(sec(night.sunset))}`, { title: chart.getAttribute('aria-label') }),
         report.hours.length ? line(t('tn.best'), bestText(ctx, report)) : null,
         report.hours.length ? qualityPills(ctx, report) : null,
         // Les heures sont ecrites pour chaque nuit : les bandes du dessin ne
@@ -629,7 +635,7 @@ function cloudsNow(ctx, forecast, metar) {
     if (metar.state === 'ok') {
         const m = metar.data;
         rows.push(kv(t('tn.metarLow'), metarText(ctx, m), [
-            m.time ? badge({ fetched: m.time, staleAfter: METAR_STALE_S }, `METAR ${m.id}`) : null,
+            m.time ? badge({ fetched: m.time, staleAfter: METAR_STALE_S }) : null,
             // Un ciel invisible est le pire des cas pour observer.
             ctx.quality.metarSky(m, ctx.imperial).state === 'obscured' ? ctx.levelPill('poor') : null
         ]));
@@ -637,7 +643,7 @@ function cloudsNow(ctx, forecast, metar) {
             rows.push(h('p', { class: 'note' }, t('tn.metarAuto')));
         }
     }
-    return card([t('tn.clouds'), fh ? badge(forecast, `Open-Meteo, ${t('feed.forecast')}`) : null], rows);
+    return card([t('tn.clouds'), fh ? badge(forecast, t('feed.forecast')) : null], rows);
 }
 
 function seeingNow(ctx, seeing, forecast) {
@@ -657,7 +663,7 @@ function seeingNow(ctx, seeing, forecast) {
         const jetLevel = ctx.quality.jetLevel(jet);
         rows.push(kv(t('tn.jet'), fmt.speed(jet), [
             levelPill(jetLevel), ' ', t('feed.estimate'), ' ',
-            badge(forecast, `Open-Meteo, ${t('feed.forecast')}`)
+            badge(forecast, t('feed.forecast'))
         ]));
         rows.push(h('p', { class: 'note' }, t('tn.jetNote')));
         if (!level) {
@@ -667,7 +673,7 @@ function seeingNow(ctx, seeing, forecast) {
     if (rows.length === 0) {
         rows.push(ctx.feedMessage(seeing) || ctx.empty(t('feed.missing')));
     }
-    return sourced(card([t('tn.seeing'), levelPill(level), seeing.state === 'ok' ? badge(seeing, '7Timer') : null], rows));
+    return sourced(card([t('tn.seeing'), levelPill(level), seeing.state === 'ok' ? badge(seeing) : null], rows));
 }
 
 function transparencyNow(ctx, seeing, air, forecast) {
@@ -685,11 +691,10 @@ function transparencyNow(ctx, seeing, air, forecast) {
     const aod = ah ? ctx.quality.nearest(ah.t, ah.aod, at - 1800, 5400) : null;
     const dust = ah ? ctx.quality.nearest(ah.t, ah.dust, at - 1800, 5400) : null;
     if (fmt.known(aod)) {
-        rows.push(kv(t('tn.aod'), fmt.num(aod, 2), badge(air, 'Open-Meteo, CAMS')));
+        rows.push(kv(t('tn.aod'), fmt.num(aod, 2), badge(air)));
     }
     if (fmt.known(dust)) {
-        rows.push(kv(t('tn.dust'), `${fmt.num(dust, 0)}\u00a0\u00b5g/m\u00b3`,
-            badge(air, 'Open-Meteo, CAMS')));
+        rows.push(kv(t('tn.dust'), `${fmt.num(dust, 0)}\u00a0\u00b5g/m\u00b3`, badge(air)));
     }
     const fh = hourlyOf(forecast);
     const rh = fh ? ctx.quality.nearest(fh.t, fh.rh, at - 1800, 3600) : null;
@@ -697,10 +702,10 @@ function transparencyNow(ctx, seeing, air, forecast) {
     if (rows.length === 0) {
         rows.push(ctx.feedMessage(seeing) || ctx.empty(t('feed.missing')));
     }
-    return sourced(card([t('tn.transparency'), levelPill(level), seeing.state === 'ok' ? badge(seeing, '7Timer') : null], rows));
+    return sourced(card([t('tn.transparency'), levelPill(level), seeing.state === 'ok' ? badge(seeing) : null], rows));
 }
 
-/** Temperature et point de rosee les plus fiables du moment, avec leur source. */
+/** Temperature et point de rosee les plus fiables du moment, et d'ou ils viennent. */
 function currentAir(ctx, mf, metar, forecast) {
     const station = mf.state === 'ok' && mf.data.roles && Array.isArray(mf.data.stations)
         ? mf.data.stations.find((x) => x && x.id === mf.data.roles.temp)
@@ -711,14 +716,14 @@ function currentAir(ctx, mf, metar, forecast) {
         return {
             temp: station.temp, dew: station.dew, rh: station.rh,
             feed: { fetched: station.time, staleAfter: STATION_STALE_S, forceStale: station.stale === true },
-            source: `M\u00e9t\u00e9o-France, ${station.name || station.id}`
+            from: station.name || station.id
         };
     }
     if (metar.state === 'ok' && fresh(metar.data.time, METAR_STALE_S) &&
         ctx.fmt.known(metar.data.temp) && ctx.fmt.known(metar.data.dewp)) {
         return {
             temp: metar.data.temp, dew: metar.data.dewp, rh: null,
-            feed: { fetched: metar.data.time, staleAfter: METAR_STALE_S }, source: `METAR ${metar.data.id}`
+            feed: { fetched: metar.data.time, staleAfter: METAR_STALE_S }, from: ctx.quality.airportName(metar.data)
         };
     }
     const fh = hourlyOf(forecast);
@@ -729,7 +734,7 @@ function currentAir(ctx, mf, metar, forecast) {
         if (ctx.fmt.known(temp) && ctx.fmt.known(dew)) {
             return {
                 temp, dew, rh: ctx.quality.nearest(fh.t, fh.rh, at, 3600),
-                feed: forecast, source: `Open-Meteo, ${ctx.t('feed.forecast')}`
+                feed: forecast, from: ctx.t('feed.forecast')
             };
         }
     }
@@ -745,7 +750,7 @@ function dewNow(ctx, mf, metar, forecast) {
     const spread = air.temp - air.dew;
     const level = ctx.quality.dewLevel(spread);
     const text = { good: 'tn.dewGood', fair: 'tn.dewFair', poor: 'tn.dewPoor' }[level];
-    return sourced(card([t('tn.dew'), levelPill(level, t(text)), badge(air.feed, air.source)],
+    return sourced(card([t('tn.dew'), levelPill(level, t(text)), badge(air.feed, air.from)],
         kv(t('tn.spread'), fmt.tempDelta(spread)),
         kv(t('tn.temp'), fmt.temp(air.temp)),
         kv(t('tn.dewPoint'), fmt.temp(air.dew)),
@@ -757,7 +762,7 @@ function moonNow(ctx) {
     const moon = ctx.sky.moonState(ctx.now(), ctx.observer);
     return card(t('tn.moon'),
         kv(t(moon.key), fmt.percent(moon.fraction * 100), t('tn.moonIllum')),
-        kv(t('tn.moonAlt'), moon.alt > 0 ? `${fmt.deg(moon.alt)} ${fmt.compass(moon.az)}` : t('tn.moonBelow')),
+        kv(t('tn.moonAlt'), moon.alt > 0 ? `${fmt.deg(moon.alt)}, ${fmt.compass(moon.az)}` : t('tn.moonBelow')),
         kv(t('common.distance'), fmt.distKm(moon.distKm)));
 }
 
@@ -835,7 +840,7 @@ function liveCard(ctx, mf, metar, forecast) {
                 }
             }
             if (rows.length > 0) {
-                blocks.push(stationBlock(ctx, 'M\u00e9t\u00e9o-France', stationBadge(ctx, st, STATION_STALE_S), rows));
+                blocks.push(stationBlock(ctx, t('tn.station'), stationBadge(ctx, st, STATION_STALE_S), rows));
             }
         }
     }
@@ -865,8 +870,8 @@ function liveCard(ctx, mf, metar, forecast) {
         if (m.raw) {
             rows.push(h('code', { class: 'tn-metar' }, m.raw));
         }
-        blocks.push(stationBlock(ctx, t('tn.metar'),
-            stationBadge(ctx, { id: m.id, name: m.name || m.id, lat: m.lat, lon: m.lon, time: m.time }, METAR_STALE_S),
+        blocks.push(stationBlock(ctx, t('tn.airport'),
+            stationBadge(ctx, { id: m.id, name: ctx.quality.airportName(m), lat: m.lat, lon: m.lon, time: m.time }, METAR_STALE_S),
             rows));
     }
 
@@ -876,7 +881,7 @@ function liveCard(ctx, mf, metar, forecast) {
         const at = ctx.nowSec() - 1800;
         const pick = (series) => ctx.quality.nearest(fh.t, series, at, 3600);
         note = h('p', { class: 'note tn-live-note' }, t('tn.liveNone'));
-        blocks.push(stationBlock(ctx, t('tn.liveForecast'), ctx.badge(forecast, 'Open-Meteo'), [
+        blocks.push(stationBlock(ctx, t('tn.liveForecast'), ctx.badge(forecast), [
             measure(ctx, t('tn.temp'), fmt.temp(pick(fh.temp))),
             measure(ctx, t('tn.dewPoint'), fmt.temp(pick(fh.dew))),
             measure(ctx, t('tn.humidity'), fmt.percent(pick(fh.rh))),
@@ -917,7 +922,7 @@ export async function render(root, ctx) {
             }, { passive: true });
             return h('section', { class: 'card stale-owner' },
                 h('h2', { class: 'card-title' }, t('tn.strip'),
-                    forecast.state === 'ok' ? ctx.badge(forecast, 'Open-Meteo') : null),
+                    forecast.state === 'ok' ? ctx.badge(forecast, t('feed.forecast')) : null),
                 h('p', { class: 'note tn-hint' }, t('tn.stripHint')),
                 strip,
                 stripLegend(ctx));

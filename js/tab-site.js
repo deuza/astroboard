@@ -1,5 +1,5 @@
 // =============================================================================
-// Astro 1.0.0 - rubrique "Site"
+// AstroBoard - rubrique "Site"
 //
 //   - visuel 15 : les lumieres nocturnes autour du lieu, avec le fond de ciel
 //     de la conf (SQM, Bortle) et la magnitude limite a l'oeil nu
@@ -11,6 +11,8 @@
 // des mesures : la page le dit.
 // =============================================================================
 
+import { zoomable } from './lightbox.js?v=1.0.0-9';
+
 export const css = 'css/tab-site.css';
 
 export const strings = {
@@ -18,6 +20,7 @@ export const strings = {
         'si.lightsTitle': 'Lumières nocturnes et fond de ciel',
         'si.skyTitle': 'Fond de ciel du lieu',
         'si.lightsAlt': 'Lumières nocturnes vues de l’espace autour du site {site}, nord en haut',
+        'si.lightsFull': 'Lumières nocturnes vues de l’espace',
         'si.lightsRead': 'Plus c’est clair, plus le sol éclaire le ciel : villes, routes, zones d’activité.',
         'si.lightsFixed': 'Image fixe : elle est collectée une seule fois et ne change pas d’une nuit à l’autre.',
         'si.extent': 'Étendue : {w} d’ouest en est, {h} du nord au sud. Nord en haut.',
@@ -36,7 +39,7 @@ export const strings = {
         'si.gearNone': 'aucun, tout est jugé à l’œil nu',
         'si.mm': '{value} mm',
         'si.minAlt': 'Hauteur minimale des cibles',
-        'si.skyNote': 'Le SQM et la classe de Bortle viennent de la conf du site : la page ne les mesure pas. La magnitude limite en est déduite par la formule de K. Fisher (Unihedron).',
+        'si.skyNote': 'Le SQM et la classe de Bortle viennent de la conf du site : la page ne les mesure pas. La magnitude limite se déduit du SQM et de la pupille.',
         'si.skyNoSqm': 'Sans SQM dans la conf, la magnitude limite part d’une base de 6.',
         'si.bortle.1': 'site d’un noir excellent',
         'si.bortle.2': 'site vraiment noir',
@@ -73,19 +76,15 @@ export const strings = {
         'si.west': 'O',
         'si.altitude': 'Altitude',
         'si.altFrom.conf': 'fournie par la conf',
-        'si.altFrom.open-meteo': 'lue chez Open-Meteo',
+        'si.altFrom.open-meteo': 'relevée automatiquement',
         'si.altUnknown': 'inconnue',
         'si.tz': 'Fuseau horaire',
         'si.localTime': 'Heure locale',
         'si.localValue': '{time} ({offset})',
-        'si.model': 'Modèle météo',
-        'si.modelJoin': '{first}, complété par {rest}',
-        'si.metar': 'Aérodrome du METAR',
-        'si.cloudImage': 'Image satellite des nuages',
+        'si.metar': 'Aéroport des relevés météo',
         'si.none': 'aucun',
-        'si.noneF': 'aucune',
         'si.sats': 'Satellites suivis',
-        'si.version': 'Version d’Astro',
+        'si.version': 'Version d’AstroBoard',
         'si.default': 'Aucune position n’est réglée pour ce site : il est placé à Paris par défaut.',
         'si.fallback': 'Aucun site n’est configuré : le tableau de bord montre Paris par défaut.',
         'si.privacy': 'La position affichée est celle que publie le script de collecte, arrondie selon la conf. La position exacte ne quitte pas le serveur.',
@@ -113,24 +112,27 @@ export const strings = {
         'si.once': 'une seule fois',
         'si.lastOkValue': '{age} ({when})',
         'si.overdue': 'attendue depuis {amount}',
-        'si.src.kp': 'Indice Kp (NOAA SWPC)',
-        'si.src.aurora': 'Ovale auroral (NOAA SWPC)',
-        'si.src.sun': 'Image du Soleil (NASA SDO)',
-        'si.src.tle': 'Orbites des satellites (N2YO)',
-        'si.src.neo': 'Géocroiseurs (NASA NeoWs)',
-        'si.src.elevation': 'Altitude du lieu (Open-Meteo)',
-        'si.src.lights': 'Lumières nocturnes (NASA GIBS)',
-        'si.src.forecast': 'Prévisions météo (Open-Meteo)',
-        'si.src.grid': 'Grille de nuages (Open-Meteo)',
-        'si.src.air': 'Aérosols et poussières (Open-Meteo)',
-        'si.src.seeing': 'Seeing et transparence (7Timer)',
-        'si.src.meteofrance': 'Stations Météo-France',
-        'si.src.metar': 'METAR (NOAA AWC)',
+        'si.src.kp': 'Indice Kp',
+        'si.src.aurora': 'Ovale auroral',
+        'si.src.sun': 'Image du Soleil',
+        'si.src.tle': 'Orbites des satellites',
+        'si.src.neo': 'Géocroiseurs',
+        'si.src.apod': 'Image du jour',
+        'si.src.earth': 'Terre vue de l’espace',
+        'si.src.mars': 'Photos de Mars',
+        'si.src.elevation': 'Altitude du lieu',
+        'si.src.lights': 'Lumières nocturnes',
+        'si.src.forecast': 'Prévisions météo',
+        'si.src.grid': 'Grille de nuages',
+        'si.src.air': 'Aérosols et poussières',
+        'si.src.seeing': 'Seeing et transparence',
+        'si.src.meteofrance': 'Stations météo',
+        'si.src.metar': 'Relevé de l’aéroport',
         'si.src.clouds': 'Image satellite des nuages',
-        'si.src.passes': 'Passages de satellites (N2YO)',
+        'si.src.passes': 'Passages de satellites',
         'si.why.conf': 'valeur fournie par la conf',
-        'si.why.no_station': 'aucune station Météo-France pour ce site',
-        'si.why.no_airfield': 'aucun aérodrome METAR pour ce site',
+        'si.why.no_station': 'aucune station pour ce site',
+        'si.why.no_airfield': 'aucun aéroport pour ce site',
         'si.why.no_sat': 'aucun satellite dans SAT_IDS',
         'si.why.no_key': 'clé absente',
         'si.why.pending': 'collecte en cours ou interrompue',
@@ -152,28 +154,29 @@ export const strings = {
         'si.why.other': 'code {code}'
     },
     en: {
-        'si.lightsTitle': 'Night lights and sky background',
-        'si.skyTitle': 'Sky background at the site',
+        'si.lightsTitle': 'Night lights and sky brightness',
+        'si.skyTitle': 'Sky brightness at the site',
         'si.lightsAlt': 'Night lights seen from space around {site}, north up',
-        'si.lightsRead': 'The lighter, the more the ground lights up the sky: cities, roads, industrial areas.',
+        'si.lightsFull': 'Night lights seen from space',
+        'si.lightsRead': 'The brighter the spot, the more its lights wash out the sky: cities, roads, industrial areas.',
         'si.lightsFixed': 'Fixed image: it is collected only once and does not change from one night to the next.',
         'si.extent': 'Extent: {w} from west to east, {h} from north to south. North is up.',
         'si.imgError': 'The image could not be displayed.',
-        'si.sqm': 'SQM',
+        'si.sqm': 'Sky brightness (SQM)',
         'si.sqmValue': '{value} mag/arcsec²',
         'si.bortle': 'Bortle scale',
         'si.bortleValue': 'class {value}',
         'si.notSet': 'not set',
         'si.notSetF': 'not set',
-        'si.nakedEye': 'Naked-eye limiting magnitude',
+        'si.nakedEye': 'Faintest magnitude visible to the eye',
         'si.about': 'about {value}',
         'si.forPupil': 'for a {value} mm pupil',
         'si.pupil': 'Dark-adapted eye pupil',
         'si.gear': 'Equipment',
-        'si.gearNone': 'none, everything is judged with the naked eye',
+        'si.gearNone': 'none: everything is rated for the naked eye',
         'si.mm': '{value} mm',
         'si.minAlt': 'Minimum target altitude',
-        'si.skyNote': 'The SQM and the Bortle class come from the site configuration: the page does not measure them. The limiting magnitude is derived from them with the formula by K. Fisher (Unihedron).',
+        'si.skyNote': 'The SQM and the Bortle class come from the site configuration: the page does not measure them. The limiting magnitude is derived from the SQM and the eye pupil.',
         'si.skyNoSqm': 'Without an SQM in the configuration, the limiting magnitude starts from a base of 6.',
         'si.bortle.1': 'excellent dark-sky site',
         'si.bortle.2': 'truly dark site',
@@ -197,11 +200,11 @@ export const strings = {
         'si.sensor': 'sensor',
         'si.fieldDeg': '{value}°',
         'si.fieldArcmin': '{a} x {b} arcminutes',
-        'si.limitMaker': '{value}, announced by the maker, with stacking',
+        'si.limitMaker': '{value} with image stacking, per the manufacturer',
         'si.useful': '{value} mm (useful: {eye} mm)',
-        'si.instNote': 'Limiting magnitudes estimated for this sky background: orders of magnitude, not measurements. The larger the number, the fainter the objects the instrument shows.',
+        'si.instNote': 'Faintest magnitudes estimated for this sky: rough figures, not measurements. The larger the number, the fainter the objects the instrument shows.',
         'si.instWide': 'An exit pupil wider than the eye pupil is only partly used: only the light entering the eye counts.',
-        'si.placeTitle': 'Site sheet',
+        'si.placeTitle': 'About this location',
         'si.name': 'Name',
         'si.position': 'Published position',
         'si.north': 'N',
@@ -210,19 +213,15 @@ export const strings = {
         'si.west': 'W',
         'si.altitude': 'Elevation',
         'si.altFrom.conf': 'set in the configuration',
-        'si.altFrom.open-meteo': 'read from Open-Meteo',
+        'si.altFrom.open-meteo': 'looked up automatically',
         'si.altUnknown': 'unknown',
         'si.tz': 'Time zone',
         'si.localTime': 'Local time',
         'si.localValue': '{time} ({offset})',
-        'si.model': 'Weather model',
-        'si.modelJoin': '{first}, extended by {rest}',
-        'si.metar': 'METAR airfield',
-        'si.cloudImage': 'Cloud satellite image',
+        'si.metar': 'Airport for weather reports',
         'si.none': 'none',
-        'si.noneF': 'none',
         'si.sats': 'Tracked satellites',
-        'si.version': 'Astro version',
+        'si.version': 'AstroBoard version',
         'si.default': 'No position is set for this site: it is placed in Paris by default.',
         'si.fallback': 'No site is configured: the dashboard shows Paris by default.',
         'si.privacy': 'The position shown is the one published by the collection script, rounded as set in the configuration. The exact position never leaves the server.',
@@ -230,14 +229,14 @@ export const strings = {
         'si.lastRun': 'Last activity of the collection script',
         'si.lastRunValue': '{age} ({when})',
         'si.late': 'late',
-        'si.lateHint': 'The collection script no longer seems to run: check its scheduled task (cron) on the server.',
+        'si.lateHint': 'The collection script seems to have stopped: check its scheduled task (cron) on the server.',
         'si.noStatus': 'Collection status unavailable for now.',
         'si.scope.app': 'General sources, shared by all sites',
         'si.scope.site': 'Sources of this site',
         'si.col.source': 'Source',
         'si.col.state': 'Status',
         'si.col.lastOk': 'Last success',
-        'si.col.period': 'Period',
+        'si.col.period': 'Every',
         'si.col.next': 'Next collection',
         'si.state.ok': 'up to date',
         'si.state.partial': 'partial',
@@ -249,25 +248,28 @@ export const strings = {
         'si.never': 'never',
         'si.once': 'only once',
         'si.lastOkValue': '{age} ({when})',
-        'si.overdue': 'expected for {amount}',
-        'si.src.kp': 'Kp index (NOAA SWPC)',
-        'si.src.aurora': 'Auroral oval (NOAA SWPC)',
-        'si.src.sun': 'Sun image (NASA SDO)',
-        'si.src.tle': 'Satellite orbits (N2YO)',
-        'si.src.neo': 'Near-Earth objects (NASA NeoWs)',
-        'si.src.elevation': 'Site elevation (Open-Meteo)',
-        'si.src.lights': 'Night lights (NASA GIBS)',
-        'si.src.forecast': 'Weather forecast (Open-Meteo)',
-        'si.src.grid': 'Cloud grid (Open-Meteo)',
-        'si.src.air': 'Aerosols and dust (Open-Meteo)',
-        'si.src.seeing': 'Seeing and transparency (7Timer)',
-        'si.src.meteofrance': 'Météo-France stations',
-        'si.src.metar': 'METAR (NOAA AWC)',
+        'si.overdue': 'overdue by {amount}',
+        'si.src.kp': 'Kp index',
+        'si.src.aurora': 'Auroral oval',
+        'si.src.sun': 'Sun image',
+        'si.src.tle': 'Satellite orbits',
+        'si.src.neo': 'Near-Earth objects',
+        'si.src.apod': 'Picture of the day',
+        'si.src.earth': 'Earth from space',
+        'si.src.mars': 'Photos of Mars',
+        'si.src.elevation': 'Site elevation',
+        'si.src.lights': 'Night lights',
+        'si.src.forecast': 'Weather forecast',
+        'si.src.grid': 'Cloud grid',
+        'si.src.air': 'Aerosols and dust',
+        'si.src.seeing': 'Seeing and transparency',
+        'si.src.meteofrance': 'Weather stations',
+        'si.src.metar': 'Airport weather report',
         'si.src.clouds': 'Cloud satellite image',
-        'si.src.passes': 'Satellite passes (N2YO)',
+        'si.src.passes': 'Satellite passes',
         'si.why.conf': 'value set in the configuration',
-        'si.why.no_station': 'no Météo-France station for this site',
-        'si.why.no_airfield': 'no METAR airfield for this site',
+        'si.why.no_station': 'no station for this site',
+        'si.why.no_airfield': 'no airport for this site',
         'si.why.no_sat': 'no satellite in SAT_IDS',
         'si.why.no_key': 'key missing',
         'si.why.pending': 'collection in progress or interrupted',
@@ -290,14 +292,8 @@ export const strings = {
     }
 };
 
-// Noms des fournisseurs d'image de nuages, tels qu'ils doivent etre lus.
-const PROVIDERS = {
-    eumetsat: 'EUMETSAT, Meteosat',
-    'goes-east': 'NASA GIBS, GOES-East'
-};
-
 // Sources suivies par le script de collecte, dans l'ordre ou il les traite.
-const APP_SOURCES = ['kp', 'aurora', 'sun', 'tle', 'neo'];
+const APP_SOURCES = ['kp', 'aurora', 'sun', 'tle', 'neo', 'apod', 'earth', 'mars'];
 const SITE_SOURCES = ['elevation', 'lights', 'forecast', 'grid', 'air', 'seeing', 'meteofrance', 'metar', 'clouds', 'passes'];
 
 // Regles du script de collecte, reprises ici pour annoncer la suite : apres
@@ -395,20 +391,29 @@ function lightsFrame(ctx, feed) {
         class: 'si-frame',
         style: { 'aspect-ratio': `${data.width || 4} / ${data.height || 3}` }
     });
+    const alt = t('si.lightsAlt', { site: ctx.place.name });
+    // Le cadre s'ouvre en plein ecran, avec le repere du site.
+    const shown = zoomable(frame, 'si-lights', {
+        label: alt, title: t('si.lightsFull'), note: t('si.lightsRead'), photo: true
+    });
     frame.appendChild(h('img', {
         class: 'si-img photo',
         src: ctx.fileUrl('lights', data.file, feed.fetched),
-        alt: t('si.lightsAlt', { site: ctx.place.name }),
+        alt,
         on: {
-            // Fichier absent ou illisible : un message, pas une image cassee.
-            error: () => ctx.fill(frame, h('p', { class: 'empty si-frame-msg' }, t('si.imgError')))
+            // Fichier absent ou illisible : un message, pas une image cassee, et
+            // rien a agrandir.
+            error: () => {
+                ctx.fill(frame, h('p', { class: 'empty si-frame-msg' }, t('si.imgError')));
+                shown.replaceWith(frame);
+            }
         }
     }));
     const pin = sitePin(ctx, data.bbox);
     if (pin) {
         frame.appendChild(pin);
     }
-    return frame;
+    return shown;
 }
 
 /** Description d'une classe de Bortle, ou d'une fourchette comme "8-9". */
@@ -442,12 +447,10 @@ function skyCard(ctx, feed) {
     const o = observingOf(ctx);
     const limit = ctx.sky.nakedEyeLimit(o.sqm, o.pupil);
     const parts = [];
-    let source = null;
 
     // Source eteinte : pas d'image. Source absente : un message discret.
     if (feed.state === 'ok' && feed.data.file && feed.data.bbox) {
         const size = extentOf(ctx, feed.data.bbox);
-        source = ctx.badge(feed, 'NASA GIBS, VIIRS Black Marble');
         parts.push(
             lightsFrame(ctx, feed),
             h('p', { class: 'note si-first-note' }, t('si.lightsRead')),
@@ -464,9 +467,9 @@ function skyCard(ctx, feed) {
         kv(t('si.nakedEye'), t('si.about', { value: fmt.mag(limit) }),
             t('si.forPupil', { value: plain(ctx, o.pupil, 1) })),
         o.sqm === null ? h('p', { class: 'note' }, t('si.skyNoSqm')) : null,
-        h('p', { class: 'note' }, t('si.skyNote')));
+        o.sqm === null && o.bortle === null ? null : h('p', { class: 'note' }, t('si.skyNote')));
     return h('section', { class: ['card', feed.stale ? 'is-stale-block' : null] },
-        h('h2', { class: 'card-title' }, t(feed.state === 'off' ? 'si.skyTitle' : 'si.lightsTitle'), source),
+        h('h2', { class: 'card-title' }, t(feed.state === 'off' ? 'si.skyTitle' : 'si.lightsTitle')),
         parts);
 }
 
@@ -562,10 +565,6 @@ function localTimeRow(ctx) {
 function placeCard(ctx, tle) {
     const { t, h, fmt, card, kv } = ctx;
     const place = ctx.place;
-    const models = ctx.site.weather && Array.isArray(ctx.site.weather.models) ? ctx.site.weather.models : [];
-    const modelText = models.length > 1
-        ? t('si.modelJoin', { first: models[0], rest: models.slice(1).join(', ') })
-        : (models[0] || t('si.none'));
 
     // Les noms des satellites viennent des orbites collectees, quand il y en a.
     const names = new Map();
@@ -588,9 +587,6 @@ function placeCard(ctx, tle) {
         altitude = fmt.height(place.alt);
         altitudeFrom = ctx.has(`si.altFrom.${place.alt_source}`) ? t(`si.altFrom.${place.alt_source}`) : null;
     }
-    const provider = ctx.site.clouds && ctx.site.clouds !== 'none'
-        ? (PROVIDERS[ctx.site.clouds] || String(ctx.site.clouds))
-        : t('si.noneF');
 
     return card(t('si.placeTitle'),
         ctx.app.fallback ? h('p', { class: 'note si-warning' }, t('si.fallback')) : null,
@@ -603,14 +599,13 @@ function placeCard(ctx, tle) {
         kv(t('si.altitude'), altitude, altitudeFrom),
         kv(t('si.tz'), place.tz),
         localTimeRow(ctx),
-        kv(t('si.model'), modelText),
         kv(t('si.metar'), ctx.site.metar || t('si.none')),
-        kv(t('si.cloudImage'), provider),
         kv(t('si.sats'), satList),
         ctx.instruments.length === 0 ? kv(t('si.gear'), t('si.gearNone')) : null,
         kv(t('si.pupil'), t('si.mm', { value: plain(ctx, observingOf(ctx).pupil, 1) })),
         kv(t('si.minAlt'), fmt.deg(ctx.minAlt)),
-        kv(t('si.version'), ctx.version),
+        // Une copie du depot, hors d'une archive, ne connait pas sa version.
+        ctx.version ? kv(t('si.version'), ctx.version) : null,
         h('p', { class: 'note' }, t('si.privacy')));
 }
 

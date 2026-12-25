@@ -1,5 +1,5 @@
 /* =============================================================================
-   Astro 1.0.0 - rubrique "Espace"
+   AstroBoard - rubrique "Espace"
    ========================================================================== */
 
 :root {
@@ -33,7 +33,7 @@ html.night {
     margin: 8px 0;
 }
 
-.chart.sp-aurora-map {
+.sp-aurora-zoom {
     flex: 1 1 280px;
     max-width: 440px;
     min-width: 0;
@@ -127,7 +127,7 @@ html.night {
     margin-left: 6px;
 }
 
-.chart.sp-kp-chart {
+.sp-kp-zoom {
     max-width: 560px;
 }
 
@@ -248,10 +248,16 @@ html.night {
     vertical-align: top;
 }
 
+/* Un titre long passe a la ligne : le tableau tient dans moins de place. */
+table.data.sp-neo-table thead th {
+    white-space: normal;
+    vertical-align: bottom;
+}
+
 .sp-neo-tag {
     display: block;
     width: fit-content;
-    margin-top: 2px;
+    margin: 2px 0 0 auto;
     padding: 0 6px;
     border: 1px solid currentColor;
     border-radius: 6px;
@@ -275,11 +281,9 @@ html.night {
     gap: 14px 22px;
 }
 
-.sp-sun-frame {
+.sp-sun > .photo-button {
     flex: 0 1 360px;
     width: min(100%, 360px);
-    overflow: hidden;
-    border-radius: 10px;
 }
 
 .sp-sun-image {
@@ -317,14 +321,19 @@ html.night {
     }
 }
 
-/* Sur un telephone, le tableau des geocroiseurs se replie en fiches : une
-   fiche par passage, chaque valeur precedee du nom de sa colonne. L'en-tete
-   reste dans la page pour les lecteurs d'ecran. */
-@media (max-width: 700px) {
-    table.data.sp-neo-table,
-    table.data.sp-neo-table tbody,
-    table.data.sp-neo-table tr {
+/* Sur un telephone ou une petite tablette, le tableau des geocroiseurs se
+   replie en fiches : une fiche par passage, chaque valeur precedee du nom de sa
+   colonne. L'en-tete reste dans la page pour les lecteurs d'ecran. */
+@media (max-width: 900px) {
+    table.data.sp-neo-table {
         display: block;
+    }
+
+    /* Les fiches vont par deux des que la place le permet. */
+    table.data.sp-neo-table tbody {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+        gap: 0 28px;
     }
 
     table.data.sp-neo-table thead {
@@ -374,6 +383,171 @@ html.night {
     }
 }
 
+/* --- La Terre vue de l'espace ------------------------------------------------- */
+
+/* Rangee de boutons : la vue choisie, l'heure montree. */
+.ea-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.ea-bar .tool {
+    color: var(--text);
+}
+
+.ea-bar .tool[aria-pressed="true"] {
+    color: var(--accent);
+}
+
+/* Sur un telephone, la date passe sous les boutons. */
+.ea-bar .ea-when {
+    flex: 1 1 14em;
+    margin: 0;
+    color: var(--text);
+    font-weight: 650;
+}
+
+.ea-sides {
+    margin: 10px 0 8px;
+    overflow-wrap: anywhere;
+}
+
+.ea-stage {
+    display: grid;
+    justify-items: center;
+}
+
+.ea-stage .photo-button {
+    width: min(100%, 460px);
+    border-radius: 50%;
+    overflow: visible;
+}
+
+.ea-globe {
+    position: relative;
+    aspect-ratio: 1 / 1;
+}
+
+/* La Terre n'occupe que le milieu des photos : le noir du tour est rogne. */
+.ea-disc {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 50%;
+}
+
+.ea-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.ea-image[hidden],
+.ea-missing[hidden] {
+    display: none;
+}
+
+.ea-missing {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    padding: 15%;
+    background: var(--bg-3);
+    color: var(--muted);
+    text-align: center;
+}
+
+.ea-marks {
+    position: absolute;
+    inset: 0;
+}
+
+/* Un lieu : un point cercle. */
+.ea-mark {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    margin: -6px 0 0 -6px;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    background: rgb(8 11 18 / 55%);
+}
+
+.ea-mark.is-here {
+    border-color: var(--accent);
+    background: var(--accent);
+    box-shadow: 0 0 0 3px rgb(8 11 18 / 60%);
+}
+
+/* Son nom, a cote du point ; trop long pour la place qui reste, il est coupe. */
+.ea-name {
+    position: absolute;
+    margin-left: 7px;
+    padding: 0 4px;
+    overflow: hidden;
+    color: #ffffff;
+    font-size: 0.86rem;
+    font-weight: 650;
+    line-height: 1.6;
+    text-overflow: ellipsis;
+    text-shadow: 0 0 3px #000000, 0 0 3px #000000, 0 0 6px #000000;
+    white-space: nowrap;
+    transform: translateY(-50%);
+}
+
+.ea-name.is-left {
+    margin: 0 7px 0 0;
+}
+
+.ea-controls {
+    width: min(100%, 460px);
+    margin: 4px auto 10px;
+    text-align: center;
+}
+
+.ea-when,
+.ea-sights {
+    color: var(--muted);
+    font-size: 0.92rem;
+}
+
+.ea-sights {
+    overflow-wrap: anywhere;
+}
+
+.ea-full[open] {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    justify-items: center;
+}
+
+.ea-full-frame {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    min-height: 0;
+    container-type: size;
+}
+
+/* La premiere valeur sert aux navigateurs qui ignorent les unites de conteneur. */
+.ea-full .ea-globe {
+    width: min(100vw, 100vh - 110px);
+    width: min(100cqw, 100cqh);
+}
+
+.ea-full .ea-name {
+    font-size: 1.05rem;
+}
+
+.ea-full .ea-controls {
+    width: min(92%, 560px);
+    margin: 0 auto max(10px, env(safe-area-inset-bottom));
+}
+
 /* Telephone : textes agrandis, le dessin y est reduit. */
 @media (max-width: 600px) {
     .chart .sp-parallel,
@@ -383,3 +557,13 @@ html.night {
         font-size: 13px;
     }
 }
+
+/* Carte des aurores : les latitudes sont ecrites par-dessus l'ovale, vert ou
+   jaune selon les donnees. Un lisere de la couleur du fond les garde lisibles. */
+.sp-aurora-zoom svg text {
+    paint-order: stroke;
+    stroke: var(--bg);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+}
+

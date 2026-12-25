@@ -1,5 +1,5 @@
 // =============================================================================
-// Astro 1.0.0 - fabrication des catalogues embarques
+// AstroBoard - fabrication des catalogues embarques
 //
 // Ce script regenere quatre fichiers du dossier catalog/ a partir de sources
 // publiques que vous telechargez vous-meme :
@@ -61,7 +61,38 @@ const POSITION_TOLERANCE = 5;
 // designent des asterismes et non les constellations entieres : les noms
 // retenus sont ceux de la liste des constellations de l'Union astronomique
 // internationale (https://www.iau.org/public/constellations/).
-const ENGLISH_FIXES = { UMa: 'Great Bear', UMi: 'Little Bear' };
+// Quatre autres noms anglais sont precises : la source en donne un seul,
+// "Compass", a deux constellations, et les noms de la meme liste levent le
+// doute pour le Burin et la Croix du Sud.
+const ENGLISH_FIXES = {
+    UMa: 'Great Bear',
+    UMi: 'Little Bear',
+    Cae: 'Engraving Tool',
+    Cir: 'Drawing Compass',
+    Cru: 'Southern Cross',
+    Pyx: 'Mariner’s Compass'
+};
+
+// Noms francais corriges : un accent oublie par la source, et l'adjectif ou le
+// complement en minuscule, comme l'ecrivent les dictionnaires.
+const FRENCH_FIXES = {
+    Ant: 'Machine pneumatique',
+    Aps: 'Oiseau de paradis',
+    CVn: 'Chiens de chasse',
+    CrA: 'Couronne australe',
+    CrB: 'Couronne boréale',
+    Eri: 'Éridan',
+    Hya: 'Hydre femelle',
+    Hyi: 'Hydre mâle',
+    PsA: 'Poisson austral',
+    TrA: 'Triangle austral',
+    Vol: 'Poisson volant'
+};
+
+// Noms d'etoiles corriges : l'orthographe retenue par l'Union astronomique
+// internationale, et un accent du francais que la source n'a pas.
+const STAR_NAMES = { Shedar: 'Schedar' };
+const FRENCH_STAR_NAMES = { Regulus: 'Régulus' };
 
 // Types d'objets du ciel profond, tels que les code d3-celestial. Le code
 // "pos" ne designe pas un objet a observer : c'est un repere de position.
@@ -82,27 +113,102 @@ const DSO_TYPES = {
     gc: { fr: 'amas globulaire', en: 'globular cluster' },
     dn: { fr: 'nébuleuse obscure', en: 'dark nebula' },
     bn: { fr: 'nébuleuse brillante', en: 'bright nebula' },
-    sfr: { fr: "région de formation d'étoiles", en: 'star-forming region' },
+    sfr: { fr: 'région de formation d’étoiles', en: 'star-forming region' },
     rn: { fr: 'nébuleuse par réflexion', en: 'reflection nebula' },
     en: { fr: 'nébuleuse en émission', en: 'emission nebula' },
     pn: { fr: 'nébuleuse planétaire', en: 'planetary nebula' },
     snr: { fr: 'rémanent de supernova', en: 'supernova remnant' },
-    ast: { fr: "astérisme ou nuage d'étoiles", en: 'asterism or star cloud' },
+    ast: { fr: 'astérisme ou nuage d’étoiles', en: 'asterism or star cloud' },
     pos: { fr: 'repère de position', en: 'position marker', marker: true }
 };
 
-// Noms francais d'usage courant, ajoutes par ce script pour des objets
-// celebres auxquels la source ne donne qu'un nom anglais.
+// Types corriges. La source range M102 (NGC 5866) parmi les spirales : c'est
+// une galaxie lenticulaire, vue par la tranche.
+const TYPE_FIXES = { M102: 's0' };
+
+// Noms francais d'usage courant, pour des objets celebres auxquels la source ne
+// donne qu'un nom anglais, un nom de travers ou le surnom d'un autre (null :
+// aucun nom).
 const FRENCH_NAMES = {
     'Mel 20': "Amas d'Alpha Persei",
     'Mel 25': 'Hyades',
     'Mel 111': 'Amas de la Chevelure de Bérénice',
     'h Per': 'Double amas de Persée (h)',
     'χ Per': 'Double amas de Persée (χ)',
+    'NGC 2244': 'Amas de la Rosette',
+    'NGC 2264': "Amas de l'Arbre de Noël",
     M13: "Grand amas d'Hercule",
     M51: 'Galaxie du Tourbillon',
     M64: "Galaxie de l'Œil noir",
-    M76: "Petite nébuleuse de l'Haltère"
+    M76: "Petite nébuleuse de l'Haltère",
+    M87: 'Virgo A',
+    M93: null,
+    // Noms d'usage en francais, la ou la source traduit mot a mot.
+    M8: 'Nébuleuse de la Lagune',
+    M11: 'Amas du Canard sauvage',
+    M20: 'Nébuleuse Trifide',
+    M22: 'Grand amas du Sagittaire',
+    M27: "Nébuleuse de l'Haltère",
+    M43: 'Nébuleuse de Mairan',
+    M44: 'Amas de la Crèche',
+    M97: 'Nébuleuse du Hibou',
+    // Une designation de catalogue, la meme dans toutes les langues.
+    M40: 'Winnecke 4',
+    // Un amas ouvert, que la source appelle "nebuleuse".
+    'NGC 6231': 'Fausse Comète',
+    // Surnoms anglais rares, que la source traduit mot a mot et que personne
+    // n'emploie en francais : le numero suffit.
+    M4: null,
+    M5: null,
+    M18: null,
+    M21: null,
+    M29: null,
+    M30: null,
+    M34: null,
+    M36: null,
+    M37: null,
+    M38: null,
+    M41: null,
+    M50: null,
+    M52: null,
+    M55: null,
+    M61: null,
+    M62: null,
+    M71: null,
+    M78: null,
+    M94: null,
+    M99: null,
+    M100: null,
+    M107: null,
+    M108: null,
+    M109: null,
+    // Nom d'un groupe ou d'une chaine de galaxies, pas de celle-ci.
+    M65: null,
+    M66: null,
+    M84: null
+};
+
+// Noms anglais d'usage, la ou la source donne un nom peu connu ou le surnom d'un
+// autre objet (null : aucun nom).
+const ENGLISH_NAMES = {
+    'h Per': 'Double Cluster (h)',
+    'χ Per': 'Double Cluster (χ)',
+    'NGC 2244': 'Rosette Nebula cluster',
+    'NGC 2264': 'Christmas Tree Cluster',
+    M44: 'Beehive Cluster',
+    M51: 'Whirlpool Galaxy',
+    M86: null,
+    M87: 'Virgo A',
+    M93: null,
+    // Un amas ouvert, que la source appelle "nebuleuse".
+    'NGC 6231': 'False Comet',
+    // Nom d'un groupe ou d'une chaine de galaxies, pas de celle-ci.
+    M65: null,
+    M66: null,
+    M84: null,
+    // Une description, pas un nom.
+    M73: null,
+    M107: 'Crucifix Cluster'
 };
 
 // --- Outils ------------------------------------------------------------------
@@ -204,14 +310,23 @@ function buildStars(dataDir, version, outDir) {
 
     const proper = [];
     const french = [];
+    const given = new Set();
     stars.forEach((star, index) => {
         const entry = names[star.hip];
         if (star.row[2] > NAME_LIMIT || !entry || !entry.name) {
             return;
         }
-        proper.push([index, entry.name]);
-        if (entry.fr && entry.fr !== entry.name) {
-            french.push([index, entry.fr]);
+        const name = STAR_NAMES[entry.name] || entry.name;
+        // Un nom ne sert qu'une fois, a l'etoile la plus brillante qui le
+        // porte : la source donne "Alnair" a Alpha Gruis et a Zeta Centauri.
+        if (given.has(name)) {
+            return;
+        }
+        given.add(name);
+        proper.push([index, name]);
+        const local = FRENCH_STAR_NAMES[entry.name] || entry.fr;
+        if (local && local !== name) {
+            french.push([index, local]);
         }
     });
 
@@ -253,9 +368,9 @@ function buildConstellations(dataDir, version, outDir) {
             // Nom de l'Union astronomique internationale. Pour la Couronne
             // australe, la source porte la variante "Corona Austrina" : sa
             // propriete "la" donne la forme officielle.
-            la: p.name === 'Corona Austrina' ? p.la : p.name,
-            fr: p.fr,
-            en: ENGLISH_FIXES[feature.id] || p.en,
+            la: plainSpaces(p.name === 'Corona Austrina' ? p.la : p.name),
+            fr: FRENCH_FIXES[feature.id] || plainSpaces(p.fr),
+            en: ENGLISH_FIXES[feature.id] || plainSpaces(p.en),
             label,
             lines: []
         });
@@ -299,6 +414,16 @@ function tidyDesignation(text) {
     return text.replace(/^M (\d+)$/, 'M$1');
 }
 
+/** Nom avec les signes de la page : apostrophe courbe, "Œil" d'un seul tenant. */
+function tidyText(name) {
+    return name ? name.replace(/'/g, '’').replace(/\bOeil/g, 'Œil') : null;
+}
+
+/** La source separe les mots des noms composes par une espace fine (U+2005). */
+function plainSpaces(name) {
+    return name ? name.replace(/\u2005/g, ' ') : name;
+}
+
 /** Plus grande dimension, en minutes d'arc, d'un champ "189x61" ou "26.3". */
 function largestSize(dim) {
     const parts = String(dim).split('x').map(Number).filter((n) => Number.isFinite(n) && n > 0);
@@ -323,9 +448,10 @@ function describeDso(astronomy, fields) {
     if (alt && alt !== id) {
         out.alt = alt;
     }
-    const french = fr || FRENCH_NAMES[id] || null;
-    out.names = en || french ? { fr: french, en: en || null } : null;
-    out.type = type;
+    const french = id in FRENCH_NAMES ? FRENCH_NAMES[id] : fr;
+    const english = id in ENGLISH_NAMES ? ENGLISH_NAMES[id] : en;
+    out.names = english || french ? { fr: tidyText(french), en: tidyText(english) } : null;
+    out.type = TYPE_FIXES[id] || type;
     out.ra = ra;
     out.dec = dec;
     // 999 code une magnitude inconnue dans la source ; un repere n'en a pas.

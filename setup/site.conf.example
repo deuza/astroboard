@@ -1,5 +1,5 @@
 # =============================================================================
-# Fichier de site - un lieu d'observation du tableau de bord Astro 1.0.0
+# Fichier de site - un lieu d'observation du tableau de bord AstroBoard
 #
 # Emplacement : le dossier des sites, par defaut /var/www/api_keys/astro-sites/.
 # Droits      : root:www-data, mode 640.
@@ -29,6 +29,8 @@
 #   - Une cle inconnue est refusee : une faute de frappe ne passe pas inapercue.
 #   - Rien n'est execute : le fichier est lu comme une donnee.
 #
+# Quatre villes toutes pretes se trouvent dans astro-sites.example/.
+#
 # Tel quel, ce fichier decrit Paris. Pour votre lieu, quatre lignes suffisent :
 # SITE_NAME, SITE_LAT, SITE_LON et SITE_TZ. Tout le reste a une valeur par
 # defaut, et une source dont l'identifiant manque s'eteint sans erreur.
@@ -56,8 +58,8 @@ SITE_LABEL=
 # Vos coordonnees sont en degres, minutes et secondes ? Convertissez-les :
 #   decimal = degres + minutes / 60 + secondes / 3600
 # Exemple pour 48 deg 51 min 30 s nord et 2 deg 17 min 40 s est :
-#   awk 'BEGIN { printf "%.4f\n", 48 + 51/60 + 30/3600 }'    affiche 48.8583
-#   awk 'BEGIN { printf "%.4f\n", 2 + 17/60 + 40/3600 }'     affiche 2.2944
+#   LC_ALL=C awk 'BEGIN { printf "%.4f\n", 48 + 51/60 + 30/3600 }'    affiche 48.8583
+#   LC_ALL=C awk 'BEGIN { printf "%.4f\n", 2 + 17/60 + 40/3600 }'     affiche 2.2944
 # Au sud et a l'ouest, mettez un signe moins devant le resultat : 74 deg
 # 2 min 40 s ouest s'ecrit -74.0444. Quatre decimales suffisent largement.
 SITE_LAT=

@@ -1,5 +1,5 @@
 // =============================================================================
-// Astro 1.0.0 - socle de la page
+// AstroBoard - socle de la page
 //
 // Ce module construit l'en-tete (un bouton par site d'observation), la barre
 // des rubriques et le pied de page, puis charge a la demande le module de la
@@ -19,28 +19,34 @@
 
 /* global Astronomy */
 
-// "?v=1.0.0-3" est un jeton de cache, pas la version : index.html et tous les
+// "?v=1.0.0-9" est un jeton de cache, pas la version : index.html et tous les
 // imports de js/ portent le meme, et il change a chaque livraison. Un
 // navigateur qui recharge la page prend ainsi d'un bloc les fichiers de la
 // livraison, au lieu de meler a des modules neufs d'anciens modules gardes en
 // memoire. Les bibliotheques de lib/ s'en passent : elles ne changent pas d'une
 // livraison a l'autre.
-import { h, s, clear, fill, svgRoot, pathFrom, px, keepFocus } from './dom.js?v=1.0.0-3';
+import { h, s, clear, fill, svgRoot, pathFrom, px, keepFocus } from './dom.js?v=1.0.0-9';
 import {
     t, fmt, register, has, chooseLang, getLang, setLang, onLangChange,
     storeGet, storeSet, imperial, partsInZone, zoneKnown
-} from './i18n.js?v=1.0.0-3';
-import { Store, initClock, now, nowSec, isStale } from './store.js?v=1.0.0-3';
-import * as sky from './sky.js?v=1.0.0-3';
-import * as quality from './quality.js?v=1.0.0-3';
+} from './i18n.js?v=1.0.0-9';
+import { closeLightbox } from './lightbox.js?v=1.0.0-9';
+import { Store, initClock, now, nowSec, isStale } from './store.js?v=1.0.0-9';
+import * as sky from './sky.js?v=1.0.0-9';
+import * as quality from './quality.js?v=1.0.0-9';
 
-export const VERSION = '1.0.0';
+// Version de l'application. Git remplace ce texte par l'etiquette de la version
+// quand il fabrique une archive : "git archive", ou celles que GitHub propose
+// (voyez .gitattributes). Dans un clone, ou tant qu'aucune etiquette n'existe,
+// il n'y a pas de numero : la page n'en invente pas.
+const RELEASE = '$Format:%(describe:tags=true)$';
+export const VERSION = RELEASE.startsWith('$') ? '' : RELEASE.replace(/^v/, '');
 
 // Jeton de cache recu d'index.html : il sert aux fichiers charges plus tard.
-const ASSETS = encodeURIComponent(new URL(import.meta.url).searchParams.get('v') || VERSION);
+const ASSETS = encodeURIComponent(new URL(import.meta.url).searchParams.get('v') || '0');
 
 // Rubriques, dans l'ordre de la barre. Chacune a son module js/tab-ID.js.
-const TABS = ['tonight', 'sky', 'moon', 'planets', 'sats', 'clouds', 'space', 'agenda', 'site'];
+const TABS = ['tonight', 'sky', 'moon', 'planets', 'sats', 'clouds', 'space', 'apod', 'agenda', 'site', 'learn'];
 
 const REFRESH_MS = 300000;
 const TICK_MS = 30000;
@@ -106,7 +112,7 @@ function verdictPill(verdict, score) {
         fmt.known(score) ? h('span', { class: 'pill-score' }, `${fmt.int(score)}/100`) : null);
 }
 
-/** Met a jour le texte d'une pastille de source d'apres l'age de sa donnee. */
+/** Met a jour une pastille d'age d'apres l'heure de sa donnee. */
 function paintBadge(node) {
     const fetched = Number(node.dataset.fetched);
     const period = Number(node.dataset.period);
@@ -115,15 +121,24 @@ function paintBadge(node) {
     const stale = node.dataset.forced === '1' ||
         (limit > 0 ? age > limit : isStale(fetched, period, nowSec()));
     node.classList.toggle('is-stale', stale);
-    fill(node,
-        h('span', { class: 'badge-source' }, node.dataset.source),
-        h('span', { class: 'badge-age' }, fmt.age(age)),
-        stale ? h('span', { class: 'badge-flag', title: t('feed.staleTitle') }, t('feed.stale')) : null);
+    if (!node.firstChild) {
+        if (node.dataset.what) {
+            node.append(h('span', { class: 'badge-what' }, node.dataset.what));
+        }
+        node.append(h('span', { class: 'badge-age' }));
+    }
+    node.querySelector('.badge-age').textContent = fmt.age(age);
+    const flag = node.querySelector('.badge-flag');
+    if (stale && !flag) {
+        node.append(h('span', { class: 'badge-flag', title: t('feed.staleTitle') }, t('feed.stale')));
+    } else if (!stale && flag) {
+        flag.remove();
+    }
 }
 
 /**
  * Grise les blocs dont la donnee est perimee. Un bloc de classe stale-owner
- * suit sa premiere pastille de source : il est repris a chaque battement de
+ * suit sa premiere pastille d'age : il est repris a chaque battement de
  * l'horloge, comme la pastille, et se grise donc sans attendre un nouvel
  * affichage. Un bloc sans pastille marque data-follow="title" suit celle du
  * titre de sa carte.
@@ -139,26 +154,31 @@ function greyStale() {
 }
 
 /**
- * Pastille "source, age" d'une donnee. Elle se remet a jour toute seule a
- * mesure que la donnee vieillit, et se signale quand elle est perimee.
- *   feed    objet rendu par ctx.feed(). Pour une mesure qui a sa propre heure
- *           (station, METAR), passez { fetched: heure de la mesure,
- *           staleAfter: age en secondes au-dela duquel elle est perimee }.
- *           Avec forceStale: true, elle est perimee quel que soit son age.
- *   source  nom de la source, tel qu'il doit etre lu
+ * Pastille d'age d'une donnee : "il y a 5 min". Elle se remet a jour toute seule
+ * a mesure que la donnee vieillit, et se signale quand elle est perimee. Le nom
+ * des services qui fournissent les donnees n'est pas a l'ecran : il est dans
+ * CREDITS.md.
+ *   feed  objet rendu par ctx.feed(). Pour une mesure qui a sa propre heure
+ *         (station, METAR), passez { fetched: heure de la mesure, staleAfter:
+ *         age en secondes au-dela duquel elle est perimee }. Avec forceStale:
+ *         true, elle est perimee quel que soit son age.
+ *   what  facultatif : ce dont c'est l'age, si le contexte ne le dit pas
+ *         ("prevision", nom de la station)
+ * Rend null pour une donnee absente : le bloc le dit deja.
  */
-function badge(feed, source) {
+function badge(feed, what = null) {
     if (!feed || !feed.fetched) {
-        return h('span', { class: 'badge is-missing' }, h('span', { class: 'badge-source' }, source));
+        return null;
     }
     const node = h('span', {
         class: 'badge',
+        title: t('feed.ageTitle'),
         data: {
             fetched: feed.fetched,
             period: feed.period || 0,
             staleAfter: feed.staleAfter || 0,
             forced: feed.forceStale === true ? '1' : '0',
-            source
+            what
         }
     });
     paintBadge(node);
@@ -246,9 +266,18 @@ function stopTimers(keep) {
     }
 }
 
-// Noms d'usage des deux satellites suivis par defaut, que N2YO appelle
-// "SPACE STATION" et "CSS (TIANHE-1)". Tout autre satellite garde son nom.
-const SAT_NAMES = { 25544: 'ISS', 48274: 'Tiangong' };
+// Noms d'usage des satellites suivis par defaut, que N2YO appelle "SPACE STATION",
+// "CSS (TIANHE-1)" et "HST". Tout autre satellite garde son nom.
+const SAT_NAMES = { 25544: 'ISS', 48274: 'Tiangong', 20580: 'Hubble' };
+
+/**
+ * Rubriques montrees. Celle de l'image du jour n'a qu'une source : elle
+ * disparait quand la conf l'eteint.
+ */
+function tabList() {
+    const sources = (store.app && store.app.modules) || {};
+    return TABS.filter((id) => id !== 'apod' || sources.apod !== false);
+}
 
 // --- Contexte passe aux rubriques --------------------------------------------
 
@@ -257,6 +286,8 @@ function makeContext(renderId) {
     const observer = sky.observerOf(site.site);
     return {
         version: VERSION,
+        /** Jeton de cache des fichiers de la page, pour les images de img/. */
+        assets: ASSETS,
         app: store.app,
         site,
         siteId: state.siteId,
@@ -290,6 +321,9 @@ function makeContext(renderId) {
         status: (scope) => store.status(scope),
         fileUrl: (name, file, fetched) => store.fileUrl(name, file, fetched),
         catalog,
+        /** Lieux de tous les sites, le courant compris. */
+        places: () => store.places(),
+        outLink,
         /** Nom d'usage d'un satellite : "ISS" plutot que "SPACE STATION". */
         satName: (id, name) => SAT_NAMES[Number(id)] || name || String(id),
         /** Lance fn toutes les ms millisecondes jusqu'au prochain affichage. */
@@ -423,7 +457,7 @@ async function renderTab() {
 }
 
 function paintTabs() {
-    fill(el.tabs, TABS.map((id) => h('button', {
+    fill(el.tabs, tabList().map((id) => h('button', {
         type: 'button',
         role: 'tab',
         id: `tab-${id}`,
@@ -446,35 +480,43 @@ function updateAddress() {
 }
 
 function openTab(id) {
-    if (!TABS.includes(id)) {
+    if (!tabList().includes(id)) {
         return;
     }
+    // Une adresse peut changer de rubrique pendant un plein ecran.
+    closeLightbox();
     state.tab = id;
     storeSet('astro.tab', id);
     keepFocus(el.tabs, paintTabs);
     updateAddress();
-    const active = document.getElementById(`tab-${id}`);
-    if (active && typeof active.scrollIntoView === 'function') {
+    revealTab();
+    renderTab();
+}
+
+/** Amene le bouton de la rubrique ouverte a l'ecran, quand la barre defile. */
+function revealTab() {
+    const active = document.getElementById(`tab-${state.tab}`);
+    if (active) {
         active.scrollIntoView({ block: 'nearest', inline: 'center' });
     }
-    renderTab();
 }
 
 // Fleches gauche et droite : rubrique voisine, comme dans tout jeu d'onglets.
 // Debut et Fin : premiere et derniere rubrique.
 el.tabs.addEventListener('keydown', (event) => {
-    const here = TABS.indexOf(state.tab);
+    const list = tabList();
+    const here = list.indexOf(state.tab);
     const target = {
-        ArrowRight: (here + 1) % TABS.length,
-        ArrowLeft: (here - 1 + TABS.length) % TABS.length,
+        ArrowRight: (here + 1) % list.length,
+        ArrowLeft: (here - 1 + list.length) % list.length,
         Home: 0,
-        End: TABS.length - 1
+        End: list.length - 1
     }[event.key];
     if (target === undefined) {
         return;
     }
     event.preventDefault();
-    const next = TABS[target];
+    const next = list[target];
     openTab(next);
     const button = document.getElementById(`tab-${next}`);
     if (button) {
@@ -545,13 +587,15 @@ function paintTools() {
             data: { key: 'lang' },
             title: t('btn.langTitle'),
             on: { click: () => setLang(getLang() === 'fr' ? 'en' : 'fr', true) }
-        }, t('btn.lang')),
+        // Le nom de l'autre langue est ecrit dans cette langue.
+        }, h('span', { lang: getLang() === 'fr' ? 'en' : 'fr' }, t('btn.lang'))),
         h('button', {
             type: 'button',
             class: 'tool',
             data: { key: 'night' },
             title: t('btn.nightTitle'),
-            'aria-pressed': night ? 'true' : 'false',
+            // Le texte du bouton dit ce qu'il fera : il ne porte pas en plus
+            // un etat enfonce, qui dirait le contraire.
             on: {
                 click: () => {
                     const on = document.documentElement.classList.toggle('night');
@@ -573,13 +617,12 @@ function paintClock() {
 }
 
 /** Lien vers un site externe : nouvel onglet, sans transmettre la page d'origine. */
-function outLink(href, text) {
-    return h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
+function outLink(href, text, title = null) {
+    return h('a', { href, target: '_blank', rel: 'noopener noreferrer', title }, text);
 }
 
 function paintFooter() {
     const app = store.app;
-    const logos = app.show_logos && Array.isArray(app.logos) ? app.logos : [];
     fill(el.footer,
         // La dedicace ouvre le pied de page, seule sur sa ligne. Le coeur est un
         // emoji, donne par son code ; le cadre "photo" le rougit en mode nuit.
@@ -589,26 +632,8 @@ function paintFooter() {
                 h('span', { class: 'photo foot-heart', role: 'img', 'aria-label': t('foot.heart') }, '\u2764\ufe0f'))
             : null,
         h('div', { class: 'foot-main' },
-            h('span', { class: 'foot-version' }, t('foot.version', { version: VERSION })),
-            h('span', { class: 'foot-clock', id: 'clock' })),
-        h('div', { class: 'foot-side' },
-            // Open-Meteo demande un lien a cote de ses donnees (licence CC BY
-            // 4.0) : ce sont les seuls liens externes de la page, et rien ne
-            // les suit sans un geste du visiteur.
-            h('span', { class: 'foot-credits' },
-                t('foot.weather'), ' ',
-                outLink('https://open-meteo.com/', 'Open-Meteo.com'),
-                ' (', outLink('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0'), '). ',
-                t('foot.credits'), ' ',
-                h('a', { href: 'CREDITS.md' }, 'CREDITS.md')),
-            logos.length
-                ? h('span', { class: 'foot-logos', 'aria-label': t('foot.logos') },
-                    logos.map((file) => h('span', { class: 'photo' }, h('img', {
-                        src: `local/${encodeURIComponent(file)}`,
-                        alt: file.replace(/\.[a-z]+$/i, '').toUpperCase(),
-                        loading: 'lazy'
-                    }))))
-                : null));
+            h('span', { class: 'foot-version' }, `${t('app.title')} ${VERSION}`.trim()),
+            h('span', { class: 'foot-clock', id: 'clock' })));
     paintClock();
 }
 
@@ -649,6 +674,12 @@ function tick() {
 }
 
 async function refresh() {
+    // Un curseur ou une scene en 3D que l'on tient : redessiner la rubrique la
+    // ferait lacher. Le rafraichissement attend que le doigt se leve.
+    if (el.panel.matches(':active')) {
+        window.setTimeout(refresh, 2000);
+        return;
+    }
     // La liste des sites peut avoir change : app.json est relu lui aussi.
     try {
         await store.loadApp();
@@ -663,6 +694,11 @@ async function refresh() {
         }
     } catch {
         // Serveur momentanement injoignable : on garde l'affichage en place.
+        return;
+    }
+    // La rubrique ouverte a pu disparaitre avec sa source.
+    if (!tabList().includes(state.tab)) {
+        openTab('tonight');
         return;
     }
     paintShell();
@@ -685,16 +721,32 @@ function pickSite(sites) {
 }
 
 function pickTab() {
+    const list = tabList();
     const asked = window.location.hash.replace(/^#/, '');
-    if (TABS.includes(asked)) {
+    if (list.includes(asked)) {
         return asked;
     }
     const saved = storeGet('astro.tab');
-    return TABS.includes(saved) ? saved : 'tonight';
+    return list.includes(saved) ? saved : 'tonight';
 }
 
 // Le lien "Aller au contenu" porte le focus sur la rubrique sans toucher a
 // l'adresse : son fragment designe la rubrique ouverte, pas un point de page.
+// Certains navigateurs ne font pas defiler la page pour une commande deja
+// visible en partie : celle qui recoit le focus du clavier derriere la barre
+// d'onglets, restee collee en haut, est ramenee juste dessous.
+document.addEventListener('focusin', (event) => {
+    const node = event.target;
+    if (!(node instanceof window.Element) || !el.panel.contains(node) || !node.matches(':focus-visible')) {
+        return;
+    }
+    const bar = el.tabs.getBoundingClientRect();
+    const box = node.getBoundingClientRect();
+    if (bar.top <= 0.5 && box.height > 0 && box.top < bar.bottom) {
+        window.scrollBy({ top: box.top - bar.bottom - 8, behavior: 'instant' });
+    }
+});
+
 el.skip.addEventListener('click', (event) => {
     event.preventDefault();
     el.panel.focus();
@@ -712,6 +764,8 @@ async function start() {
     } catch (error) {
         console.error(error);
         setLang(chooseLang('auto'), false);
+        // Le lien d'evitement suit lui aussi la langue du message.
+        el.skip.textContent = t('app.skip');
         fill(el.panel, h('div', { class: 'card error' },
             h('p', null, t('app.error')),
             h('p', { class: 'empty' }, t('app.errorHint'))));
@@ -728,11 +782,12 @@ async function start() {
     }
     state.tab = pickTab();
     await selectSite(pickSite(store.app.sites));
+    revealTab();
     window.setInterval(tick, TICK_MS);
     window.setInterval(refresh, REFRESH_MS);
     window.addEventListener('hashchange', () => {
         const asked = window.location.hash.replace(/^#/, '');
-        if (TABS.includes(asked) && asked !== state.tab) {
+        if (asked !== state.tab) {
             openTab(asked);
         }
     });

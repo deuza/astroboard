@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Pictogramme original du projet Astro : un croissant, une etoile, un horizon. -->
+  <!-- Pictogramme original du projet AstroBoard : un croissant, une etoile, un horizon. -->
   <rect width="64" height="64" rx="14" fill="#0b0f17"/>
   <path d="M40 12a20 20 0 1 0 12 34a16 16 0 0 1 -12 -34z" fill="#f2c96d"/>
   <path d="M18 14l1.8 4.6 4.7 0.3 -3.7 3 1.2 4.7 -4 -2.6 -4 2.6 1.2 -4.7 -3.7 -3 4.7 -0.3z" fill="#7cc4ff"/>

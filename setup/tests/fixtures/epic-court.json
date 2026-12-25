@@ -1,0 +1,18 @@
+[
+  {
+    "identifier": "20261222114528",
+    "caption": "Photo d'essai",
+    "image": "epic_1b_20261222114528",
+    "version": "04",
+    "centroid_coordinates": {
+      "lat": -29.0,
+      "lon": 7.5
+    },
+    "dscovr_j2000_position": {
+      "x": 0,
+      "y": -1200000,
+      "z": -900000
+    },
+    "date": "2026-12-22 11:40:39"
+  }
+]

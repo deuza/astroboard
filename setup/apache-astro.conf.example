@@ -1,10 +1,10 @@
 # =============================================================================
-# Extrait Apache facultatif pour le tableau de bord Astro 1.0.0
+# Extrait Apache facultatif pour le tableau de bord AstroBoard
 #
-# Astro est un site statique : il fonctionne sans cet extrait. Celui-ci ajoute
-# quelques protections utiles, puis, si vous le voulez, un mot de passe, avec
-# ou sans obligation de passer par HTTPS (indispensable pour une instance
-# exposee sur Internet).
+# AstroBoard est un site statique : il fonctionne sans cet extrait. Celui-ci ajoute
+# des en-tetes de securite et quelques interdictions, puis, si vous le voulez, un
+# mot de passe, avec ou sans obligation de passer par HTTPS (indispensable pour
+# une instance exposee sur Internet).
 #
 # Installation, sous root :
 #   install -m 644 -o root -g root apache-astro.conf.example /etc/apache2/conf-available/astro.conf
@@ -31,7 +31,7 @@
     # Variante A - reseau local, sans HTTPS. Le mot de passe circule en clair
     # sur le reseau : a reserver a un reseau de confiance.
     #AuthType Basic
-    #AuthName "Astro"
+    #AuthName "AstroBoard"
     #AuthUserFile /etc/apache2/astro.htpasswd
     #Require valid-user
     #
@@ -44,7 +44,7 @@
     # mot de passe sur le mandataire.
     #<If "%{HTTPS} == 'on'">
     #    AuthType Basic
-    #    AuthName "Astro"
+    #    AuthName "AstroBoard"
     #    AuthUserFile /etc/apache2/astro.htpasswd
     #    # "And" : le mot de passe s'ajoute aux interdictions posees plus bas
     #    # (dossier setup/, fichiers caches) au lieu de les remplacer.
@@ -56,8 +56,8 @@
     #</Else>
 </Directory>
 
-# Le dossier setup/ ne sert qu'a l'installation. Le guide INSTALLATION.fr.md
-# vous fait le retirer de la racine servie ; s'il y restait, il ne serait pas
+# Le dossier setup/ ne sert qu'a l'installation, et le guide INSTALLATION.fr.md ne
+# le met pas dans la racine servie. S'il s'y trouvait quand meme, il ne serait pas
 # distribue.
 <Directory /var/www/html/astro/setup>
     Require all denied
@@ -92,12 +92,44 @@
     </IfModule>
 </Directory>
 
-# Quelques en-tetes de prudence pour tout le site.
+# --- En-tetes de securite ------------------------------------------------------
+# Ils partent avec toutes les reponses. Sans le mot "always", ils manqueraient aux
+# erreurs et a la demande de mot de passe (401). Chaque "unset" ecarte d'abord la
+# valeur qu'une configuration commune au serveur aurait pu poser : sans lui,
+# l'en-tete partirait deux fois.
+#
+#   Content-Security-Policy  la page n'utilise que ses propres fichiers. C'est la
+#                            regle deja ecrite dans index.html, completee par
+#                            frame-ancestors : aucun site ne peut l'afficher dans
+#                            un cadre. X-Frame-Options dit la meme chose aux
+#                            navigateurs anciens
+#   Permissions-Policy       ni position, ni camera, ni micro : la page ne demande
+#                            aucun de ces acces, et rien ne pourra le faire en son
+#                            nom
+#   Cross-Origin-*           ses images, ses donnees et sa fenetre restent hors de
+#                            portee des autres sites. La seconde regle n'existe
+#                            qu'en HTTPS
 <Directory /var/www/html/astro>
     <IfModule mod_headers.c>
-        Header set X-Content-Type-Options "nosniff"
-        Header set Referrer-Policy "no-referrer"
-        Header set X-Frame-Options "DENY"
+        Header onsuccess unset Content-Security-Policy
+        Header always set Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        Header onsuccess unset Permissions-Policy
+        Header always set Permissions-Policy "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=(), xr-spatial-tracking=()"
+        Header onsuccess unset X-Content-Type-Options
+        Header always set X-Content-Type-Options "nosniff"
+        Header onsuccess unset X-Frame-Options
+        Header always set X-Frame-Options "DENY"
+        Header onsuccess unset Referrer-Policy
+        Header always set Referrer-Policy "no-referrer"
+        Header onsuccess unset Cross-Origin-Resource-Policy
+        Header always set Cross-Origin-Resource-Policy "same-origin"
+        Header onsuccess unset Cross-Origin-Opener-Policy
+        Header always set Cross-Origin-Opener-Policy "same-origin" "expr=%{HTTPS} == 'on'"
+
+        # HTTPS et rien d'autre, a activer avec la variante B. Le navigateur
+        # retient pendant un an que tout ce nom d'hote ne se lit qu'en HTTPS, vos
+        # autres sites compris : n'enlevez le diese que si c'est vrai.
+        #Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on'"
     </IfModule>
 </Directory>
 

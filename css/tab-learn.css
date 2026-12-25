@@ -1,0 +1,242 @@
+/* =============================================================================
+   AstroBoard - rubrique "Apprendre"
+   ========================================================================== */
+
+.le-lead {
+    max-width: 76ch;
+}
+
+.card .le-sub {
+    margin: 18px 0 2px;
+}
+
+/* --- Recherche et choix d'un onglet ---------------------------------------- */
+
+.le-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 10px 16px;
+    margin-top: 14px;
+}
+
+.le-field {
+    display: grid;
+    gap: 4px;
+    flex: 1 1 260px;
+    max-width: 420px;
+}
+
+.le-label,
+.le-chips-label {
+    color: var(--muted);
+    font-size: 0.86rem;
+}
+
+/* Le champ natif garde un fond clair dans certains navigateurs, mode nuit
+   compris : il est redessine avec les variables du theme. */
+.le-input {
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--muted);
+    border-radius: 10px;
+    background: var(--bg-3);
+    color: var(--text);
+    font: inherit;
+}
+
+.le-input::placeholder {
+    color: var(--faint);
+    opacity: 1;
+}
+
+.le-input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.le-count {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    color: var(--muted);
+}
+
+.le-chips-label {
+    margin-top: 14px;
+}
+
+.le-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.le-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 8px 16px;
+    border: 1px solid var(--line-2);
+    border-radius: 999px;
+    background: var(--bg-3);
+    cursor: pointer;
+}
+
+/* Etat enfonce : graisse, cadre epais et pastille pleine, pas seulement une
+   couleur. */
+.le-chip[aria-pressed="true"] {
+    border: 2px solid var(--accent);
+    padding: 7px 15px;
+    font-weight: 650;
+}
+
+.le-chip[aria-pressed="true"]::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    margin-right: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+}
+
+/* --- Themes ---------------------------------------------------------------- */
+
+.le-sections {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+}
+
+.le-section {
+    padding: 0;
+}
+
+/* Le titre, le nombre d'entrees et une ligne de presentation : tout le bloc
+   se touche pour deplier le theme. */
+.le-summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 2px 10px;
+    padding: 14px 16px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    list-style: none;
+}
+
+.le-summary::-webkit-details-marker {
+    display: none;
+}
+
+/* Le chevron pointe a droite, puis vers le bas une fois le theme deplie. */
+.le-summary::before {
+    content: "";
+    align-self: center;
+    width: 8px;
+    height: 8px;
+    margin: 0 4px 2px 2px;
+    border-right: 2px solid var(--muted);
+    border-bottom: 2px solid var(--muted);
+    transform: rotate(-45deg);
+}
+
+.le-section[open] > .le-summary::before {
+    transform: rotate(45deg);
+    margin-bottom: 5px;
+}
+
+.le-heading {
+    overflow-wrap: anywhere;
+    margin: 0;
+    font-size: 1.08rem;
+    font-weight: 650;
+}
+
+.le-size {
+    color: var(--muted);
+    font-size: 0.86rem;
+    white-space: nowrap;
+}
+
+.le-intro {
+    overflow-wrap: anywhere;
+    grid-column: 2 / -1;
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+/* --- Entrees ---------------------------------------------------------------- */
+
+.le-list,
+.le-portals {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+    gap: 0 28px;
+    margin: 0;
+}
+
+.le-list {
+    padding: 0 16px 10px;
+}
+
+.le-portals {
+    margin-top: 2px;
+}
+
+.le-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 3px;
+    padding: 10px 0;
+    border-top: 1px solid var(--line);
+    overflow-wrap: anywhere;
+}
+
+.le-name {
+    font-weight: 650;
+}
+
+.le-more {
+    margin: 0;
+}
+
+.le-gloss {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+/* Le nom est le lien vers l'article : assez haut pour le doigt, souligne au
+   survol et au clavier. */
+.le-link {
+    display: inline-block;
+    padding: 6px 0;
+    color: var(--accent-2);
+    text-decoration: none;
+}
+
+.le-link:hover,
+.le-link:focus-visible {
+    text-decoration: underline;
+}
+
+/* Marque d'un article qui n'existe que dans l'autre langue. */
+.le-other {
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 400;
+}
+
+/* Listes completes (constellations, etoiles, catalogue de Messier) : des
+   entrees plus serrees, en colonnes. */
+.le-compact .le-list {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+}

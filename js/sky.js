@@ -1,5 +1,5 @@
 // =============================================================================
-// Astro 1.0.0 - calculs d'astronomie communs
+// AstroBoard - calculs d'astronomie communs
 //
 // Tous les calculs passent par Astronomy Engine (lib/astronomy.browser.min.js,
 // objet global Astronomy) : aucune formule maison pour les levers, les
@@ -13,6 +13,50 @@ const DAY_MS = 86400000;
 
 /** Corps du Systeme solaire visibles a l'oeil nu ou aux jumelles. */
 export const PLANETS = ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'];
+
+/**
+ * Rayons equatorial et polaire du Soleil et des planetes, en kilometres : valeurs
+ * de l'Union astronomique internationale (resolution B3 de 2015 pour le Soleil ;
+ * groupe de travail sur les coordonnees cartographiques, rapport de 2015, pour les
+ * planetes).
+ */
+export const RADII = {
+    Sun: [695700, 695700],
+    Mercury: [2440.53, 2438.26],
+    Venus: [6051.8, 6051.8],
+    Mars: [3396.19, 3376.2],
+    Jupiter: [71492, 66854],
+    Saturn: [60268, 54364],
+    Uranus: [25559, 24973],
+    Neptune: [24764, 24341]
+};
+
+/** Diametre apparent du Soleil ou d'une planete, en secondes d'arc, vu a cette distance (UA). */
+export function apparentDiameter(body, distAu) {
+    return 2 * Math.asin(RADII[body][0] / (distAu * Astronomy.KM_PER_AU)) * Astronomy.RAD2DEG * 3600;
+}
+
+/**
+ * Instant d'une phase de la Lune tel que le donnent les almanachs : celui ou
+ * la Lune, vue de la Terre, se trouve a "quarter" quarts de tour du Soleil
+ * (0 : nouvelle Lune, 1 : premier quartier, 2 : pleine Lune, 3 : dernier
+ * quartier). La bibliotheque compare les longitudes sans le trajet de la
+ * lumiere, ce qui retarde l'instant de 40 secondes environ : son resultat,
+ * "rough", sert de point de depart et il est rendu tel quel si l'affinage
+ * echoue.
+ */
+export function moonQuarterTime(quarter, rough) {
+    const longitude = (body, time) => Astronomy.Ecliptic(Astronomy.GeoVector(body, time, true)).elon;
+    const gap = (time) => {
+        const angle = longitude('Moon', time) - longitude('Sun', time) - 90 * quarter;
+        return ((angle + 540) % 360 + 360) % 360 - 180;
+    };
+    try {
+        return Astronomy.Search(gap, rough.AddDays(-0.02), rough.AddDays(0.02)) || rough;
+    } catch {
+        return rough;
+    }
+}
 
 /** Observateur d'Astronomy Engine pour un site (objet "site" de site.json). */
 export function observerOf(site) {
@@ -292,6 +336,39 @@ export function reachOf(instrument, nakedEye, pupil) {
     return typeof instrument.limit_mag === 'number'
         ? instrument.limit_mag
         : instrumentLimit(nakedEye, instrument.aperture / pupil, instrument.aperture, pupil);
+}
+
+/**
+ * Point de la Terre ou le Soleil est au zenith : { lat, lon } en degres.
+ * Declinaison et ascension droite du Soleil et temps sideral de Greenwich viennent
+ * d'Astronomy Engine.
+ */
+export function sunOver(date) {
+    const sun = Astronomy.Equator('Sun', date, new Astronomy.Observer(0, 0, 0), true, true);
+    const lon = (sun.ra - Astronomy.SiderealTime(date)) * 15;
+    return { lat: sun.dec, lon: ((((lon + 180) % 360) + 360) % 360) - 180 };
+}
+
+/**
+ * Angle en radians, autour d'un astre, entre le nord celeste et le zenith du
+ * site, compte vers l'est : c'est ce dont un dessin "nord en haut" doit tourner
+ * pour montrer l'astre comme on le voit.
+ */
+export function zenithAngle(body, observer, date) {
+    const time = Astronomy.MakeTime(date);
+    const eq = Astronomy.Equator(body, time, observer, true, true);
+    const top = Astronomy.RotateVector(Astronomy.Rotation_HOR_EQD(time, observer), new Astronomy.Vector(0, 0, 1, time));
+    const ra = eq.ra * Math.PI / 12;
+    const dec = eq.dec * Math.PI / 180;
+    const east = top.y * Math.cos(ra) - top.x * Math.sin(ra);
+    const north = top.z * Math.cos(dec) - (top.x * Math.cos(ra) + top.y * Math.sin(ra)) * Math.sin(dec);
+    return Math.atan2(east, north);
+}
+
+/** Prochain lever d'un astre, ou null s'il ne se leve pas dans les trois jours. */
+export function nextRise(body, observer, date) {
+    const rise = Astronomy.SearchRiseSet(body, observer, +1, date, 3);
+    return rise ? rise.date : null;
 }
 
 /**

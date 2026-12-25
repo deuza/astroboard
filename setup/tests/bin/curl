@@ -1,23 +1,30 @@
 #!/bin/sh
 # =============================================================================
-# Faux curl des tests hors ligne d'astro-fetch. Ne l'installez nulle part : il
-# ne sert qu'a run-tests.sh, qui place ce dossier en tete du PATH.
+# Faux curl des tests hors ligne d'astro-fetch et de tools/learn-links. Ne
+# l'installez nulle part : il ne sert qu'a run-tests.sh, qui place ce dossier
+# en tete du PATH.
 #
 # Il imite juste ce qu'il faut du vrai curl : il lit l'URL et l'en-tete sur
 # son entree standard (option -K -), choisit un jeu d'essai selon l'URL,
 # l'ecrit dans le fichier de l'option -o et affiche le code HTTP. Chaque
 # requete est notee dans $STUB_DIR/requests.log sous la forme
-# "route<TAB>url<TAB>en-tete" : les tests y verifient ce qui serait parti sur
-# le reseau.
+# "route<TAB>url<TAB>en-tete<TAB>suivi" (suivi : 1 si les redirections sont
+# suivies) : les tests y verifient ce qui serait parti sur le reseau.
 #
 # Pour simuler une panne, deposez un fichier $STUB_DIR/rules/ROUTE contenant
-# une de ces consignes, precedee de "once" pour qu'elle ne serve qu'une fois :
+# une de ces consignes, precedee de "once" pour qu'elle ne serve qu'une fois,
+# de "at N" pour qu'elle ne serve qu'a la N-ieme demande de cette route, ou de
+# "first N" pour qu'elle serve aux N premieres :
 #   http CODE      reponse HTTP avec ce code et un corps d'erreur
 #   exit N         echec de curl avec ce code de sortie (28 : delai depasse)
-#   body FICHIER   code 200, mais avec cet autre jeu d'essai
+#   body FICHIER   code 200, mais avec cet autre jeu d'essai (ou un fichier
+#                  quelconque, donne par son chemin absolu)
 #
 # Variables attendues : STUB_DIR, STUB_FIXTURES, STUB_KEY_NASA, STUB_KEY_N2YO,
-# STUB_KEY_MF.
+# STUB_KEY_MF. Deux autres ne servent qu'aux essais de learn-links :
+#   STUB_TIME         duree annoncee de chaque requete (0.050000 par defaut)
+#   STUB_RETRY_AFTER  valeur de l'en-tete Retry-After joint aux reponses 429
+#                     et 503 de Wikipedia (aucun en-tete par defaut)
 # =============================================================================
 
 set -u
@@ -44,13 +51,31 @@ for a in "$@"; do
     done
 done
 
+# Les gardes du script : sans elles, un service qui ne repond plus tiendrait le
+# verrou sans fin, et le .curlrc du compte s'appliquerait.
+for o in -q --tlsv1.2 --globoff --connect-timeout --max-time --max-filesize; do
+    case " $* " in
+        *" $o "*) ;;
+        *) oops "option absente : $o" ;;
+    esac
+done
+
 out=''
 dump=''
 agent=''
+silent=0
+gzip=0
+timed=0
 config=0
+follow=0
+proto=''
+proto_redir=''
 while [ "$#" -gt 0 ]; do
     case $1 in
-        -q | -s | --tlsv1.2 | --compressed | --globoff | --location) ;;
+        -q | --tlsv1.2 | --globoff) ;;
+        -s) silent=1 ;;
+        --compressed) gzip=1 ;;
+        --location) follow=1 ;;
         -K)
             [ "${2:-}" = - ] || oops "-K doit lire l'entree standard"
             config=1
@@ -65,14 +90,26 @@ while [ "$#" -gt 0 ]; do
             shift
             ;;
         -w)
-            [ "${2:-}" = '%{http_code}' ] || oops "format -w inattendu"
+            case ${2:-} in
+                '%{http_code}') ;;
+                '%{http_code} %{time_total}') timed=1 ;;
+                *) oops "format -w inattendu" ;;
+            esac
             shift
             ;;
         --user-agent)
             agent=${2:-}
             shift
             ;;
-        --connect-timeout | --max-time | --proto | --proto-redir | --max-redirs | --max-filesize) shift ;;
+        --proto)
+            proto=${2:-}
+            shift
+            ;;
+        --proto-redir)
+            proto_redir=${2:-}
+            shift
+            ;;
+        --connect-timeout | --max-time | --max-redirs | --max-filesize) shift ;;
         *) oops "option inattendue : $1" ;;
     esac
     shift
@@ -80,9 +117,13 @@ done
 [ "$config" -eq 1 ] || oops "option -K absente"
 [ -n "$out" ] || oops "option -o absente"
 case $agent in
-    astro-fetch/*) ;;
+    astro-fetch/* | AstroBoard-learn-links-bot/*) ;;
     *) oops "agent utilisateur inattendu" ;;
 esac
+[ "$proto" = '=https' ] || oops "seul https doit etre permis"
+if [ "$follow" -eq 1 ] && [ "$proto_redir" != '=https' ]; then
+    oops "redirection permise hors de https"
+fi
 
 # Lecture de la configuration passee sur l'entree standard.
 url=''
@@ -102,6 +143,16 @@ while IFS= read -r l || [ -n "$l" ]; do
     esac
 done
 [ -n "$url" ] || oops "URL absente"
+
+# Une cle ne suit jamais une redirection : elle partirait chez le nouvel hote.
+if [ "$follow" -eq 1 ]; then
+    for k in "$K_NASA" "$K_N2YO" "$K_MF"; do
+        [ -n "$k" ] || continue
+        case $url$hdr in
+            *"$k"*) oops "redirections suivies avec une cle" ;;
+        esac
+    done
+fi
 
 # Route et jeu d'essai selon l'URL.
 route=''
@@ -179,6 +230,45 @@ case $url in
         route=sun
         fixture=sun.jpg
         ;;
+    https://science.nasa.gov/wp-json/wp/v2/apod-basic\?per_page=1\&_fields=*)
+        route=apod
+        fixture=apod.json
+        ;;
+    https://epic.gsfc.nasa.gov/api/natural)
+        route=epic
+        fixture=epic.json
+        ;;
+    https://epic.gsfc.nasa.gov/archive/natural/20[0-9][0-9]/[0-9][0-9]/[0-9][0-9]/jpg/epic_1b_[0-9]*.jpg)
+        route=epicimg
+        fixture=sun.jpg
+        ;;
+    https://mars.nasa.gov/rss/api/\?feed=raw_images\&category=mars2020\&*\&search=NAVCAM*)
+        route=marsnav
+        fixture=mars-nav.json
+        ;;
+    https://mars.nasa.gov/rss/api/\?feed=raw_images\&category=mars2020\&*\&search=MCZ*)
+        route=marsmast
+        fixture=mars-mast.json
+        ;;
+    https://mars.nasa.gov/mars2020-raw-images/*_320.jpg)
+        route=marssmall
+        fixture=blank.jpg
+        ;;
+    https://mars.nasa.gov/mars2020-raw-images/*_COUPEE_1200.jpg)
+        route=marsimg
+        fixture=clouds.jpg
+        ;;
+    https://mars.nasa.gov/mars2020-raw-images/*_1200.jpg)
+        route=marsimg
+        fixture=sun.jpg
+        ;;
+    https://assets.science.nasa.gov/dynamicimage/assets/*\?w=*\&h=*\&fit=clip)
+        route=apodimg
+        case $url in
+            *.png\?* | *.PNG\?*) fixture=overlay.png ;;
+            *) fixture=sun.jpg ;;
+        esac
+        ;;
     https://gibs.earthdata.nasa.gov/wmts/*REQUEST=DescribeDomains*)
         case $url in
             *GeoColor*) route=gibsdom-color ;;
@@ -211,11 +301,55 @@ case $url in
         esac
         fixture=clouds.jpg
         ;;
+    https://fr.wikipedia.org/w/api.php\?action=query\&format=json\&formatversion=2\&redirects=1\&prop=pageprops\&ppprop=disambiguation\&titles=*)
+        route=wiki-fr
+        fixture=wiki-fr.json
+        ;;
+    https://en.wikipedia.org/w/api.php\?action=query\&format=json\&formatversion=2\&redirects=1\&prop=pageprops\&ppprop=disambiguation\&titles=*)
+        route=wiki-en
+        fixture=wiki-en.json
+        ;;
     *) oops "URL sans route : requete inattendue" ;;
 esac
 
+# Chaque outil a son agent : la collecte ne va jamais sur Wikipedia, et le
+# controle des liens ne va nulle part ailleurs. Wikipedia veut un agent qui
+# donne l'adresse du projet et un contact, des reponses compressees, et le
+# script y lit les en-tetes et la duree de la requete.
+case $route:$agent in
+    wiki-*:AstroBoard-learn-links-bot/*\ \(https://github.com/deuza/astroboard\;\ ?*\))
+        [ "$gzip" -eq 1 ] || oops "Wikipedia : reponse compressee non demandee"
+        [ "$timed" -eq 1 ] || oops "Wikipedia : duree de la requete non demandee"
+        [ -n "$dump" ] || oops "Wikipedia : en-tetes de la reponse non demandes"
+        [ "$follow" -eq 0 ] || oops "Wikipedia : redirections suivies"
+        [ "$silent" -eq 1 ] || oops "Wikipedia : option -s absente"
+        # Les titres sont encodes : rien ne les suit dans l'adresse.
+        case ${url##*\&titles=} in
+            *\&* | *=*) oops "Wikipedia : parametre inattendu apres les titres" ;;
+        esac
+        ;;
+    wiki-*) oops "agent utilisateur inattendu pour Wikipedia" ;;
+    *:astro-fetch/*)
+        [ "$gzip" -eq 0 ] || oops "option inattendue : --compressed"
+        [ "$timed" -eq 0 ] || oops "format -w inattendu"
+        ;;
+    *) oops "agent utilisateur inattendu pour cette route" ;;
+esac
+
 mkdir -p "$STUB_DIR/rules"
-printf '%s\t%s\t%s\n' "$route" "$url" "$hdr" >> "$STUB_DIR/requests.log"
+printf '%s\t%s\t%s\t%s\n' "$route" "$url" "$hdr" "$follow" >> "$STUB_DIR/requests.log"
+printf '%s\t%s\n' "$route" "$agent" >> "$STUB_DIR/agents.log"
+
+# Seules les images passent par data/ : les autres reponses, dont celle de NeoWs
+# qui recopie la cle, vont dans un dossier prive hors de la racine servie.
+case $route in
+    lights | sun | overlay | apodimg | epicimg | marsimg | marssmall | eum-* | gibs-*) ;;
+    *)
+        case $out in
+            */data/*) oops "reponse brute ecrite dans data/" ;;
+        esac
+        ;;
+esac
 
 code=200
 body=''
@@ -252,14 +386,32 @@ if [ -f "$STUB_DIR/rules/$route" ]; then
         rm -f "$STUB_DIR/rules/$route"
         w1=$w2
         w2=${w3:-}
+    elif [ "$w1" = at ] || [ "$w1" = first ]; then
+        # Rang de cette demande, compte depuis la pose de la consigne.
+        n=$(($(cat "$STUB_DIR/rules/.$route" 2> /dev/null || echo 0) + 1))
+        printf '%s\n' "$n" > "$STUB_DIR/rules/.$route"
+        if [ "$n" -ge "$w2" ]; then
+            rm -f "$STUB_DIR/rules/$route" "$STUB_DIR/rules/.$route"
+        fi
+        if [ "$w1" = first ] || [ "$n" -eq "$w2" ]; then
+            w1=${w3%% *}
+            w2=${w3#* }
+        else
+            w1=pas-encore
+        fi
     fi
     case $w1 in
+        pas-encore) ;;
         http)
             code=$w2
             body='{"error":true,"reason":"panne simulee"}'
             ;;
         exit)
-            printf '000'
+            if [ "$timed" -eq 1 ]; then
+                printf '000 0.000000'
+            else
+                printf '000'
+            fi
             exit "$w2"
             ;;
         body)
@@ -273,6 +425,8 @@ fi
 
 if [ "$code" != 200 ]; then
     printf '%s' "$body" > "$out"
+elif [ "${fixture#/}" != "$fixture" ]; then
+    cat "$fixture" > "$out"
 elif [ -f "$STUB_FIXTURES/$fixture" ]; then
     case $fixture in
         *.gz) gzip -dc "$STUB_FIXTURES/$fixture" > "$out" ;;
@@ -295,7 +449,26 @@ fi
 if [ -n "$dump" ]; then
     {
         printf 'HTTP/1.1 %s \r\n' "$code"
-        printf 'content-type: image/jpeg\r\n'
+        case $route in
+            wiki-*) printf 'content-type: application/json; charset=utf-8\r\n' ;;
+            *) printf 'content-type: image/jpeg\r\n' ;;
+        esac
+        case $route:$code in
+            wiki-*:429 | wiki-*:503)
+                # STUB_RETRY_AFTER : valeur de l'en-tete ; deux valeurs separees
+                # par une barre donnent deux en-tetes, le second avec des
+                # majuscules. STUB_RETRY_NAME : autre ecriture du nom.
+                if [ -n "${STUB_RETRY_AFTER:-}" ]; then
+                    case $STUB_RETRY_AFTER in
+                        *'|'*)
+                            printf 'retry-after: %s\r\n' "${STUB_RETRY_AFTER%%|*}"
+                            printf 'Retry-After: %s\r\n' "${STUB_RETRY_AFTER#*|}"
+                            ;;
+                        *) printf '%s: %s\r\n' "${STUB_RETRY_NAME:-retry-after}" "$STUB_RETRY_AFTER" ;;
+                    esac
+                fi
+                ;;
+        esac
         case $route in
             eum-ir) printf 'warning: 99 Default value used: time=2026-12-23T01:00:00.000Z ISO8601 (mtg_fd:ir105_hrfi)\r\n' ;;
             eum-color) printf 'warning: 99 Default value used: time=2026-12-23T00:50:00.000Z ISO8601 (mtg_fd:rgb_geocolour)\r\n' ;;
@@ -304,5 +477,9 @@ if [ -n "$dump" ]; then
     } > "$dump"
 fi
 
-printf '%s' "$code"
+if [ "$timed" -eq 1 ]; then
+    printf '%s %s' "$code" "${STUB_TIME:-0.050000}"
+else
+    printf '%s' "$code"
+fi
 exit 0

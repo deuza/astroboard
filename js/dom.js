@@ -1,5 +1,5 @@
 // =============================================================================
-// Astro 1.0.0 - construction du document
+// AstroBoard - construction du document
 //
 // Toute la page est construite ici noeud par noeud. Aucune donnee, qu'elle
 // vienne de la conf ou d'un service externe, n'est jamais injectee sous forme
@@ -120,14 +120,34 @@ function focusKey(node) {
  * focus retombe en haut de page : il faudrait retraverser toute la page a la
  * touche Tab pour appuyer une seconde fois. Ici, la commande qui avait le
  * focus dans "scope" le retrouve apres rebuild(), reconnue par son attribut
- * data-key ou, a defaut, par sa nature et son libelle. rebuild peut rendre une
- * promesse : le focus est rendu a sa fin.
+ * data-key ou, a defaut, par sa nature et son libelle. Un champ de saisie
+ * retrouve aussi son curseur et sa selection, si son texte n'a pas change.
+ * rebuild peut rendre une promesse : le focus est rendu a sa fin.
  */
 export function keepFocus(scope, rebuild) {
     const active = document.activeElement;
     const key = active && active !== document.body && scope.contains(active)
         ? focusKey(active)
         : null;
+    // Curseur d'un champ de saisie. Tous les champs n'en ont pas : une case a
+    // cocher rend null, d'autres navigateurs refusent la lecture.
+    let caret = null;
+    if (key !== null && active.localName === 'input') {
+        try {
+            if (typeof active.selectionStart === 'number') {
+                caret = {
+                    value: active.value, start: active.selectionStart,
+                    end: active.selectionEnd, way: active.selectionDirection || 'none'
+                };
+            }
+        } catch {
+            caret = null;
+        }
+    }
+    // Plusieurs commandes peuvent avoir la meme nature et le meme libelle (le
+    // bouton "En 3D" est sur deux cartes) : leur rang les departage.
+    const alike = () => [...scope.querySelectorAll(FOCUSABLE)].filter((node) => focusKey(node) === key);
+    const rank = key === null ? 0 : alike().indexOf(active);
     // Un dessin peut n'arriver que quelques images plus tard, une fois sa
     // largeur connue : la commande est donc cherchee pendant un court moment.
     let tries = 20;
@@ -141,11 +161,18 @@ export function keepFocus(scope, rebuild) {
         if (current && current !== document.body) {
             return;
         }
-        for (const node of scope.querySelectorAll(FOCUSABLE)) {
-            if (focusKey(node) === key) {
-                node.focus({ preventScroll: true });
-                return;
+        const found = alike();
+        if (found.length > 0) {
+            const next = found[Math.max(0, Math.min(rank, found.length - 1))];
+            next.focus({ preventScroll: true });
+            if (caret && next.localName === 'input' && next.value === caret.value) {
+                try {
+                    next.setSelectionRange(caret.start, caret.end, caret.way);
+                } catch {
+                    // Ce champ n'a pas de curseur a placer.
+                }
             }
+            return;
         }
         tries -= 1;
         if (tries > 0) {

@@ -1,0 +1,284 @@
+#!/bin/sh
+# =============================================================================
+# learn-links - controle des liens de l'onglet "Apprendre" d'AstroBoard
+#
+# Licence : CC0 1.0 (domaine public).
+#
+# Role
+#   L'onglet "Apprendre" renvoie vers des articles de Wikipedia, en francais et
+#   en anglais. Leurs titres sont ecrits dans catalog/learn.json. Ce script
+#   demande a Wikipedia, titre par titre, si l'article existe toujours sous ce
+#   nom : un article renomme, supprime ou devenu une page d'homonymie est
+#   signale, pour que le catalogue soit corrige.
+#
+#   La page, elle, ne contacte jamais Wikipedia : elle ne fait qu'afficher des
+#   liens. Ce script est le seul a le faire, et seulement quand il est lance.
+#   Il n'envoie que des titres d'articles : ni position, ni cle, ni adresse du
+#   site.
+#
+# Usage
+#   learn-links -c CONTACT [-n NOMBRE] CATALOGUE
+#
+#   CATALOGUE   chemin du fichier catalog/learn.json
+#   -c CONTACT  moyen de vous joindre : une adresse de courriel, ou celle d'un
+#               site (https://...). Wikipedia le demande a tout programme qui
+#               l'interroge. Il part dans l'en-tete User-Agent de chaque
+#               requete, a cote de l'adresse du projet. La variable
+#               LEARN_CONTACT fait de meme.
+#   -n NOMBRE   titres par requete, de 1 a 50 (50 par defaut, le maximum
+#               permis par Wikipedia)
+#
+# Sortie
+#   Une ligne par anomalie, sous la forme "nature<TAB>langue<TAB>titre" :
+#     absent     l'article n'existe pas (ou plus) sous ce titre
+#     redirige   le titre renvoie vers un autre article, donne apres " -> "
+#     homonymie  le titre mene a une page d'homonymie
+#     normalise  Wikipedia ecrit ce titre autrement, donne apres " -> "
+#     invalide   Wikipedia refuse ce titre
+#     oublie     Wikipedia n'a rien repondu pour ce titre
+#   puis un bilan sur la derniere ligne.
+#
+# Code de retour
+#   0  tous les titres sont bons
+#   1  au moins une anomalie
+#   2  erreur d'usage, catalogue illisible, ou Wikipedia injoignable
+#
+# Regles de Wikipedia suivies par ce script
+#   - il se presente : son nom, sa version, l'adresse du projet et votre
+#     contact ;
+#   - une seule requete a la fois, 50 titres par requete, reponses
+#     compressees ;
+#   - une seconde de pause entre deux requetes, cinq apres une reponse qui a
+#     mis plus d'une seconde ;
+#   - quand Wikipedia demande d'attendre (HTTP 429 ou 503), il attend le temps
+#     demande, puis recommence : trois essais par requete, et jamais plus de
+#     deux minutes d'attente. Au-dela, il renonce et le dit.
+#   Une quarantaine de requetes en tout, donc une minute environ.
+#
+# Il faut curl et jq.
+# =============================================================================
+
+set -u
+LC_ALL=C
+export LC_ALL
+
+VERSION=1.0.0
+PROG=learn-links
+PROJECT=https://github.com/deuza/astroboard
+CONTACT=${LEARN_CONTACT:-}
+BATCH=50
+PAUSE=1       # secondes entre deux requetes
+PAUSE_SLOW=5  # apres une reponse qui a mis plus d'une seconde
+RETRY_WAIT=5  # attente apres un HTTP 429 ou 503 qui ne dit pas combien
+RETRY_MAX=120 # attente la plus longue acceptee
+TRIES=3       # essais par requete
+
+die() {
+    printf '%s: %s\n' "$PROG" "$*" >&2
+    exit 2
+}
+
+usage() {
+    printf 'usage : %s -c CONTACT [-n NOMBRE] CATALOGUE\n' "$PROG" >&2
+    exit 2
+}
+
+while getopts c:n: _opt; do
+    case $_opt in
+        c) CONTACT=$OPTARG ;;
+        n) BATCH=$OPTARG ;;
+        *) usage ;;
+    esac
+done
+shift $((OPTIND - 1))
+[ "$#" -eq 1 ] || usage
+CATALOG=$1
+
+# Un zero de tete est refuse : le shell lirait "08" comme un nombre octal.
+case $BATCH in
+    '' | 0* | *[!0-9]*) die "-n attend un nombre de 1 a 50" ;;
+esac
+if [ "${#BATCH}" -gt 2 ] || [ "$BATCH" -lt 1 ] || [ "$BATCH" -gt 50 ]; then
+    die "-n attend un nombre de 1 a 50"
+fi
+# Le contact part dans l'en-tete User-Agent, entre parentheses : il reste en
+# ASCII, sans espace, sans parenthese ni point-virgule.
+case $CONTACT in
+    '') die "donnez un moyen de vous joindre avec -c : adresse de courriel ou de site" ;;
+    *[!!-~]* | *[\(\)\;\"\\]*) die "contact invalide : caracteres ASCII seulement, sans espace, parenthese, point-virgule, guillemet ni barre oblique inverse" ;;
+esac
+case $CONTACT in
+    https://?*.?* | http://?*.?* | ?*@?*.?*) ;;
+    *) die "contact invalide : donnez une adresse de courriel ou de site (https://...)" ;;
+esac
+
+for _dep in curl jq mktemp; do
+    command -v "$_dep" > /dev/null 2>&1 || die "commande introuvable : $_dep"
+done
+if [ ! -f "$CATALOG" ] || [ ! -r "$CATALOG" ]; then
+    die "catalogue illisible : $CATALOG"
+fi
+jq -e '(.sections | type) == "array"' "$CATALOG" > /dev/null 2>&1 ||
+    die "catalogue invalide : $CATALOG"
+# Un titre par ligne dans les fichiers de travail, et une tabulation entre les
+# champs de la sortie : un titre qui porte un caractere de controle serait
+# coupe en deux, ou fausserait la sortie.
+jq -e '[(.portals // [])[], (.sections[] | .items[]) | .wfr?, .wen? | strings
+        | select(test("[[:cntrl:]]"))] | length == 0' "$CATALOG" > /dev/null 2>&1 ||
+    die "catalogue invalide (entree illisible, ou titre avec un caractere de controle) : $CATALOG"
+
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/learn-links.XXXXXX") || die "dossier temporaire impossible"
+trap 'rm -rf "$WORK"' EXIT
+trap 'exit 2' HUP INT TERM
+
+USER_AGENT="AstroBoard-$PROG-bot/$VERSION ($PROJECT; $CONTACT)"
+problems=0
+requests=0
+checked=0
+delay=0
+
+# titles LANGUE : les titres du catalogue pour cette langue, un par ligne, sans
+# doublon. Portails et entrees confondus.
+titles() {
+    jq -r --arg key "w$1" '
+        [(.portals // [])[], (.sections[] | .items[])]
+        | map(.[$key] // empty | select(type == "string" and length > 0))
+        | unique | .[]' "$CATALOG"
+}
+
+# retry_after : ce que donne l'en-tete Retry-After de la derniere reponse, sans
+# les espaces qui l'entourent : un nombre de secondes, ou une date. Rien si
+# l'en-tete manque ou s'il est vide.
+retry_after() {
+    tr -d '\r' < "$WORK/head" |
+        sed -n 's/^[Rr][Ee][Tt][Rr][Yy]-[Aa][Ff][Tt][Ee][Rr]:[[:space:]]*\(.*[^[:space:]]\)[[:space:]]*$/\1/p' |
+        tail -n 1
+}
+
+# ask LANGUE URL : interroge Wikipedia et laisse la reponse dans $WORK/reply.
+# Tient la pause entre deux requetes, et l'attente que demande un HTTP 429 ou
+# 503.
+ask() {
+    _try=1
+    while :; do
+        if [ "$delay" -gt 0 ]; then
+            sleep "$delay"
+        fi
+        requests=$((requests + 1))
+        # Par precaution : retry_after lit ce fichier meme si curl n'y ecrit rien.
+        : > "$WORK/head"
+        _reply=$(
+            curl -q -K - -s -o "$WORK/reply" -D "$WORK/head" -w '%{http_code} %{time_total}' \
+                --compressed --connect-timeout 10 --max-time 60 \
+                --proto '=https' --tlsv1.2 --globoff \
+                --max-filesize 5242880 --user-agent "$USER_AGENT" << EOF
+url = "$2"
+EOF
+        ) || die "Wikipedia injoignable ($1, erreur $? de curl)"
+        _code=${_reply%% *}
+        # Une reponse qui a mis plus d'une seconde : la requete suivante attend
+        # cinq secondes.
+        case ${_reply#* } in
+            0 | 0[.,]*) delay=$PAUSE ;;
+            *) delay=$PAUSE_SLOW ;;
+        esac
+        case $_code in
+            200) return 0 ;;
+            429 | 503) ;;
+            *) die "reponse inattendue de Wikipedia ($1, HTTP $_code)" ;;
+        esac
+        _wait=$(retry_after)
+        case $_wait in
+            '') _wait=$((RETRY_WAIT * _try)) ;;
+            # Une date, ou autre chose qu'un nombre entier de secondes : le
+            # script ne devine pas, il renonce.
+            *[!0-9]*) die "Wikipedia demande d attendre sans donner un nombre de secondes (HTTP $_code) : relancez plus tard" ;;
+            *)
+                # Sans ses zeros de tete : "08" n'est pas un nombre pour tous
+                # les shells.
+                _wait=${_wait#"${_wait%%[!0]*}"}
+                case $_wait in
+                    '') _wait=0 ;;
+                    ??????*) _wait=$((RETRY_MAX + 1)) ;;
+                esac
+                ;;
+        esac
+        if [ "$_wait" -gt "$RETRY_MAX" ]; then
+            die "Wikipedia demande d attendre plus de $RETRY_MAX secondes (HTTP $_code) : relancez plus tard"
+        fi
+        if [ "$_try" -ge "$TRIES" ]; then
+            die "Wikipedia demande encore d attendre apres $TRIES essais (HTTP $_code) : relancez plus tard"
+        fi
+        if [ "$_wait" -gt "$delay" ]; then
+            delay=$_wait
+        fi
+        _try=$((_try + 1))
+    done
+}
+
+# check LANGUE : interroge Wikipedia par paquets et ecrit les anomalies. Le
+# nombre de titres controles est laisse dans "checked".
+check() {
+    _lang=$1
+    titles "$_lang" > "$WORK/titles" || die "catalogue invalide : $CATALOG"
+    _total=$(wc -l < "$WORK/titles")
+    _total=$((_total + 0))
+    _from=1
+    while [ "$_from" -le "$_total" ]; do
+        _to=$((_from + BATCH - 1))
+        sed -n "${_from},${_to}p" "$WORK/titles" > "$WORK/batch"
+        # Les titres du paquet, separes par des barres et encodes pour l'URL.
+        _query=$(jq -R -s -r 'split("\n") | map(select(length > 0)) | join("|") | @uri' "$WORK/batch") ||
+            die "paquet illisible"
+        ask "$_lang" "https://$_lang.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=pageprops&ppprop=disambiguation&titles=$_query"
+        # Un refus de l'API arrive avec le code HTTP 200 : il porte son motif.
+        _refusal=$(jq -r '.error.code? // empty | strings' "$WORK/reply" 2> /dev/null | tr -cd 'A-Za-z0-9_-' | cut -c 1-40)
+        if [ -n "$_refusal" ]; then
+            die "Wikipedia refuse la requete ($_lang, motif : $_refusal)"
+        fi
+        jq -e '(.query.pages | type) == "array"' "$WORK/reply" > /dev/null 2>&1 ||
+            die "reponse illisible de Wikipedia ($_lang)"
+        # Une reponse en plusieurs morceaux pourrait taire une page d'homonymie.
+        jq -e '.batchcomplete == true' "$WORK/reply" > /dev/null 2>&1 ||
+            die "reponse incomplete de Wikipedia ($_lang)"
+
+        # Chaque titre demande doit se retrouver tel quel parmi les pages
+        # rendues : sinon il a ete redirige, reecrit ou oublie.
+        jq -r --arg lang "$_lang" --rawfile asked "$WORK/batch" '
+            ($asked | split("\n") | map(select(length > 0))) as $titles
+            | (.query.pages) as $pages
+            | ((.query.redirects // []) | map({key: .from, value: .to}) | from_entries) as $moved
+            | ((.query.normalized // []) | map({key: .from, value: .to}) | from_entries) as $rewritten
+            | ($pages | map({key: .title, value: .}) | from_entries) as $found
+            | $titles[]
+            | . as $t
+            | if $rewritten[$t] then "normalise\t\($lang)\t\($t) -> \($rewritten[$t])"
+              elif $moved[$t] then "redirige\t\($lang)\t\($t) -> \($moved[$t])"
+              elif ($found[$t] | not) then "oublie\t\($lang)\t\($t)"
+              elif $found[$t].invalid then "invalide\t\($lang)\t\($t)"
+              elif $found[$t].missing then "absent\t\($lang)\t\($t)"
+              elif ($found[$t].pageprops // {} | has("disambiguation")) then "homonymie\t\($lang)\t\($t)"
+              else empty end' "$WORK/reply" > "$WORK/found" || die "reponse illisible de Wikipedia ($_lang)"
+        if [ -s "$WORK/found" ]; then
+            cat "$WORK/found"
+            _n=$(wc -l < "$WORK/found")
+            problems=$((problems + _n))
+        fi
+        _from=$((_to + 1))
+    done
+    checked=$_total
+}
+
+# Un catalogue sans aucun titre ne controle rien : ce n'est pas "tout est bon".
+_all=$({ titles fr && titles en; } | wc -l)
+[ "$((_all + 0))" -gt 0 ] || die "catalogue sans aucun titre : $CATALOG"
+
+check fr
+n_fr=$checked
+check en
+n_en=$checked
+
+printf 'bilan : %s titre(s) en francais, %s en anglais, %s requete(s), %s anomalie(s)\n' \
+    "$n_fr" "$n_en" "$requests" "$problems"
+[ "$problems" -eq 0 ] || exit 1
+exit 0

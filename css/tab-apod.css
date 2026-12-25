@@ -1,0 +1,70 @@
+/* =============================================================================
+   AstroBoard - rubrique "APOD"
+   ========================================================================== */
+
+/* L'image a gauche, son explication a droite ; l'une sous l'autre quand la
+   place manque. */
+.ap {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+    gap: 16px 24px;
+}
+
+.ap.is-bare {
+    grid-template-columns: minmax(0, 46rem);
+}
+
+.ap-picture {
+    display: grid;
+    justify-items: center;
+}
+
+/* Une image en hauteur reste entiere a l'ecran. */
+.ap-image {
+    width: auto;
+    max-width: 100%;
+    max-height: min(82vh, 1000px);
+}
+
+.ap-words {
+    overflow-wrap: anywhere;
+}
+
+.ap-words > p + p {
+    margin-top: 10px;
+}
+
+.ap-date {
+    color: var(--muted);
+}
+
+.card .ap-name {
+    margin: 2px 0 12px;
+    color: var(--text);
+    font-size: 1.35rem;
+    line-height: 1.25;
+}
+
+.ap-text {
+    margin: 10px 0;
+}
+
+.ap-text p + p {
+    margin-top: 8px;
+}
+
+.ap-credit {
+    color: var(--muted);
+}
+
+.ap-link a {
+    display: inline-block;
+    padding: 8px 0;
+}
+
+@media (max-width: 900px) {
+    .ap {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

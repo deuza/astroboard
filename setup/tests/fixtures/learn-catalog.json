@@ -1,0 +1,60 @@
+{
+ "schema": 1,
+ "checked": "2026-12-25",
+ "portals": [
+  {
+   "fr": "Portail de l’astronomie",
+   "en": "Astronomy portal",
+   "wfr": "Portail:Astronomie",
+   "wen": "Portal:Astronomy"
+  }
+ ],
+ "sections": [
+  {
+   "id": "essai",
+   "kind": "terms",
+   "tabs": [
+    "sky"
+   ],
+   "fr": "Essai",
+   "en": "Test",
+   "ifr": "Jeu d’essai.",
+   "ien": "Test set.",
+   "items": [
+    {
+     "fr": "Parsec",
+     "en": "Parsec",
+     "gfr": "Une distance.",
+     "gen": "A distance.",
+     "wfr": "Parsec",
+     "wen": "Parsec"
+    },
+    {
+     "fr": "Lune bleue",
+     "en": "Blue moon",
+     "gfr": "Une pleine lune de plus.",
+     "gen": "One more full moon.",
+     "wfr": "Lune bleue (astrologie)",
+     "wen": "Blue moon"
+    },
+    {
+     "fr": "Masse d’air",
+     "en": "Air mass",
+     "wfr": "Masse d'air (astronomie)",
+     "wen": "Air mass (astronomy)"
+    },
+    {
+     "fr": "Ouverture",
+     "en": "Aperture",
+     "wen": "Aperture"
+    },
+    {
+     "fr": "Céphéide",
+     "en": "Cepheid",
+     "wfr": "Céphéide",
+     "wen": "Cepheid variable"
+    }
+   ]
+  }
+ ]
+}

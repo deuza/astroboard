@@ -1,0 +1,12 @@
+[
+  {
+    "date": "2026-12-24",
+    "title": "Essai d'une vid&#233;o du jour",
+    "media_type": "video",
+    "explanation": "<strong>Explanation:</strong> Un film d'essai.<br><br><strong>Tomorrow:</strong> une image",
+    "credit": "<a href=\"https://www.nasa.gov/\">NASA</a><br>License: domaine public",
+    "alt": "See Explanation.  Clicking on the picture will download the highest resolution version available.",
+    "hdurl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/december/Essai_film.PNG?w=10",
+    "permalink": "https://science.nasa.gov/image-article/apod-2026-december-24-essai/"
+  }
+]

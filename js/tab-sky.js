@@ -1,5 +1,5 @@
 // =============================================================================
-// Astro 1.0.0 - rubrique "Ciel"
+// AstroBoard - rubrique "Ciel"
 //
 //   - visuel 2 : la carte du ciel entier a l'instant choisi (zenith au centre,
 //     nord en haut, est a gauche comme en levant les yeux) : etoiles,
@@ -7,8 +7,9 @@
 //     hauteur minimale, partie visible des passages de satellites
 //   - visuel 3 : la hauteur des astres heure par heure, du coucher au lever
 //     du Soleil
-//   - les cibles du soir, instrument par instrument : le materiel vient de la
-//     conf du site ; sans aucun instrument, tout est juge a l'oeil nu
+//   - les cibles, instrument par instrument, pour toute la nuit ou pour l'heure
+//     choisie : le materiel vient de la conf du site ; sans aucun instrument,
+//     tout est juge a l'oeil nu
 //
 // Tous les calculs passent par Astronomy Engine. Pour la carte, une seule
 // matrice de rotation (du repere equatorial J2000 vers le repere local) est
@@ -18,20 +19,24 @@
 // Les etoiles et les lignes sont tracees sur un <canvas> ; tout ce qui porte
 // un nom ou se touche est en SVG par-dessus. Les deux dessins sont refaits a
 // la largeur reelle de leur cadre, pour rester nets et lisibles du telephone
-// au grand ecran.
+// au grand ecran. En plein ecran, c'est la meme carte, avec ses reglages, qui
+// passe de la page a la fenetre puis revient : il n'y en a jamais deux.
 // =============================================================================
 
 /* global Astronomy */
 
-import * as sat from './sat.js?v=1.0.0-3';
+import { expandButton, openLightbox, zoomable } from './lightbox.js?v=1.0.0-9';
+import * as sat from './sat.js?v=1.0.0-9';
 
 export const css = 'css/tab-sky.css';
 
 export const strings = {
     fr: {
+        'sk.sunset': 'Coucher',
+        'sk.sunrise': 'Lever',
         'sk.map': 'Carte du ciel',
-        'sk.mapTitle': 'Carte du ciel pour {site}, {time} : zénith au centre, nord en haut, est à gauche',
-        'sk.orientation': 'Zénith au centre, horizon sur le cercle, nord en haut et est à gauche : la carte se lit en levant les yeux.',
+        'sk.mapTitle': 'Carte du ciel pour {site}, {time} : le zénith au centre, le nord en haut, l’est à gauche',
+        'sk.orientation': 'Zénith au centre, horizon sur le cercle, nord en haut. L’est se trouve à gauche, car la carte se lit en levant les yeux.',
         'sk.timeNow': 'Maintenant',
         'sk.back': '-1 h',
         'sk.forward': '+1 h',
@@ -41,7 +46,7 @@ export const strings = {
         'sk.timeLabel': '{day}, {time}',
         'sk.following': 'la carte suit l’heure',
         'sk.frozen': 'heure choisie',
-        'sk.daylight': 'Il fait jour : les étoiles sont montrées à titre de repère.',
+        'sk.daylight': 'Le ciel est trop clair : les étoiles sont montrées à titre de repère.',
         'sk.sliderRange': 'Le curseur parcourt la nuit du {day}, de {start} à {end}.',
         'sk.noNight': 'Le Soleil ne se couche pas en ce moment à cette latitude : la carte montre le ciel de l’instant présent.',
         'sk.stars': 'Étoiles',
@@ -58,7 +63,9 @@ export const strings = {
         'sk.s': 'S',
         'sk.w': 'O',
         'sk.minAlt': '{deg} min.',
-        'sk.cardHint': 'Touchez un astre de la carte, ou une cible du tableau, pour ouvrir sa fiche.',
+        'sk.cardHint': 'Touchez un astre de la carte, ou une cible du tableau, pour ouvrir sa fiche. Touchez la carte ailleurs pour l’agrandir.',
+        'sk.fullHint': 'Touchez un astre pour ouvrir sa fiche.',
+        'sk.zoomHint': 'Écartez deux doigts pour zoomer, resserrez-les pour retrouver la croix.',
         'sk.close': 'Fermer',
         'sk.type': 'Type',
         'sk.altName': 'Autre désignation',
@@ -83,8 +90,6 @@ export const strings = {
         'sk.phase': 'Phase',
         'sk.phaseValue': '{phase}, éclairée à {pct}',
         'sk.moonDist': 'Écart à la Lune',
-        'sk.sat.25544': 'ISS',
-        'sk.sat.48274': 'Tiangong',
         'sk.satStart': 'Début de la partie visible',
         'sk.satEnd': 'Fin',
         'sk.satPoint': '{time}, {dir}, hauteur {alt}',
@@ -106,10 +111,9 @@ export const strings = {
         'sk.legend.sat': 'partie visible d’un passage de satellite, la flèche donne le sens',
         'sk.legend.minAlt': 'hauteur minimale des cibles ({deg})',
         'sk.legend.selected': 'astre dont la fiche est ouverte',
-        'sk.catalogNote': 'Étoiles, constellations et objets du ciel profond : catalogue d3-celestial.',
         'sk.curves': 'Hauteur au fil de la nuit',
         'sk.curvesTitle': 'Hauteur des astres heure par heure, du coucher au lever du Soleil',
-        'sk.curvesHint': 'Touchez le graphique pour régler la carte sur cette heure.',
+        'sk.curvesHint': 'Touchez le graphique pour choisir une heure : la carte et les cibles la suivent.',
         'sk.curvesNone': 'Aucun astre à tracer pour cette nuit.',
         'sk.curvesNoNight': 'Pas de nuit en ce moment à cette latitude : aucune courbe à tracer.',
         'sk.band.day': 'jour et crépuscule civil',
@@ -120,6 +124,11 @@ export const strings = {
         'sk.mapLine': 'heure de la carte',
         'sk.minLine': 'hauteur minimale des cibles',
         'sk.targets': 'Cibles du soir',
+        'sk.targetsAt': 'Cibles à {time}',
+        'sk.targetsPick': 'Cibles proposées',
+        'sk.pickNight': 'Cette nuit',
+        'sk.pickTime': 'À {time}',
+        'sk.targetsList': 'Liste des cibles : {n}',
         'sk.limit': 'Magnitude limite estimée ici',
         'sk.limitValue': '{mag} (ordre de grandeur)',
         'sk.limitAnnounced': '{mag}, annoncée par le fabricant avec empilement',
@@ -128,17 +137,25 @@ export const strings = {
         'sk.fov': 'Champ',
         'sk.fovArcmin': '{a} x {b} minutes d’arc',
         'sk.window': 'Créneau jugé',
-        'sk.windowDark': 'nuit noire, de {start} à {end}',
+        'sk.windowDark': 'nuit noire pour le ciel profond, de {start} à {end}',
+        'sk.windowNaut': 'pour le ciel profond, de {start} à {end}',
         'sk.windowUsable': 'nuit utile, de {start} à {end}',
-        'sk.windowDarkOver': 'La nuit noire est finie : le ciel profond est jugé sur le reste de la nuit utile.',
-        'sk.windowNoDark': 'Pas de nuit noire cette nuit : le ciel profond est jugé sur la nuit utile.',
+        'sk.windowDarkOver': 'La nuit noire est finie : le ciel profond est jugé sur ce qui reste de la nuit.',
+        'sk.windowNoDark': 'Pas de nuit noire cette nuit : le ciel profond est jugé malgré le crépuscule.',
         'sk.noWindow': 'Pas de nuit utilisable en ce moment à cette latitude : aucune cible à proposer.',
+        'sk.atBright': 'À {time}, le ciel est trop clair : aucune cible à proposer.',
+        'sk.atDay': 'À {time}, il fait jour : seule la Lune est proposée.',
+        'sk.atDaylight': 'À {time}, le ciel est trop clair pour autre chose que la Lune et Vénus.',
+        'sk.atTwilight': 'À {time}, le ciel n’est pas assez noir pour le ciel profond : seules la Lune et les planètes sont jugées.',
+        'sk.atGlow': 'À {time}, le ciel n’est pas tout à fait noir : les objets les plus faibles se voient mal.',
         'sk.col.target': 'Cible',
         'sk.col.mag': 'Mag.',
         'sk.col.size': 'Taille',
         'sk.col.best': 'Au plus haut',
         'sk.col.alt': 'Hauteur',
         'sk.col.moon': 'Lune à',
+        'sk.moonAt': 'Lune à {deg}',
+        'sk.best.short': 'max. à {time}',
         'sk.best.transit': 'culmination',
         'sk.best.start': 'début du créneau',
         'sk.best.end': 'fin du créneau',
@@ -146,16 +163,22 @@ export const strings = {
         'sk.arcmin': '{n}′',
         'sk.targetsNone': 'Aucune cible ne passe les filtres cette nuit avec cet instrument.',
         'sk.targetsNoneEye': 'Aucune cible ne passe les filtres cette nuit à l’œil nu.',
+        'sk.targetsNoneAt': 'Aucune cible ne passe les filtres à {time} avec cet instrument.',
+        'sk.targetsNoneEyeAt': 'Aucune cible ne passe les filtres à {time} à l’œil nu.',
         'sk.filters': 'Filtres : au moins {deg} de hauteur pendant le créneau, magnitude à portée (avec une marge pour les objets étendus), écart suffisant à la Lune. La taille est en minutes d’arc (′).',
         'sk.filtersSensor': 'Filtres : au moins {deg} de hauteur pendant le créneau, magnitude à portée du capteur, écart suffisant à la Lune. La taille est en minutes d’arc (′).',
+        'sk.filtersAt': 'Filtres : au moins {deg} de hauteur à {time}, magnitude à portée (avec une marge pour les objets étendus), écart suffisant à la Lune. La taille est en minutes d’arc (′).',
+        'sk.filtersSensorAt': 'Filtres : au moins {deg} de hauteur à {time}, magnitude à portée du capteur, écart suffisant à la Lune. La taille est en minutes d’arc (′).',
         'sk.moonExcluded': 'Cibles écartées car trop proches de la Lune : {n}.',
         'sk.estimate': 'Ordres de grandeur seulement : l’éclat d’un objet étendu se répartit sur toute sa surface, il paraît donc plus faible que sa magnitude ne le laisse croire.',
         'sk.openCard': 'Ouvrir la fiche : {name}'
     },
     en: {
+        'sk.sunset': 'Sunset',
+        'sk.sunrise': 'Sunrise',
         'sk.map': 'Sky map',
         'sk.mapTitle': 'Sky map for {site}, {time}: zenith at the center, north up, east to the left',
-        'sk.orientation': 'Zenith at the center, horizon on the circle, north up and east to the left: read the map while looking up.',
+        'sk.orientation': 'The center is straight overhead, the outer circle is the horizon, north is up. East is on the left, because you read the map while looking up.',
         'sk.timeNow': 'Now',
         'sk.back': '-1 h',
         'sk.forward': '+1 h',
@@ -165,13 +188,13 @@ export const strings = {
         'sk.timeLabel': '{day}, {time}',
         'sk.following': 'the map follows the clock',
         'sk.frozen': 'chosen time',
-        'sk.daylight': 'It is daytime: the stars are shown for reference only.',
+        'sk.daylight': 'The sky is too bright at this time: the stars are shown for reference only.',
         'sk.sliderRange': 'The slider covers the night of {day}, from {start} to {end}.',
         'sk.noNight': 'The Sun does not set at this latitude right now: the map shows the present sky.',
         'sk.stars': 'Stars',
-        'sk.starsEye': 'Naked eye here (down to {mag})',
-        'sk.starsAll': 'Down to 6',
-        'sk.starsWhole': 'All those of the catalog, down to magnitude 6. Naked eye here: about {mag}.',
+        'sk.starsEye': 'Visible to the eye here (mag. {mag})',
+        'sk.starsAll': 'Down to magnitude 6',
+        'sk.starsWhole': 'Every star in the catalog, down to magnitude 6. Naked eye here: about {mag}.',
         'sk.namesOn': 'Constellation names: shown',
         'sk.namesOff': 'Constellation names: hidden',
         'sk.instrument': 'Instrument',
@@ -182,7 +205,9 @@ export const strings = {
         'sk.s': 'S',
         'sk.w': 'W',
         'sk.minAlt': '{deg} min.',
-        'sk.cardHint': 'Tap an object on the map, or a target in the table, to open its details.',
+        'sk.cardHint': 'Tap an object on the map, or a target in the table, to open its details. Tap the map anywhere else to enlarge it.',
+        'sk.fullHint': 'Tap an object to open its details.',
+        'sk.zoomHint': 'Spread two fingers to zoom in; pinch to zoom back out and find the X button.',
         'sk.close': 'Close',
         'sk.type': 'Type',
         'sk.altName': 'Other designation',
@@ -194,30 +219,28 @@ export const strings = {
         'sk.positionValue': 'altitude {alt}, azimuth {az} ({dir})',
         'sk.below': 'below the horizon ({alt})',
         'sk.rise': 'Rise',
-        'sk.transit': 'Transit',
+        'sk.transit': 'Highest',
         'sk.transitValue': '{time}, {alt} high',
         'sk.set': 'Set',
         'sk.circumpolar': 'always up here',
         'sk.neverUp': 'never rises here',
         'sk.kind.planet': 'planet',
-        'sk.kind.moon': 'natural satellite of the Earth',
+        'sk.kind.moon': 'Earth’s natural satellite',
         'sk.kind.sun': 'our star',
         'sk.kind.star': 'star',
         'sk.kind.sat': 'artificial satellite',
         'sk.phase': 'Phase',
         'sk.phaseValue': '{phase}, {pct} lit',
         'sk.moonDist': 'Distance from the Moon',
-        'sk.sat.25544': 'ISS',
-        'sk.sat.48274': 'Tiangong',
         'sk.satStart': 'Start of the visible part',
         'sk.satEnd': 'End',
         'sk.satPoint': '{time}, {dir}, altitude {alt}',
         'sk.satMax': 'Highest visible altitude',
         'sk.satDuration': 'Visible for',
         'sk.unknownMag': 'unknown',
-        'sk.satMismatch': '{name}: the orbit received does not match the announced passes, its path is not drawn.',
-        'sk.satNone': 'No visible satellite pass during this night.',
-        'sk.satCount': 'Visible satellite passes during this night: {n}. Only the visible part is drawn.',
+        'sk.satMismatch': '{name}: the orbit data does not match the predicted passes, so its path is not drawn.',
+        'sk.satNone': 'No visible satellite passes tonight.',
+        'sk.satCount': 'Visible satellite passes tonight: {n}. Only the visible part is drawn.',
         'sk.satLabel': '{name} {time}',
         'sk.legend.star': 'star: the brighter it is, the bigger the dot',
         'sk.legend.line': 'constellation line',
@@ -230,11 +253,10 @@ export const strings = {
         'sk.legend.sat': 'visible part of a satellite pass, the arrow shows the direction',
         'sk.legend.minAlt': 'minimum altitude for targets ({deg})',
         'sk.legend.selected': 'object whose details are open',
-        'sk.catalogNote': 'Stars, constellations and deep-sky objects: d3-celestial catalog.',
         'sk.curves': 'Altitude through the night',
         'sk.curvesTitle': 'Hourly altitude of the objects, from sunset to sunrise',
-        'sk.curvesHint': 'Tap the chart to set the map to that time.',
-        'sk.curvesNone': 'No object to plot for this night.',
+        'sk.curvesHint': 'Tap the chart to pick a time: the map and the targets follow.',
+        'sk.curvesNone': 'Nothing to plot tonight.',
         'sk.curvesNoNight': 'No night at this latitude right now: no curve to plot.',
         'sk.band.day': 'daylight and civil twilight',
         'sk.band.naut': 'nautical twilight',
@@ -244,37 +266,54 @@ export const strings = {
         'sk.mapLine': 'map time',
         'sk.minLine': 'minimum altitude for targets',
         'sk.targets': 'Tonight’s targets',
-        'sk.limit': 'Estimated limiting magnitude here',
+        'sk.targetsAt': 'Targets at {time}',
+        'sk.targetsPick': 'Suggested targets',
+        'sk.pickNight': 'Tonight',
+        'sk.pickTime': 'At {time}',
+        'sk.targetsList': 'List of targets: {n}',
+        'sk.limit': 'Faintest magnitude visible here',
         'sk.limitValue': '{mag} (rough estimate)',
-        'sk.limitAnnounced': '{mag}, announced by the maker with stacking',
+        'sk.limitAnnounced': '{mag} with image stacking, per the manufacturer',
         'sk.exitPupil': 'Exit pupil',
         'sk.mm': '{n} mm',
         'sk.fov': 'Field of view',
         'sk.fovArcmin': '{a} x {b} arcminutes',
-        'sk.window': 'Window assessed',
-        'sk.windowDark': 'full darkness, {start} to {end}',
-        'sk.windowUsable': 'usable night, {start} to {end}',
-        'sk.windowDarkOver': 'Full darkness is over: deep-sky objects are assessed over the rest of the usable night.',
-        'sk.windowNoDark': 'No full darkness tonight: deep-sky objects are assessed over the usable night.',
-        'sk.noWindow': 'No usable night at this latitude right now: no target to suggest.',
+        'sk.window': 'Time window used',
+        'sk.windowDark': 'full darkness for deep-sky objects, {start} to {end}',
+        'sk.windowNaut': 'for deep-sky objects, {start} to {end}',
+        'sk.windowUsable': 'dark enough, {start} to {end}',
+        'sk.windowDarkOver': 'Full darkness is over: deep-sky objects are judged on what is left of the night.',
+        'sk.windowNoDark': 'No full darkness tonight: deep-sky objects are judged in twilight.',
+        'sk.noWindow': 'It never gets dark enough at this latitude right now: no target to suggest.',
+        'sk.atBright': 'At {time} the sky is too bright: no target to suggest.',
+        'sk.atDay': 'At {time} it is daytime: only the Moon is listed.',
+        'sk.atDaylight': 'At {time} the sky is too bright for anything but the Moon and Venus.',
+        'sk.atTwilight': 'At {time} the sky is not dark enough for deep-sky objects: only the Moon and the planets are considered.',
+        'sk.atGlow': 'At {time} the sky is not fully dark: the faintest objects are hard to see.',
         'sk.col.target': 'Target',
         'sk.col.mag': 'Mag.',
         'sk.col.size': 'Size',
         'sk.col.best': 'Highest at',
         'sk.col.alt': 'Altitude',
-        'sk.col.moon': 'Moon at',
-        'sk.best.transit': 'transit',
+        'sk.col.moon': 'From Moon',
+        'sk.moonAt': 'Moon {deg} away',
+        'sk.best.short': 'peak {time}',
+        'sk.best.transit': 'top of its arc',
         'sk.best.start': 'start of the window',
         'sk.best.end': 'end of the window',
         'sk.tooBig': 'larger than the field',
         'sk.arcmin': '{n}′',
         'sk.targetsNone': 'No target passes the filters tonight with this instrument.',
         'sk.targetsNoneEye': 'No target passes the filters tonight with the naked eye.',
+        'sk.targetsNoneAt': 'No target passes the filters at {time} with this instrument.',
+        'sk.targetsNoneEyeAt': 'No target passes the filters at {time} with the naked eye.',
         'sk.filters': 'Filters: at least {deg} of altitude during the window, magnitude within reach (with a margin for extended objects), far enough from the Moon. Sizes are in arcminutes (′).',
         'sk.filtersSensor': 'Filters: at least {deg} of altitude during the window, magnitude within reach of the sensor, far enough from the Moon. Sizes are in arcminutes (′).',
+        'sk.filtersAt': 'Filters: at least {deg} of altitude at {time}, magnitude within reach (with a margin for extended objects), far enough from the Moon. Sizes are in arcminutes (′).',
+        'sk.filtersSensorAt': 'Filters: at least {deg} of altitude at {time}, magnitude within reach of the sensor, far enough from the Moon. Sizes are in arcminutes (′).',
         'sk.moonExcluded': 'Targets left out because they are too close to the Moon: {n}.',
         'sk.estimate': 'Rough estimates only: the light of an extended object is spread over its whole surface, so it looks fainter than its magnitude suggests.',
-        'sk.openCard': 'Open the details of {name}'
+        'sk.openCard': 'Open details: {name}'
     }
 };
 
@@ -285,7 +324,6 @@ const STEP_S = 600;             // pas de la nuit : dix minutes
 const MAX_TARGETS = 12;         // lignes du tableau des cibles
 const CURVE_TARGETS = 4;        // cibles tracees sur les courbes de hauteur
 const PLANETS = ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'];
-const SAT_KEYS = { 25544: 'sk.sat.25544', 48274: 'sk.sat.48274' };
 // Magnitude ou s'arrete catalog/stars.json.
 const STARS_LIMIT = 6;
 
@@ -313,6 +351,7 @@ const ui = {
     site: null,         // site auquel se rapportent les choix ci-dessous
     night: null,        // coucher du Soleil (ms) de la nuit que parcourt "step"
     step: null,         // null : la carte suit l'heure ; sinon pas depuis le coucher
+    targets: 'night',   // cibles de toute la nuit ('night') ou de l'heure de la carte ('time')
     limit: 'eye',       // etoiles : 'eye' (a l'oeil nu ici) ou 'all' (jusqu'a 6)
     names: true,        // noms des constellations affiches
     // Instrument choisi, site par site : son nom, ou rien pour l'oeil nu.
@@ -325,6 +364,13 @@ const prepared = { rawStars: null, stars: null, rawCons: null, cons: null, rawDs
 
 // Calculs d'une nuit, gardes tant que le site et la nuit ne changent pas.
 let nightCache = null;
+
+// Plein ecran ouvert, ou null : { map, side, height, close, home }. Il est pose
+// hors de la rubrique et survit donc au rafraichissement des donnees :
+// l'affichage suivant y met sa propre carte, et c'est a lui qu'elle reviendra.
+let full = null;
+let listOpen = false;   // liste des cibles depliee dans ce plein ecran
+let turns = 0;          // rang de l'affichage en cours : le plus recent gagne
 
 // Observateurs de largeur des dessins de l'affichage en cours.
 let observers = [];
@@ -395,6 +441,12 @@ function onWidth(box, draw) {
     };
 }
 
+/** Nom court d'un objet du ciel profond : "Pleiades" plutot que "M45", sinon son code. */
+function shortName(object, lang) {
+    const nick = object.names && object.names[lang];
+    return nick && !nick.includes(' ') ? nick : object.id;
+}
+
 /**
  * Gestionnaire de place des inscriptions d'un dessin carre de cote "size" :
  * chaque etiquette prend la premiere place libre autour de son repere.
@@ -402,11 +454,11 @@ function onWidth(box, draw) {
  *   block(boite)      garde un rectangle { x0, x1, y0, y1 }
  *   free(boite)       vrai si le rectangle ne recouvre rien de garde
  *   inside(boite)     vrai si le rectangle tient dans le dessin
- *   place(x, y, texte, corps, ecart, force)
+ *   place(x, y, texte, corps, ecart, force, gras)
  *                     cherche une place a droite, a gauche, au-dessus puis
  *                     au-dessous du point et rend { x, y, anchor }, ou null.
  *                     Avec force, l'etiquette est ecrite meme si elle en
- *                     recouvre une autre.
+ *                     recouvre une autre, la moins genante possible.
  */
 function makePlacer(size) {
     const boxes = [];
@@ -421,32 +473,35 @@ function makePlacer(size) {
         reserve(x, y, r) {
             boxes.push({ x0: x - r, x1: x + r, y0: y - r, y1: y + r });
         },
-        place(x, y, text, font, gap, force) {
-            // Largeur estimee : un peu plus d'un demi-corps par caractere.
-            const w = text.length * font * 0.58;
+        place(x, y, text, font, gap, force, bold) {
+            // Largeur estimee : un peu plus d'un demi-corps par caractere, et
+            // davantage en gras.
+            const w = text.length * font * (bold ? 0.68 : 0.58);
             const tries = [
                 { x: x + gap, y: y + font * 0.35, anchor: 'start', x0: x + gap, x1: x + gap + w },
                 { x: x - gap, y: y + font * 0.35, anchor: 'end', x0: x - gap - w, x1: x - gap },
                 { x, y: y - gap - 2, anchor: 'middle', x0: x - w / 2, x1: x + w / 2 },
                 { x, y: y + gap + font * 0.8, anchor: 'middle', x0: x - w / 2, x1: x + w / 2 }
             ];
-            let fallback = null;
-            for (const one of tries) {
-                const box = { x0: one.x0, x1: one.x1, y0: one.y - font * 0.85, y1: one.y + font * 0.3 };
-                if (!inside(box)) {
-                    continue;
-                }
-                if (free(box)) {
-                    boxes.push(box);
-                    return one;
-                }
-                fallback = fallback || { one, box };
+            const spots = tries
+                .map((one) => ({ one, box: { x0: one.x0, x1: one.x1, y0: one.y - font * 0.85, y1: one.y + font * 0.3 } }))
+                .filter(({ box }) => inside(box));
+            // Trois pixels d'air de chaque cote, car deux noms bout a bout se
+            // liraient comme un seul ; sans cet air plutot que pas de nom.
+            const roomy = (air) => spots.find(({ box }) => free({ ...box, x0: box.x0 - air, x1: box.x1 + air }));
+            let found = roomy(3) || roomy(0);
+            if (!found && force) {
+                // Toutes les places sont prises : la moins genante servira.
+                const hit = ({ box }) => boxes.reduce((sum, o) => sum +
+                    Math.max(0, Math.min(box.x1, o.x1) - Math.max(box.x0, o.x0)) *
+                    Math.max(0, Math.min(box.y1, o.y1) - Math.max(box.y0, o.y0)), 0);
+                found = spots.map((one) => ({ ...one, hit: hit(one) })).sort((a, b) => a.hit - b.hit)[0];
             }
-            if (force && fallback) {
-                boxes.push(fallback.box);
-                return fallback.one;
+            if (!found) {
+                return null;
             }
-            return null;
+            boxes.push(found.box);
+            return found.one;
         }
     };
 }
@@ -567,7 +622,8 @@ function buildNight(ctx, cat, night) {
         bodies: {},
         dsos: new Map(),
         mags: {},
-        events: new Map()
+        events: new Map(),
+        best: new Map()
     };
     for (const body of PLANETS) {
         data.bodies[body] = new Float32Array(times.length);
@@ -652,6 +708,28 @@ function highest(track, range) {
         }
     }
     return { step: best, alt: track[best] };
+}
+
+/**
+ * Le ciel a un instant quelconque, la ou les tableaux de la nuit n'ont qu'un pas
+ * toutes les dix minutes :
+ *   sun           hauteur du Soleil
+ *   moonAlt       hauteur de la Lune
+ *   moonVec       direction de la Lune
+ *   body(nom)     hauteur et azimut d'une planete
+ *   point(vec)    les memes, pour un point fixe du ciel
+ */
+function momentOf(ctx, date) {
+    const { sky, observer } = ctx;
+    const rot = Astronomy.Rotation_EQJ_HOR(Astronomy.MakeTime(date), observer);
+    return {
+        date,
+        sun: sky.sunAltitude(date, observer),
+        moonAlt: sky.horizontal('Moon', date, observer).alt,
+        moonVec: directionOf('Moon', date, observer),
+        body: (name) => sky.horizontal(name, date, observer),
+        point: (vec) => horizonOf(rot, vec)
+    };
 }
 
 // --- Instruments et cibles ---------------------------------------------------
@@ -746,25 +824,59 @@ function sizeTerm(sizeArcmin, info) {
 }
 
 /**
- * Classe les cibles de la nuit pour un instrument. Rend { list, excluded,
- * range, deep } : les meilleures cibles, le nombre de cibles ecartees pour
- * cause de Lune, le creneau juge pour le ciel profond et s'il est noir.
+ * Classe les cibles pour un instrument : celles de toute la nuit, ou, avec
+ * "moment", celles d'un seul instant, jugees la ou elles sont a ce moment (voyez
+ * momentOf). Rend { list, excluded, range, dark, naut, darkOver, light } : les
+ * meilleures cibles, le nombre de cibles ecartees pour cause de Lune, le creneau
+ * juge pour le ciel profond, s'il est noir ou seulement sous le crepuscule
+ * nautique, si la nuit noire est deja finie et, pour un instant, ce que la
+ * lumiere du ciel interdit ('day' : tout sauf la Lune, 'bright' : tout sauf la
+ * Lune et Venus, 'twilight' : le ciel profond, 'glow' : rien, mais il faut le
+ * savoir).
+ * Dans une cible, "spot" est la place ou elle est jugee, "top" le pas ou elle est
+ * au plus haut de la nuit : pour toute la nuit, c'est le meme.
  */
-function rankTargets(ctx, cat, night, data, info) {
-    // Seul le reste de la nuit est juge. Une fois la nuit noire finie, le ciel
-    // profond l'est sur ce qui reste de nuit utile ; une fois la nuit utile
-    // finie elle aussi, la nuit est montree telle qu'elle a ete.
+function rankTargets(ctx, cat, night, data, info, moment = null) {
+    // Seul le reste de la nuit est juge ; une fois la nuit utile finie, la nuit
+    // est montree telle qu'elle a ete. Pour un instant choisi, passe ou a venir,
+    // la nuit entiere sert de repere.
     const wholeUsable = stepsBetween(data, night.civilEnd, night.civilStart);
-    const wholeDark = stepsBetween(data, night.darkStart, night.darkEnd);
-    const ahead = stillAhead(ctx, data, wholeUsable);
+    const ahead = moment ? null : stillAhead(ctx, data, wholeUsable);
+    const left = (range) => (ahead ? stillAhead(ctx, data, range) : range);
     const usable = ahead || wholeUsable;
-    const dark = ahead ? stillAhead(ctx, data, wholeDark) : wholeDark;
+    // Le ciel profond attend la nuit noire. Quand elle est finie, ou les nuits qui
+    // ne sont jamais noires, il se contente du ciel sous le crepuscule nautique,
+    // Soleil a 12 degres sous l'horizon ; a defaut, de la nuit utile.
+    const wholeDark = stepsBetween(data, night.darkStart, night.darkEnd);
+    const wholeNaut = stepsBetween(data, night.nautEnd, night.nautStart);
+    const dark = left(wholeDark);
+    const naut = left(wholeNaut);
     const out = {
-        list: [], excluded: 0, usable, range: dark || usable, deep: Boolean(dark), darkOver: Boolean(wholeDark && !dark)
+        list: [], excluded: 0, range: dark || naut || usable,
+        dark: Boolean(dark), naut: Boolean(naut), darkOver: Boolean(wholeDark && !dark), light: null
     };
     if (!usable) {
         return out;
     }
+    if (moment) {
+        const { sun } = moment;
+        out.light = sun > -0.8 ? 'day' : sun > -6 ? 'bright' : sun > -12 && wholeNaut ? 'twilight' : sun > -18 ? 'glow' : null;
+    }
+    // Au crepuscule civil, seule Venus perce comme la Lune : elle est toujours de
+    // magnitude -3 ou plus brillante, les autres planetes jamais. De jour, elle
+    // n'est pas proposee : elle n'est jamais loin du Soleil, et le chercher aux
+    // jumelles brule l'oeil.
+    const faintest = { day: -Infinity, bright: Math.min(info.limit, -3) }[out.light] ?? info.limit;
+    // Creneau ou chercher le plus haut de la cible. Pour un instant, c'est la nuit
+    // entiere, du coucher au lever du Soleil : un creneau qui ne le contiendrait
+    // pas pourrait annoncer un "plus haut" en dessous de la hauteur du moment.
+    const wholeNight = { first: 0, last: data.times.length - 1 };
+    const forBodies = moment ? wholeNight : usable;
+    const forDeep = moment ? wholeNight : out.range;
+    /** Date, hauteur et direction de la Lune quand la cible est jugee. */
+    const moonAt = (step) => (moment
+        ? { date: moment.date, alt: moment.moonAlt, vec: moment.moonVec }
+        : { date: new Date(data.times[step] * 1000), alt: data.moonAlt[step], vec: data.moonVec[step] });
     const minAlt = ctx.minAlt;
     const fraction = night.moon ? night.moon.fraction : 0;
     const heightTerm = (alt) => clamp((alt - minAlt) / Math.max(1, 70 - minAlt), 0, 1);
@@ -773,48 +885,52 @@ function rankTargets(ctx, cat, night, data, info) {
 
     // Planetes et Lune : jugees sur la nuit utile.
     for (const body of PLANETS) {
-        const top = highest(data.bodies[body], usable);
+        const top = highest(data.bodies[body], forBodies);
+        const spot = moment ? moment.body(body) : top;
         const mag = data.mags[body];
-        if (top.alt < minAlt || mag > info.limit) {
+        if (spot.alt < minAlt || mag > faintest) {
             continue;
         }
-        const date = new Date(data.times[top.step] * 1000);
-        const sep = angleBetween(directionOf(body, date, ctx.observer), data.moonVec[top.step]);
-        const moonUp = clamp(data.moonAlt[top.step] / 20, 0, 1);
+        const seen = moonAt(top.step);
+        const sep = angleBetween(directionOf(body, seen.date, ctx.observer), seen.vec);
+        const moonUp = clamp(seen.alt / 20, 0, 1);
         // Une planete ne souffre de la Lune que tout pres d'elle.
         const moon = 1 - fraction * moonUp * clamp((8 - sep) / 8, 0, 1);
         all.push({
             key: `planet:${body}`, kind: 'planet', id: body, name: ctx.t(`planet.${body}`),
-            mag, size: null, tooBig: false, sep, top, range: usable,
-            score: scoreOf({ bright: brightTerm(mag), height: heightTerm(top.alt), moon, size: 1 })
+            mag, size: null, tooBig: false, sep, spot, top, range: forBodies,
+            score: scoreOf({ bright: brightTerm(mag), height: heightTerm(spot.alt), moon, size: 1 })
         });
     }
-    const moonTop = highest(data.moonAlt, usable);
-    if (moonTop.alt >= minAlt) {
+    const moonTop = highest(data.moonAlt, forBodies);
+    const moonSpot = moment ? moment.body('Moon') : moonTop;
+    if (moonSpot.alt >= minAlt) {
         all.push({
             key: 'moon', kind: 'moon', id: 'Moon', name: ctx.t('planet.Moon'),
             mag: data.mags.Moon, size: 31, tooBig: Boolean(info.fieldArcmin && info.fieldArcmin < 31),
-            sep: null, top: moonTop, range: usable,
-            score: scoreOf({ bright: 1, height: heightTerm(moonTop.alt), moon: 1, size: 1 })
+            sep: null, spot: moonSpot, top: moonTop, range: forBodies,
+            score: scoreOf({ bright: 1, height: heightTerm(moonSpot.alt), moon: 1, size: 1 })
         });
     }
 
-    // Ciel profond : juge sur la nuit noire quand elle existe.
-    if (cat.dsos) {
+    // Ciel profond : juge sur le plus noir de la nuit.
+    if (cat.dsos && (out.light === null || out.light === 'glow')) {
         for (const object of cat.dsos.objects) {
             const seenMag = object.mag + spreadLoss(object.size, info);
             if (typeof object.mag !== 'number' || seenMag > info.limit) {
                 continue;
             }
-            const top = highest(data.dsos.get(object.id), out.range);
-            if (top.alt < minAlt) {
+            const top = highest(data.dsos.get(object.id), forDeep);
+            const spot = moment ? moment.point(object.vec) : top;
+            if (spot.alt < minAlt) {
                 continue;
             }
-            const sep = angleBetween(object.vec, data.moonVec[top.step]);
-            const moonUp = clamp(data.moonAlt[top.step] / 20, 0, 1);
+            const seen = moonAt(top.step);
+            const sep = angleBetween(object.vec, seen.vec);
+            const moonUp = clamp(seen.alt / 20, 0, 1);
             // Ecartee si la Lune, levee, est trop proche : 5 degres pour un fin
             // croissant, jusqu'a 30 degres pour une pleine Lune.
-            if (data.moonAlt[top.step] > 0 && sep < 5 + 25 * fraction) {
+            if (seen.alt > 0 && sep < 5 + 25 * fraction) {
                 out.excluded += 1;
                 continue;
             }
@@ -823,8 +939,8 @@ function rankTargets(ctx, cat, night, data, info) {
             all.push({
                 key: `dso:${object.id}`, kind: 'dso', id: object.id, object,
                 name: object.id, mag: object.mag, size: object.size, tooBig: size.tooBig,
-                sep, top, range: out.range,
-                score: scoreOf({ bright: brightTerm(seenMag), height: heightTerm(top.alt), moon, size: size.value })
+                sep, spot, top, range: forDeep,
+                score: scoreOf({ bright: brightTerm(seenMag), height: heightTerm(spot.alt), moon, size: size.value })
             });
         }
     }
@@ -861,7 +977,7 @@ function nightPasses(ctx, night, passes, tle) {
     const t0 = night.sunset.getTime() / 1000;
     const t1 = night.sunrise.getTime() / 1000;
     for (const entry of passes.data.sats) {
-        const name = SAT_KEYS[entry.id] ? ctx.t(SAT_KEYS[entry.id]) : String(entry.name || entry.id);
+        const name = ctx.satName(entry.id, entry.name);
         const orbit = sat.makeSat(tle.data.sats.find((one) => one.id === entry.id));
         for (const pass of Array.isArray(entry.passes) ? entry.passes : []) {
             const win = sat.visibleWindow(pass);
@@ -948,6 +1064,8 @@ function moonGlyph(ctx, fraction, r) {
 
 export async function render(root, ctx) {
     const { t, h, s, fmt, tz } = ctx;
+    turns += 1;
+    const turn = turns;
     stopObservers();
 
     const [cat, passes, tle] = await Promise.all([loadCatalogs(ctx), ctx.feed('passes'), ctx.feed('tle')]);
@@ -962,6 +1080,7 @@ export async function render(root, ctx) {
         ui.site = ctx.siteId;
         ui.night = nightKey;
         ui.step = null;
+        ui.targets = 'night';
         ui.selected = null;
     }
 
@@ -976,8 +1095,9 @@ export async function render(root, ctx) {
         return ctx.lang === 'fr' ? one.fr : one.la;
     };
     const dsoName = (object) => {
-        // Nom dans la langue de la page, sinon en anglais, sinon la designation.
-        const local = object.names ? (object.names[ctx.lang] || object.names.en) : null;
+        // Nom dans la langue de la page, sinon la designation seule : les
+        // surnoms anglais sans equivalent francais ne se traduisent pas.
+        const local = object.names ? object.names[ctx.lang] : null;
         return local ? `${object.id}, ${local}` : object.id;
     };
     const starName = (index) => {
@@ -995,15 +1115,18 @@ export async function render(root, ctx) {
     const el = {
         time: h('div', { class: 'sk-timebox' }),
         options: h('div', { class: 'sk-options' }),
-        mapBox: h('div', { class: 'sk-mapbox photo' }),
+        mapBox: h('div', { class: 'sk-mapbox photo', on: { click: touchSky } }),
         canvas: h('canvas', { class: 'sk-canvas', 'aria-hidden': 'true' }),
         notes: h('div', { class: 'sk-notes' }),
         detail: h('div', { class: 'sk-detail' }),
+        list: h('div', { class: 'sk-list' }),
         curves: h('div', { class: 'sk-curves' }),
         curvesLegend: h('div'),
+        targetsTitle: h('span'),
         targets: h('div', { class: 'sk-targets' })
     };
-    let ranking = null;
+    let nightRanking = null;    // cibles de toute la nuit : ce sont elles que les courbes suivent
+    let ranking = null;         // cibles du tableau et de la carte : toute la nuit, ou l'heure choisie
     let redrawMap = () => {};
     let redrawCurves = () => {};
     let curveFrame = null;      // geometrie du dernier trace des courbes
@@ -1027,28 +1150,55 @@ export async function render(root, ctx) {
         return instrumentInfo(ctx, chosenInstrument());
     }
 
+    /** Reclasse les cibles : celles de l'heure choisie, ou celles de la nuit. */
     function refreshRanking() {
-        ranking = data ? rankTargets(ctx, cat, night, data, currentInstrument()) : null;
+        ranking = ui.targets === 'time' && data
+            ? rankTargets(ctx, cat, night, data, currentInstrument(), momentOf(ctx, mapDate()))
+            : nightRanking;
+    }
+
+    /** Reclasse aussi celles de la nuit : l'instrument vient de changer. */
+    function refreshNight() {
+        nightRanking = data ? rankTargets(ctx, cat, night, data, currentInstrument()) : null;
+        refreshRanking();
     }
 
     /**
      * Refait ce qui depend de l'heure de la carte, et rien d'autre : la carte,
-     * le repere d'heure des courbes, la fiche, et les notes quand le jour se
-     * leve ou tombe. C'est ce qui tourne a chaque pas du curseur.
+     * le repere d'heure des courbes, la fiche, les cibles, et les notes quand le
+     * jour se leve ou tombe. C'est ce qui tourne a chaque pas du curseur.
      */
     function refreshTime() {
+        refreshRanking();
         redrawMap();
         markCurveTime();
         if (isDaylight() !== daylightNoted) {
             paintNotes();
         }
         paintDetail();
+        paintTargets();
+    }
+
+    /**
+     * Regle la carte sur un pas de la nuit, ou, avec null, sur l'heure courante.
+     * Les cibles suivent : celles de l'heure choisie, ou celles de la nuit.
+     */
+    function chooseStep(step) {
+        ui.step = step;
+        ui.targets = step === null ? 'night' : 'time';
     }
 
     function setStep(step) {
-        ui.step = step;
+        chooseStep(step);
         paintControls();
         refreshTime();
+    }
+
+    function setTargets(mode) {
+        ui.targets = mode;
+        refreshRanking();
+        redrawMap();
+        paintTargets();
     }
 
     function select(key) {
@@ -1057,11 +1207,31 @@ export async function render(root, ctx) {
         redrawCurves();
         paintDetail();
         paintTargets();
+        if (full && ui.selected) {
+            // En plein ecran, la fiche peut etre plus bas dans la colonne.
+            el.detail.scrollIntoView({ block: 'nearest' });
+        }
+    }
+
+    /**
+     * La carte touchee ailleurs que sur un astre : dans la page, elle passe en
+     * plein ecran ; en plein ecran, la fiche ouverte se referme. Le second clic
+     * d'un double clic ne defait pas ce que le premier a fait.
+     */
+    function touchSky(event) {
+        if (event.detail > 1 || event.target.closest('.sk-item')) {
+            return;
+        }
+        if (!full) {
+            enlarge();
+        } else if (ui.selected) {
+            select(ui.selected);
+        }
     }
 
     function setInstrument(name) {
         ui.instruments.set(ctx.siteId, name);
-        refreshRanking();
+        refreshNight();
         paintControls();
         redrawMap();
         redrawCurves();
@@ -1102,40 +1272,47 @@ export async function render(root, ctx) {
                 h('span', { class: 'sk-time-now' }, t('sk.timeLabel', { day: fmt.day(date, tz), time: fmt.time(date, tz) })),
                 h('span', { class: 'note' }, t(ui.step === null ? 'sk.following' : 'sk.frozen'))));
         if (data) {
+            const nowButton = toggle(t('sk.timeNow'), ui.step === null, () => setStep(null));
+            let nightOnly = null;
             const slider = h('input', {
                 type: 'range', id: 'sk-slider', class: 'sk-slider', min: 0, max: steps, step: 1,
                 'aria-label': t('sk.slider'),
                 'aria-valuetext': t('sk.timeLabel', { day: fmt.day(date, tz), time: fmt.time(date, tz) }),
                 on: {
                     input: (event) => {
-                        // Pendant le glissement, seuls la carte et le libelle
-                        // suivent : le curseur garde ainsi la main.
-                        ui.step = Number(event.target.value);
+                        // Pendant le glissement, tout suit sauf le curseur
+                        // lui-meme, qui garde ainsi la main.
+                        chooseStep(Number(event.target.value));
                         const now = mapDate();
                         const label = t('sk.timeLabel', { day: fmt.day(now, tz), time: fmt.time(now, tz) });
                         time.querySelector('.sk-time-now').textContent = label;
                         time.querySelector('.sk-time-head .note').textContent = t('sk.frozen');
                         event.target.setAttribute('aria-valuetext', label);
+                        nowButton.setAttribute('aria-pressed', 'false');
+                        if (nightOnly) {
+                            nightOnly.hidden = true;
+                        }
                         refreshTime();
                     }
                 }
             });
             slider.value = String(sliderStep());
             time.appendChild(h('div', { class: 'sk-time-buttons' },
-                toggle(t('sk.timeNow'), ui.step === null, () => setStep(null)),
+                nowButton,
                 toggle(t('sk.back'), null, () => setStep(clamp(sliderStep() - 6, 0, steps)), t('sk.backTitle')),
                 toggle(t('sk.forward'), null, () => setStep(clamp(sliderStep() + 6, 0, steps)), t('sk.forwardTitle'))));
             time.appendChild(slider);
             time.appendChild(h('div', { class: 'sk-time-ends' },
-                h('span', null, `${night.noSunset ? '' : `${t('common.set')} `}${fmt.time(night.sunset, tz)}`),
-                h('span', null, `${night.noSunrise ? '' : `${t('common.rise')} `}${fmt.time(night.sunrise, tz)}`)));
+                h('span', null, `${night.noSunset ? '' : `${t('sk.sunset')} `}${fmt.time(fmt.minute(night.sunset), tz)}`),
+                h('span', null, `${night.noSunrise ? '' : `${t('sk.sunrise')} `}${fmt.time(fmt.minute(night.sunrise), tz)}`)));
             // De jour, le curseur ne peut pas montrer l'heure courante : on
             // dit alors quelle nuit il parcourt.
             const nowSec = ctx.nowSec();
             if (ui.step === null && (nowSec < data.t0 || nowSec > data.t1)) {
-                time.appendChild(h('p', { class: 'note' }, t('sk.sliderRange', {
-                    day: fmt.day(night.sunset, tz), start: fmt.time(night.sunset, tz), end: fmt.time(night.sunrise, tz)
-                })));
+                nightOnly = h('p', { class: 'note' }, t('sk.sliderRange', {
+                    day: fmt.day(fmt.minute(night.sunset), tz), start: fmt.time(fmt.minute(night.sunset), tz), end: fmt.time(fmt.minute(night.sunrise), tz)
+                }));
+                time.appendChild(nightOnly);
             }
         } else {
             time.appendChild(h('p', { class: 'note' }, t('sk.noNight')));
@@ -1203,17 +1380,19 @@ export async function render(root, ctx) {
     /**
      * Cadre d'un dessin de la carte, de cote "size" : l'instant, la matrice de
      * rotation, la projection, les astres du Systeme solaire et le
-     * gestionnaire de place des etiquettes.
+     * gestionnaire de place des etiquettes. "scale" grossit les symboles et les
+     * noms quand la carte prend tout un grand ecran.
      */
     function mapView(size) {
         const date = mapDate();
-        const R = size / 2 - 17;
+        const scale = clamp(size / 700, 1, 1.45);
+        const R = size / 2 - 17 * scale;
         const cx = size / 2;
         const cy = size / 2;
         const bodies = bodiesAt(date);
         const sun = bodies.find((one) => one.kind === 'sun');
         return {
-            size, R, cx, cy, date, bodies, sun,
+            size, scale, R, cx, cy, date, bodies, sun,
             rot: Astronomy.Rotation_EQJ_HOR(Astronomy.MakeTime(date), ctx.observer),
             phase: sun.alt > -0.8 ? 'day' : sun.alt > -6 ? 'civil' : sun.alt > -12 ? 'naut' : sun.alt > -18 ? 'astro' : 'night',
             placer: makePlacer(size),
@@ -1292,7 +1471,7 @@ export async function render(root, ctx) {
         const named = [];
         if (cat.stars) {
             const limit = ui.limit === 'eye' ? eyeLimit : 99;
-            const scale = clamp(size / 560, 0.75, 1.3);
+            const scale = clamp(size / 560, 0.75, 1.9);
             // Les etoiles sont rangees par eclat : la boucle s'arrete a la
             // premiere qui depasse la magnitude limite.
             for (let i = 0; i < cat.stars.count && cat.stars.mag[i] <= limit; i += 1) {
@@ -1337,18 +1516,21 @@ export async function render(root, ctx) {
      * celle de toute etiquette d'astre.
      */
     function fixedMarks(view, svg) {
-        const { R, cx, cy, point, placer } = view;
+        const { size, R, cx, cy, point, placer, scale } = view;
+        // Coin du bouton "Plein ecran", ou de la croix quand la carte est ouverte.
+        placer.block({ x0: size - 56, x1: size, y0: 0, y1: 56 });
         svg.appendChild(s('circle', { class: 'sk-horizon', cx, cy, r: ctx.px(R) }));
         for (const [key, az] of [['sk.n', 0], ['sk.e', 90], ['sk.s', 180], ['sk.w', 270]]) {
-            const p = { x: cx - (R + 9) * Math.sin(az * RAD), y: cy - (R + 9) * Math.cos(az * RAD) };
-            placer.reserve(p.x, p.y, 10);
+            const out = R + 9 * scale;
+            const p = { x: cx - out * Math.sin(az * RAD), y: cy - out * Math.cos(az * RAD) };
+            placer.reserve(p.x, p.y, 10 * scale);
             svg.appendChild(s('text', {
-                class: 'sk-cardinal', x: ctx.px(p.x), y: ctx.px(p.y + 4.5), 'text-anchor': 'middle'
+                class: 'sk-cardinal', x: ctx.px(p.x), y: ctx.px(p.y + 4.5 * scale), 'text-anchor': 'middle'
             }, t(key)));
         }
         for (const alt of [30, 60]) {
             const p = point(alt, 315);
-            placer.block({ x0: p.x + 2, x1: p.x + 24, y0: p.y - 13, y1: p.y });
+            placer.block({ x0: p.x + 2, x1: p.x + 24 * scale, y0: p.y - 13 * scale, y1: p.y });
             svg.appendChild(s('text', { class: 'sk-ring-label', x: ctx.px(p.x + 3), y: ctx.px(p.y - 3) }, fmt.deg(alt)));
         }
         if (ctx.minAlt > 0 && ctx.minAlt < 90) {
@@ -1357,8 +1539,8 @@ export async function render(root, ctx) {
             }));
             const p = point(ctx.minAlt, 135);
             const text = t('sk.minAlt', { deg: fmt.deg(ctx.minAlt) });
-            placer.block({ x0: p.x + 2, x1: p.x + 8 + text.length * 6.2, y0: p.y + 1, y1: p.y + 16 });
-            svg.appendChild(s('text', { class: 'sk-minalt-label', x: ctx.px(p.x + 4), y: ctx.px(p.y + 12) }, text));
+            placer.block({ x0: p.x + 2, x1: p.x + 8 + text.length * 6.2 * scale, y0: p.y + 1, y1: p.y + 16 * scale });
+            svg.appendChild(s('text', { class: 'sk-minalt-label', x: ctx.px(p.x + 4), y: ctx.px(p.y + 12 * scale) }, text));
         }
     }
 
@@ -1458,7 +1640,7 @@ export async function render(root, ctx) {
             marks.push({
                 key: `dso:${object.id}`, x: p.x, y: p.y, radius: 7, order: 3,
                 force: ui.selected === `dso:${object.id}`,
-                text: object.id, cls: 'sk-label-dso',
+                text: shortName(object, ctx.lang), cls: 'sk-label-dso',
                 glyph: s('g', { class: 'sk-dso' }, dsoGlyph(ctx, object.type)), aria: dsoName(object)
             });
         }
@@ -1468,7 +1650,7 @@ export async function render(root, ctx) {
     /** Noms des etoiles les plus brillantes : un nom, pas de symbole. */
     function starMarks(view, named) {
         const marks = [];
-        const limit = view.size < 480 ? 1.3 : 1.9;
+        const limit = view.size < 480 ? 1.3 : view.size < 800 ? 1.9 : 2.6;
         for (const star of named) {
             const chosen = ui.selected === `star:${star.index}`;
             // La Polaire est toujours nommee : elle sert a s'orienter.
@@ -1492,7 +1674,7 @@ export async function render(root, ctx) {
         if (!ui.names || !cat.cons) {
             return layer;
         }
-        const font = view.size < 480 ? 9 : 10.5;
+        const font = view.size < 480 ? 9 : 10.5 * view.scale;
         for (const con of cat.cons) {
             const text = String((ctx.lang === 'fr' ? con.fr : con.la) || con.id).toUpperCase();
             for (const vec of con.labels) {
@@ -1503,14 +1685,15 @@ export async function render(root, ctx) {
                 const p = view.point(hor.alt, hor.az);
                 // Capitales espacees : compter large pour ne rien faire chevaucher.
                 const w = text.length * font * 0.8 + 6;
-                const box = { x0: p.x - w / 2, x1: p.x + w / 2, y0: p.y - font * 0.95, y1: p.y + font * 0.45 };
-                if (!view.placer.inside(box) || Math.hypot(p.x - view.cx, p.y - view.cy) > view.R - 6 ||
-                    !view.placer.free(box)) {
+                const boxAt = (dy) => ({ x0: p.x - w / 2, x1: p.x + w / 2, y0: p.y + dy - font * 0.95, y1: p.y + dy + font * 0.45 });
+                const dy = [0, 14, -14, 28, -28].map((d) => d * view.scale).find((d) => view.placer.inside(boxAt(d)) &&
+                    Math.hypot(p.x - view.cx, p.y + d - view.cy) <= view.R - 6 && view.placer.free(boxAt(d)));
+                if (dy === undefined) {
                     continue;
                 }
-                view.placer.block(box);
+                view.placer.block(boxAt(dy));
                 layer.appendChild(s('text', {
-                    class: 'sk-con-name', x: ctx.px(p.x), y: ctx.px(p.y), 'text-anchor': 'middle', 'font-size': font
+                    class: 'sk-con-name', x: ctx.px(p.x), y: ctx.px(p.y + dy), 'text-anchor': 'middle', 'font-size': font
                 }, text));
             }
         }
@@ -1523,7 +1706,9 @@ export async function render(root, ctx) {
      */
     function markNode(view, item) {
         const selected = ui.selected === item.key;
-        const spot = view.placer.place(item.x, item.y, item.text, 12, item.radius + 3, item.force || selected);
+        const radius = item.radius * view.scale;
+        const spot = view.placer.place(item.x, item.y, item.text, 12 * view.scale, radius + 3, item.force || selected,
+            item.cls === 'sk-label-body');
         if (!spot && !item.glyph) {
             return null;
         }
@@ -1533,7 +1718,12 @@ export async function render(root, ctx) {
             role: 'button', tabindex: '0', 'aria-label': t('sk.openCard', { name: item.aria }),
             'aria-pressed': String(selected),
             on: {
-                click: () => select(item.key),
+                click: (event) => {
+                    // Le double clic qui ouvre la carte peut finir sur un astre.
+                    if (event.detail < 2) {
+                        select(item.key);
+                    }
+                },
                 keydown: (event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault();
@@ -1543,10 +1733,12 @@ export async function render(root, ctx) {
             }
         });
         if (selected) {
-            group.appendChild(s('circle', { class: 'sk-ring', cx: ctx.px(item.x), cy: ctx.px(item.y), r: item.radius + 6 }));
+            group.appendChild(s('circle', { class: 'sk-ring', cx: ctx.px(item.x), cy: ctx.px(item.y), r: ctx.px(radius + 6) }));
         }
         if (item.glyph) {
-            group.appendChild(s('g', { transform: `translate(${ctx.px(item.x)} ${ctx.px(item.y)})` }, item.glyph));
+            group.appendChild(s('g', {
+                transform: `translate(${ctx.px(item.x)} ${ctx.px(item.y)}) scale(${ctx.px(view.scale)})`
+            }, item.glyph));
         }
         if (spot) {
             group.appendChild(s('text', {
@@ -1561,13 +1753,15 @@ export async function render(root, ctx) {
         const view = mapView(size);
         const named = paintSky(view);
         const title = t('sk.mapTitle', { site: ctx.place.name, time: fmt.dateTime(view.date, tz) });
-        const svg = ctx.svgRoot(size, size, title, { class: 'sk-overlay', role: 'group' });
+        const svg = ctx.svgRoot(size, size, title, {
+            class: 'sk-overlay', role: 'group', style: { '--scale': ctx.px(view.scale) }
+        });
         fixedMarks(view, svg);
 
         // Les symboles reservent leur place avant toute etiquette.
         const marks = [...satelliteMarks(view, svg), ...bodyMarks(view), ...targetMarks(view)];
         for (const mark of marks) {
-            view.placer.reserve(mark.x, mark.y, mark.radius);
+            view.placer.reserve(mark.x, mark.y, mark.radius * view.scale);
         }
         marks.push(...starMarks(view, named));
 
@@ -1623,7 +1817,7 @@ export async function render(root, ctx) {
                 lines.push(t('sk.satMismatch', { name }));
             }
             lines.forEach((text, index) => {
-                rows.push(h('p', { class: ['note', stale] }, text, index === 0 ? [' ', ctx.badge(passes, 'N2YO')] : null));
+                rows.push(h('p', { class: ['note', stale] }, text, index === 0 ? [' ', ctx.badge(passes, t('feed.data'))] : null));
             });
         }
         ctx.fill(el.notes, rows);
@@ -1636,18 +1830,18 @@ export async function render(root, ctx) {
             return [kv(t('sk.rise'), t(events.state === 'circumpolar' ? 'sk.circumpolar' : 'sk.neverUp')),
                 events.transit && events.state === 'circumpolar'
                     ? kv(t('sk.transit'), t('sk.transitValue', {
-                        time: fmt.dateTime(events.transit.time, tz), alt: fmt.deg(events.transit.alt)
+                        time: fmt.dateTime(fmt.minute(events.transit.time), tz), alt: fmt.deg(events.transit.alt)
                     }))
                     : null];
         }
         return [
-            kv(t('sk.rise'), fmt.dateTime(events.rise, tz)),
+            kv(t('sk.rise'), fmt.dateTime(fmt.minute(events.rise), tz)),
             events.transit
                 ? kv(t('sk.transit'), t('sk.transitValue', {
-                    time: fmt.dateTime(events.transit.time, tz), alt: fmt.deg(events.transit.alt)
+                    time: fmt.dateTime(fmt.minute(events.transit.time), tz), alt: fmt.deg(events.transit.alt)
                 }))
                 : null,
-            kv(t('sk.set'), fmt.dateTime(events.set, tz))
+            kv(t('sk.set'), fmt.dateTime(fmt.minute(events.set), tz))
         ];
     }
 
@@ -1728,8 +1922,8 @@ export async function render(root, ctx) {
             if (arc) {
                 const first = arc.path[0];
                 const last = arc.path[arc.path.length - 1];
-                // Le maximum annonce par N2YO s'il tombe dans la partie visible,
-                // comme dans la rubrique Satellites ; sinon le plus haut du trace.
+                // Le maximum annonce s'il tombe dans la partie visible, comme
+                // dans la rubrique Satellites ; sinon le plus haut du trace.
                 const { max, max_el: maxEl, max_az: maxAz } = arc.pass;
                 const top = max >= arc.win.start && max <= arc.win.end && typeof maxAz === 'number'
                     ? { t: max, alt: maxEl, az: maxAz }
@@ -1741,13 +1935,15 @@ export async function render(root, ctx) {
                 rows.push(kv(t('sk.satMax'), spot(top)));
                 rows.push(kv(t('sk.satEnd'), spot(last)));
                 rows.push(kv(t('sk.satDuration'), fmt.duration(arc.win.end - arc.win.start)));
-                rows.push(kv(t('sk.magnitude'),
-                    typeof arc.pass.mag === 'number' ? fmt.mag(arc.pass.mag) : t('sk.unknownMag'),
-                    ctx.badge(passes, 'N2YO')));
+                rows.push(kv(t('sk.magnitude'), typeof arc.pass.mag === 'number' ? fmt.mag(arc.pass.mag) : t('sk.unknownMag')));
             }
         }
         if (!title) {
-            ctx.fill(el.detail, h('p', { class: 'note sk-detail-hint' }, t('sk.cardHint')));
+            const hints = [t(full ? 'sk.fullHint' : 'sk.cardHint')];
+            if (full && window.matchMedia('(pointer: coarse)').matches) {
+                hints.push(t('sk.zoomHint'));
+            }
+            ctx.fill(el.detail, h('p', { class: 'note sk-detail-hint' }, hints.join(' ')));
             return;
         }
         ctx.fill(el.detail,
@@ -1786,9 +1982,7 @@ export async function render(root, ctx) {
         }
         list.push(row(sample(s('path', { class: 'sk-minalt', d: 'M-11 0 H11' }), null), t('sk.legend.minAlt', { deg: fmt.deg(ctx.minAlt) })));
         list.push(row(sample(s('circle', { class: 'sk-ring', r: 8 }), null), t('sk.legend.selected')));
-        return h('div', null,
-            h('ul', { class: 'legend sk-legend' }, list),
-            h('p', { class: 'note' }, t('sk.catalogNote')));
+        return h('ul', { class: 'legend sk-legend' }, list);
     }
 
     // --- Visuel 3 : les courbes de hauteur -------------------------------------
@@ -1807,16 +2001,18 @@ export async function render(root, ctx) {
                 items.push({ key: `planet:${body}`, name: t(`planet.${body}`), track: data.bodies[body], cls: 'sk-curve-planet' });
             }
         }
-        const wanted = ranking ? ranking.list.filter((one) => one.kind === 'dso').slice(0, CURVE_TARGETS).map((one) => one.object) : [];
+        const wanted = nightRanking
+            ? nightRanking.list.filter((one) => one.kind === 'dso').slice(0, CURVE_TARGETS).map((one) => one.object)
+            : [];
         for (const object of wanted) {
-            items.push({ key: `dso:${object.id}`, name: object.id, track: data.dsos.get(object.id), cls: 'sk-curve-dso' });
+            items.push({ key: `dso:${object.id}`, name: shortName(object, ctx.lang), track: data.dsos.get(object.id), cls: 'sk-curve-dso' });
         }
         const key = ui.selected;
         if (key && !items.some((one) => one.key === key)) {
             if (key.startsWith('dso:') && cat.dsos) {
                 const object = cat.dsos.objects.find((o) => `dso:${o.id}` === key);
                 if (object) {
-                    items.push({ key, name: object.id, track: data.dsos.get(object.id), cls: 'sk-curve-dso' });
+                    items.push({ key, name: shortName(object, ctx.lang), track: data.dsos.get(object.id), cls: 'sk-curve-dso' });
                 }
             } else if (key.startsWith('star:') && cat.stars) {
                 const index = Number(key.slice(5));
@@ -1965,7 +2161,10 @@ export async function render(root, ctx) {
                 }
             }
         }));
-        ctx.fill(el.curves, items.length > 0 ? svg : ctx.empty(t('sk.curvesNone')));
+        // Un appui sur le graphique regle deja l'heure : seul son bouton l'agrandit.
+        ctx.fill(el.curves, items.length > 0
+            ? zoomable(svg, 'sk-curves', { title: t('sk.curves'), label: t('sk.curvesTitle'), busy: true })
+            : ctx.empty(t('sk.curvesNone')));
 
         // Legende : bandes, traces de chaque astre, reperes.
         const swatch = (cls, key) => h('li', null, h('span', { class: ['swatch', cls] }), t(key));
@@ -1987,14 +2186,20 @@ export async function render(root, ctx) {
 
     // --- Cibles du soir ------------------------------------------------------
 
-    /** Heure de plus grande hauteur d'une cible, affinee quand c'est une culmination. */
+    /**
+     * Heure de plus grande hauteur d'une cible, affinee quand c'est une
+     * culmination. Elle est gardee avec les calculs de la nuit : le tableau est
+     * refait a chaque pas du curseur.
+     */
     function bestTime(target) {
-        if (target.best) {
-            return target.best;
+        const id = `${target.key}|${target.range.first}|${target.range.last}`;
+        const known = data.best.get(id);
+        if (known) {
+            return known;
         }
         const edge = target.top.step === target.range.first ? 'sk.best.start'
             : target.top.step === target.range.last ? 'sk.best.end' : null;
-        target.best = { when: data.times[target.top.step], alt: target.top.alt, key: edge || 'sk.best.transit' };
+        let best = { when: data.times[target.top.step], alt: target.top.alt, key: edge || 'sk.best.transit' };
         if (!edge) {
             // Sommet a l'interieur du creneau : c'est la culmination, que la
             // bibliotheque donne a la minute pres.
@@ -2006,18 +2211,52 @@ export async function render(root, ctx) {
                 }
                 const from = new Date((data.times[target.top.step] - 3600) * 1000);
                 const top = Astronomy.SearchHourAngle(body, ctx.observer, 0, from, +1);
-                target.best = { when: top.time.date, alt: top.hor.altitude, key: 'sk.best.transit' };
+                best = { when: top.time.date, alt: top.hor.altitude, key: 'sk.best.transit' };
             } catch {
                 // La valeur lue sur la grille de dix minutes reste affichee.
             }
         }
-        return target.best;
+        data.best.set(id, best);
+        return best;
+    }
+
+    /** Nom complet d'une cible, tel qu'il s'ecrit dans le tableau et dans la liste. */
+    const targetName = (target) => (target.kind === 'dso' ? dsoName(target.object) : target.name);
+
+    /**
+     * Liste des cibles du plein ecran, ou le tableau n'est pas : un bouton par
+     * cible, qui la montre sur la carte.
+     */
+    function paintList() {
+        const targets = ranking ? ranking.list : [];
+        el.list.hidden = targets.length === 0;
+        const box = h('details', {
+            open: listOpen,
+            on: {
+                toggle: () => {
+                    listOpen = box.open;
+                }
+            }
+        },
+        h('summary', { data: { key: 'sk-list' } }, t('sk.targetsList', { n: targets.length })),
+        h('ul', null, targets.map((target) => h('li', null, h('button', {
+            type: 'button', class: 'sk-btn', 'aria-pressed': String(ui.selected === target.key),
+            data: { key: `sk-list-${target.key}` }, on: { click: () => select(target.key) }
+        }, targetName(target))))));
+        ctx.fill(el.list, targets.length > 0 ? box : null);
     }
 
     function paintTargets() {
         const { kv } = ctx;
         const info = currentInstrument();
+        const atTime = ui.targets === 'time' && data !== null;
+        const time = fmt.time(mapDate(), tz);
+        el.targetsTitle.textContent = atTime ? t('sk.targetsAt', { time }) : t('sk.targets');
+        paintList();
         const head = [
+            data ? h('div', { class: 'sk-buttons sk-pick', role: 'group', 'aria-label': t('sk.targetsPick') },
+                toggle(t('sk.pickNight'), !atTime, () => setTargets('night'), null, 'sk-pick-night'),
+                toggle(t('sk.pickTime', { time }), atTime, () => setTargets('time'), null, 'sk-pick-time')) : null,
             instrumentSelect('sk-instrument-2') || kv(t('sk.instrument'), t('sk.eye')),
             kv(t('sk.limit'), t(info.announced ? 'sk.limitAnnounced' : 'sk.limitValue', { mag: fmt.mag(info.limit) })),
             info.exitPupil ? kv(t('sk.exitPupil'), t('sk.mm', { n: fmt.num(info.exitPupil, 1) })) : null,
@@ -2028,78 +2267,146 @@ export async function render(root, ctx) {
             return;
         }
         const range = ranking.range;
-        head.push(kv(t('sk.window'), t(ranking.deep ? 'sk.windowDark' : 'sk.windowUsable', {
-            start: fmt.time(range.start, tz), end: fmt.time(range.end, tz)
-        })));
         const notes = [];
-        if (!ranking.deep) {
-            notes.push(h('p', { class: 'note' }, t(ranking.darkOver ? 'sk.windowDarkOver' : 'sk.windowNoDark')));
+        if (!atTime) {
+            const key = ranking.dark ? 'sk.windowDark' : ranking.naut ? 'sk.windowNaut' : 'sk.windowUsable';
+            head.push(kv(t('sk.window'), t(key, { start: fmt.time(range.start, tz), end: fmt.time(range.end, tz) })));
+            if (!ranking.dark) {
+                notes.push(h('p', { class: 'note' }, t(ranking.darkOver ? 'sk.windowDarkOver' : 'sk.windowNoDark')));
+            }
+        } else if ((ranking.light === 'day' || ranking.light === 'bright') && ranking.list.length === 0) {
+            ctx.fill(el.targets, head, ctx.empty(t('sk.atBright', { time })));
+            return;
+        } else if (ranking.light) {
+            const key = { day: 'sk.atDay', bright: 'sk.atDaylight', twilight: 'sk.atTwilight', glow: 'sk.atGlow' }[ranking.light];
+            notes.push(h('p', { class: 'note' }, t(key, { time })));
         }
         if (ranking.excluded > 0) {
             notes.push(h('p', { class: 'note' }, t('sk.moonExcluded', { n: ranking.excluded })));
         }
         if (ranking.list.length === 0) {
-            ctx.fill(el.targets, head, notes, ctx.empty(t(chosenInstrument() ? 'sk.targetsNone' : 'sk.targetsNoneEye')));
+            const none = chosenInstrument() ? 'sk.targetsNone' : 'sk.targetsNoneEye';
+            ctx.fill(el.targets, head, notes, ctx.empty(t(atTime ? `${none}At` : none, { time })));
             return;
         }
+        // Toute la nuit : l'heure ou la cible est au plus haut, puis sa hauteur.
+        // Une heure choisie : la hauteur a ce moment, puis l'heure ou elle sera
+        // au plus haut.
+        const columns = ['sk.col.target', 'sk.col.mag', 'sk.col.size',
+            ...(atTime ? ['sk.col.alt', 'sk.col.best'] : ['sk.col.best', 'sk.col.alt']), 'sk.col.moon'];
+        const sub = (text, cls = null) => h('span', { class: ['sk-target-sub', cls] }, text);
+        // Lignes repliees d'un ecran etroit : chacune reste d'un seul tenant.
+        const folded = (text) => sub(text.replace(/ /g, '\u00a0'), 'sk-narrow');
         const rows = ranking.list.map((target) => {
             const best = bestTime(target);
-            const sub = target.kind === 'dso'
+            const kind = target.kind === 'dso'
                 ? `${typeName(target.object.type)}, ${conName(target.object.con)}`
                 : t(target.kind === 'moon' ? 'sk.kind.moon' : 'sk.kind.planet');
-            const full = target.kind === 'dso' ? dsoName(target.object) : target.name;
+            const name = targetName(target);
+            const height = fmt.deg(target.spot.alt);
+            const when = fmt.time(best.when, tz);
             return h('tr', { class: ui.selected === target.key ? 'is-selected' : null },
                 h('td', { class: 'sk-target-name' },
                     h('button', {
-                        type: 'button', class: 'sk-target-btn', title: t('sk.openCard', { name: full }),
+                        type: 'button', class: 'sk-target-btn', title: t('sk.openCard', { name }),
                         on: { click: () => select(target.key) }
-                    }, full),
-                    h('span', { class: 'sk-target-sub' }, sub)),
+                    }, name),
+                    sub(kind)),
                 h('td', null, fmt.mag(target.mag)),
                 h('td', null,
                     typeof target.size === 'number' ? t('sk.arcmin', { n: fmt.num(target.size, target.size < 10 ? 1 : 0) }) : '-',
-                    target.tooBig ? h('span', { class: 'sk-target-sub' }, t('sk.tooBig')) : null),
-                h('td', null, fmt.time(best.when, tz),
-                    h('span', { class: 'sk-target-sub' }, t(best.key)),
+                    target.tooBig ? sub(t('sk.tooBig')) : null),
+                h('td', null,
+                    atTime ? [height, sub(fmt.compass(target.spot.az))] : [when, sub(t(best.key))],
                     // Sur un ecran etroit, les deux dernieres colonnes sont
-                    // repliees ici (voir la feuille de style).
-                    h('span', { class: 'sk-target-sub sk-narrow' }, `${t('sk.col.alt')} ${fmt.deg(best.alt)}`),
-                    target.sep === null ? null
-                        : h('span', { class: 'sk-target-sub sk-narrow' }, `${t('sk.col.moon')} ${fmt.deg(target.sep)}`)),
-                h('td', { class: 'sk-wide' }, fmt.deg(best.alt)),
+                    // repliees ici (voir la feuille de style), chacune sur sa
+                    // ligne.
+                    folded(atTime ? t('sk.best.short', { time: when }) : `${t('sk.col.alt')} ${fmt.deg(best.alt)}`),
+                    target.sep === null ? null : folded(t('sk.moonAt', { deg: fmt.deg(target.sep) }))),
+                h('td', { class: 'sk-wide' }, atTime ? [when, sub(fmt.deg(best.alt))] : fmt.deg(best.alt)),
                 h('td', { class: 'sk-wide' }, target.sep === null ? '-' : fmt.deg(target.sep)));
         });
+        const filters = `${info.magnification === null ? 'sk.filtersSensor' : 'sk.filters'}${atTime ? 'At' : ''}`;
         ctx.fill(el.targets, head, notes,
             h('div', { class: 'table-wrap' },
                 h('table', { class: 'data sk-table' },
-                    h('thead', null, h('tr', null,
-                        ['sk.col.target', 'sk.col.mag', 'sk.col.size', 'sk.col.best', 'sk.col.alt', 'sk.col.moon']
-                            .map((key, index) => h('th', { scope: 'col', class: index > 3 ? 'sk-wide' : null }, t(key))))),
+                    h('thead', null, h('tr', null, columns.map((key, index) => h('th', {
+                        scope: 'col', class: index > 3 ? 'sk-wide' : null
+                    }, t(key))))),
                     h('tbody', null, rows))),
-            h('p', { class: 'note' }, t(info.magnification === null ? 'sk.filtersSensor' : 'sk.filters', { deg: fmt.deg(ctx.minAlt) })),
+            h('p', { class: 'note' }, t(filters, { deg: fmt.deg(ctx.minAlt), time })),
             h('p', { class: 'note' }, t('sk.estimate')));
+    }
+
+    // --- Plein ecran ---------------------------------------------------------
+
+    const marks = legend();
+    const mapWrap = h('div', { class: 'sk-mapwrap' });
+    const expand = expandButton(enlarge);
+    const side = h('div', { class: 'sk-side' });
+    const layout = h('div', { class: 'sk-layout' });
+
+    /** Range la carte, ses reglages et la fiche a leur place dans la page. */
+    function goHome() {
+        ctx.fill(mapWrap, el.mapBox, expand);
+        ctx.fill(side, el.notes, el.detail, marks);
+        ctx.fill(layout, el.time, mapWrap, el.options, side);
+        layout.style.removeProperty('min-height');
+        paintDetail();
+    }
+
+    /**
+     * Les pose dans le plein ecran ouvert, et note a qui ils reviendront. La
+     * page garde sa hauteur : elle n'aura pas bouge a la fermeture.
+     */
+    function goFull() {
+        full.home = goHome;
+        layout.style.setProperty('min-height', full.height);
+        ctx.fill(full.map, el.mapBox);
+        ctx.fill(full.side, el.time, el.detail, el.list, el.options, el.notes, marks);
+        paintDetail();
+    }
+
+    /** Ouvre la carte en plein ecran. */
+    function enlarge() {
+        const height = `${layout.offsetHeight}px`;
+        const map = h('div', { class: 'sk-full-map' });
+        const column = h('div', { class: 'sk-full-side' });
+        const opening = openLightbox({
+            label: t('sk.map'),
+            cls: 'sk-full',
+            opener: expand,
+            content: [map, column],
+            onClose: () => {
+                const { home } = full;
+                full = null;
+                home();
+            }
+        });
+        if (opening) {
+            full = { map, side: column, height, close: opening.close, home: goHome };
+            goFull();
+        }
     }
 
     // --- Assemblage ----------------------------------------------------------
 
-    refreshRanking();
+    refreshNight();
     paintControls();
     paintNotes();
-    paintDetail();
     paintTargets();
+    goHome();
+    if (full && turn === turns) {
+        goFull();
+    }
     redrawMap = onWidth(el.mapBox, drawMap);
     redrawCurves = onWidth(el.curves, drawCurves);
 
-    root.appendChild(ctx.card(t('sk.map'),
-        h('div', { class: 'sk-layout' },
-            el.time,
-            h('div', { class: 'sk-mapwrap' }, el.mapBox),
-            el.options,
-            h('div', { class: 'sk-side' }, el.notes, el.detail, legend()))));
+    root.appendChild(ctx.card(t('sk.map'), layout));
     root.appendChild(ctx.card(t('sk.curves'),
         data ? h('p', { class: 'note' }, t('sk.curvesHint')) : null,
         el.curves, el.curvesLegend));
-    root.appendChild(ctx.card(t('sk.targets'), el.targets));
+    root.appendChild(ctx.card(el.targetsTitle, el.targets));
 
     // Tant que la carte suit l'heure, elle avance d'elle-meme chaque minute.
     ctx.every(60000, () => {
@@ -2111,5 +2418,8 @@ export async function render(root, ctx) {
 }
 
 export function dispose() {
+    if (full) {
+        full.close();
+    }
     stopObservers();
 }

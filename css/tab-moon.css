@@ -1,17 +1,25 @@
 /* =============================================================================
-   Astro 1.0.0 - rubrique "Lune"
+   AstroBoard - rubrique "Lune"
    ========================================================================== */
 
 :root {
     --mo-lit: #e9e6da;
     --mo-dark: #1b2333;
-    --mo-pin: #0b0f17;
+    --mo-halo: rgb(6 9 15 / 78%);
+    --mo-sea: #cfe3ff;
+    --mo-place: #ffffff;
+    --mo-ring: #ffd36e;
+    --mo-flag: #ff8a5c;
 }
 
 html.night {
     --mo-lit: #ff0000;
     --mo-dark: #1c0000;
-    --mo-pin: #000000;
+    --mo-halo: rgb(0 0 0 / 78%);
+    --mo-sea: #ff0000;
+    --mo-place: #ff0000;
+    --mo-ring: #ff0000;
+    --mo-flag: #ff0000;
 }
 
 /* --- Reglages ---------------------------------------------------------------- */
@@ -44,9 +52,12 @@ html.night {
 /* Un carre : le canvas en occupe le centre, les reperes le recouvrent. */
 .mo-disc {
     position: relative;
-    width: min(100%, 460px);
+    width: min(100%, 540px);
     aspect-ratio: 1 / 1;
     margin: 0 auto 8px;
+    /* La liste des lieux ramene le disque a l'ecran : sous la barre des
+       rubriques, pas derriere elle. */
+    scroll-margin-top: 8px;
 }
 
 .mo-canvas {
@@ -66,21 +77,21 @@ html.night {
     height: 100%;
 }
 
+/* --thin, pose par le script, affine tous les traits d'un grand disque. */
 .mo-rim {
     fill: none;
     stroke: var(--line-2);
-    stroke-width: 0.7;
+    stroke-width: calc(0.7px * var(--thin, 1));
 }
 
 .mo-tick {
     stroke: var(--muted);
-    stroke-width: 1;
+    stroke-width: calc(1px * var(--thin, 1));
 }
 
 .mo-mark {
     fill: var(--muted);
     font-family: var(--font);
-    font-size: 9px;
 }
 
 .mo-mark-main {
@@ -91,47 +102,229 @@ html.night {
 }
 
 .mo-tick.mo-mark-main {
-    stroke-width: 1.6;
+    stroke-width: calc(1.6px * var(--thin, 1));
 }
 
-.mo-pin {
-    fill: var(--mo-pin);
-    fill-opacity: 0.78;
-    stroke: var(--accent);
-    stroke-width: 0.9;
+/* --- Lieux du disque --------------------------------------------------------- */
+
+.mo-kinds {
+    justify-content: center;
+    margin-bottom: 4px;
 }
 
-.mo-pin-text {
-    fill: var(--accent);
+/* Dans la rubrique, toucher la photo l'ouvre en plein ecran. */
+.mo-layer.can-open {
+    cursor: zoom-in;
+}
+
+.mo-layer.on-place {
+    cursor: pointer;
+}
+
+/* Les noms sont cernes de sombre : lisibles sur la Lune eclairee comme sur sa
+   partie dans la nuit. */
+.mo-name {
+    fill: var(--mo-place);
     font-family: var(--font);
-    font-size: 7.6px;
+    font-weight: 600;
+    paint-order: stroke;
+    stroke: var(--mo-halo);
+    stroke-width: calc(1.7px * var(--thin, 1));
+    stroke-linejoin: round;
+}
+
+/* Les mers en italique, comme les eaux sur une carte. */
+.mo-name-sea {
+    fill: var(--mo-sea);
+    font-style: italic;
+}
+
+.mo-name.is-chosen {
+    fill: var(--accent);
+}
+
+.mo-ring {
+    fill: none;
+    stroke: var(--mo-ring);
+    stroke-width: calc(1px * var(--thin, 1));
+    paint-order: stroke;
+}
+
+.mo-peak {
+    fill: none;
+    stroke: var(--mo-ring);
+    stroke-width: 1.1;
+    stroke-linejoin: round;
+}
+
+.mo-flag-cloth {
+    fill: var(--mo-flag);
+    stroke: var(--mo-halo);
+    stroke-width: 0.5;
+}
+
+.mo-flag-pole {
+    fill: none;
+    stroke: var(--mo-place);
+    stroke-width: 0.9;
+    stroke-linecap: round;
+}
+
+.mo-dot {
+    fill: var(--mo-sea);
+    stroke: var(--mo-halo);
+    stroke-width: 0.6;
+}
+
+.mo-chosen {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: calc(1px * var(--thin, 1));
+}
+
+/* Fiche du lieu touche. */
+.mo-info {
+    margin: 8px 0 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg-3);
+}
+
+.mo-info-name {
     font-weight: 650;
+}
+
+.mo-info-latin {
+    margin-left: 8px;
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-style: italic;
+    font-weight: 400;
+}
+
+.mo-list {
+    margin-bottom: 10px;
+}
+
+.mo-list summary {
+    padding: 10px 0;
+    color: var(--accent-2);
+    cursor: pointer;
+}
+
+.mo-list-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.mo-list-item {
+    min-height: 44px;
+    padding: 6px 12px;
+    border: 1px solid var(--line-2);
+    border-radius: 999px;
+    background: var(--bg-3);
+    color: var(--text);
+    font-size: 0.92rem;
+    cursor: pointer;
+}
+
+.mo-list-item[aria-pressed="true"] {
+    border-color: var(--accent);
+    color: var(--accent);
 }
 
 .mo-caption {
     text-align: center;
 }
 
-.mo-features {
+/* --- Plein ecran ---------------------------------------------------------------
+   Le disque prend toute la hauteur, ses boutons et la fiche du lieu touche se
+   rangent a sa droite ; sur un ecran en hauteur, ils passent dessous. */
+
+.mo-full[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(230px, calc(100vw - 100vh), 380px);
+}
+
+.mo-full-disc {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* 100dvh suit la barre d'adresse des telephones ; la premiere valeur sert aux
+   navigateurs qui l'ignorent. */
+.mo-full .mo-disc {
+    width: min(100%, 100vh);
+    width: min(100%, 100dvh);
     margin: 0;
-    padding-left: 1.9em;
-    columns: 2;
-    column-gap: 22px;
-    font-size: 0.95rem;
 }
 
-.mo-features li {
-    padding: 2px 0;
-    break-inside: avoid;
+/* Un grand dessin perd un peu de sa marge : le disque y gagne en taille. */
+.mo-disc.is-tight .mo-canvas {
+    left: 5.3571%;
+    top: 5.3571%;
+    width: 89.2857%;
+    height: 89.2857%;
 }
 
-.mo-features li::marker {
-    color: var(--accent);
+/* La croix est au-dessus de cette colonne : elle commence plus bas. */
+.mo-full-side {
+    min-height: 0;
+    padding: 72px 18px 18px 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.mo-full-title {
+    margin-bottom: 12px;
+    font-size: 1.08rem;
     font-weight: 650;
 }
 
-.mo-features-box {
-    margin-bottom: 10px;
+.mo-full .mo-kinds {
+    justify-content: flex-start;
+}
+
+/* Ramenee a l'ecran par un choix dans la liste : sous la croix, pas derriere.
+   C'est la colonne du plein ecran qui defile ici, pas la page. */
+.mo-full .mo-info {
+    scroll-margin-top: 72px;
+}
+
+@media (orientation: portrait) {
+    .mo-full[open] {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .mo-full-disc {
+        padding-top: max(0px, env(safe-area-inset-top));
+    }
+
+    .mo-full .mo-disc {
+        width: min(100%, 72vh);
+        width: min(100%, 72dvh);
+    }
+
+    .mo-full-side {
+        padding: 6px 14px 18px;
+        text-align: center;
+    }
+
+    .mo-full .mo-kinds {
+        justify-content: center;
+    }
+
+    .mo-full .mo-list-items {
+        justify-content: center;
+    }
 }
 
 .mo-facts {
@@ -209,7 +402,8 @@ html.night {
     display: flex;
     gap: 8px;
     overflow-x: auto;
-    padding: 2px 2px 10px;
+    /* La place de l'anneau de focus des cases, qui deborde de 5 px. */
+    padding: 6px 6px 10px;
     scroll-snap-type: x proximity;
     scrollbar-width: thin;
 }
@@ -253,10 +447,6 @@ html.night {
 
     .mo-btn {
         padding: 8px 12px;
-    }
-
-    .mo-features {
-        columns: 1;
     }
 }
 

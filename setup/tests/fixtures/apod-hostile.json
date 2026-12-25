@@ -1,0 +1,12 @@
+[
+  {
+    "date": "2026-12-25",
+    "title": "<img src=x onerror=alert(1)>Titre",
+    "media_type": "iframe",
+    "explanation": "Avant<script>alert(2)</script>\u0007 &lt;script&gt;alert(3)&lt;/script&gt; &#0;&#55296;&#x110000;après",
+    "credit": null,
+    "alt": 12,
+    "hdurl": "https://assets.science.nasa.gov.example.org/content/dam/x.jpg\"\nurl = \"https://example.org/",
+    "permalink": "javascript:alert(4)"
+  }
+]

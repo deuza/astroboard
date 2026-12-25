@@ -1,5 +1,5 @@
 /* =============================================================================
-   Astro 1.0.0 - rubrique "Agenda"
+   AstroBoard - rubrique "Agenda"
 
    Les couleurs propres aux dessins d'eclipses sont declarees ici pour les
    deux themes. Dans les dessins, rien ne repose sur la couleur seule : la
@@ -56,6 +56,11 @@ html.night {
     align-items: flex-start;
 }
 
+/* La fiche suivante depasse un peu : on voit qu'il y en a d'autres. */
+.ag-strip > * {
+    flex-basis: min(92%, 400px);
+}
+
 .ag-fiche {
     background: var(--bg-3);
 }
@@ -85,11 +90,16 @@ html.night {
     text-align: center;
 }
 
+/* Le cadre du disque, a agrandir, en porte la taille et la place. */
+.ag-disc-zoom {
+    width: min(100%, 200px);
+    margin: 0 auto 4px;
+}
+
 .ag-disc {
     display: block;
-    width: min(100%, 200px);
+    width: 100%;
     height: auto;
-    margin: 0 auto 4px;
     border: 1px solid var(--line);
     border-radius: 10px;
     background: var(--sky-night);

@@ -1,5 +1,5 @@
 // =============================================================================
-// Astro 1.0.0 - acces aux donnees
+// AstroBoard - acces aux donnees
 //
 // La page ne contacte jamais que son propre serveur : elle lit les fichiers
 // que le script de collecte astro-fetch depose dans data/.
@@ -11,7 +11,7 @@
 // =============================================================================
 
 // Sources generales ; toutes les autres appartiennent a un site.
-const APP_FEEDS = ['kp', 'aurora', 'sun', 'tle', 'neo'];
+const APP_FEEDS = ['kp', 'aurora', 'sun', 'tle', 'neo', 'apod', 'earth', 'mars'];
 
 // --- Horloge -----------------------------------------------------------------
 // Le parametre d'adresse ?now=2026-12-24T21:00:00Z fige le depart de l'horloge
@@ -64,7 +64,7 @@ export function isStale(fetched, period, atSec) {
 }
 
 // Listes d'objets que portent les fichiers de source.
-const LISTS = ['sats', 'stations', 'series', 'observed', 'forecast', 'objects', 'clouds', 'images'];
+const LISTS = ['sats', 'stations', 'series', 'observed', 'forecast', 'objects', 'clouds', 'images', 'frames', 'photos'];
 
 /**
  * Retire des listes d'un fichier de source les entrees qui ne sont pas des
@@ -147,6 +147,28 @@ export class Store {
         this.siteId = id;
         this.cache.clear();
         return site;
+    }
+
+    /**
+     * Lieux de tous les sites, dans l'ordre de leurs boutons :
+     * [{ id, label, lat, lon }], label etant le texte du bouton. Un site dont
+     * le fichier manque ou n'a pas de position est laisse de cote.
+     */
+    places() {
+        const key = 'places';
+        if (!this.cache.has(key)) {
+            this.cache.set(key, Promise.all((this.app.sites || []).map(async ({ id, name, label }) => {
+                try {
+                    const { site } = await fetchJson(`${this.base}/sites/${encodeURIComponent(id)}/site.json`);
+                    return Number.isFinite(site.lat) && Number.isFinite(site.lon)
+                        ? { id, label: label || name, lat: site.lat, lon: site.lon }
+                        : null;
+                } catch {
+                    return null;
+                }
+            })).then((list) => list.filter(Boolean)));
+        }
+        return this.cache.get(key);
     }
 
     /** Oublie les donnees deja lues : la prochaine demande les relira. */

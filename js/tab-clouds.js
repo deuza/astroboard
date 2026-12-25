@@ -1,5 +1,5 @@
 // =============================================================================
-// Astro 1.0.0 - rubrique "Nuages"
+// AstroBoard - rubrique "Nuages"
 //
 //   - visuel 9 : l'image satellite recente autour du lieu, infrarouge ou
 //     couleurs, avec les cotes et le repere du site
@@ -12,6 +12,8 @@
 // brouillard et la visibilite.
 // =============================================================================
 
+import { zoomable } from './lightbox.js?v=1.0.0-9';
+
 export const css = 'css/tab-clouds.css';
 
 export const strings = {
@@ -22,6 +24,9 @@ export const strings = {
         'cl.color': 'Couleurs',
         'cl.imgAlt': 'Image satellite ({kind}) autour du site {site}, nord en haut',
         'cl.imgTime': 'Image prise le {day} à {time}, heure locale ({site}).',
+        'cl.imgFull.ir': 'Image satellite infrarouge',
+        'cl.imgFull.color': 'Image satellite en couleurs',
+        'cl.imgTaken': 'Prise le {day} à {time}, heure locale ({site}).',
         'cl.imgTimeUnknown': 'Heure de prise de vue inconnue.',
         'cl.extent': 'Étendue : {w} d’ouest en est, {h} du nord au sud. Nord en haut.',
         'cl.legIrGrey': 'Infrarouge : plus c’est clair, plus c’est froid, donc plus le sommet des nuages est haut. Un sol très froid ou enneigé paraît clair lui aussi.',
@@ -29,13 +34,18 @@ export const strings = {
         'cl.legColor': 'Couleurs : couleurs naturelles de jour. De nuit, les nuages hauts et moyens sont blanchâtres, le brouillard et les nuages bas bleutés ; les lumières des villes sont une carte ajoutée en fond, pas une vue en direct.',
         'cl.imgError': 'L’image n’a pas pu être affichée.',
         'cl.gridTitle': 'Prévision des nuages autour du lieu',
-        'cl.models': 'Modèle : {models}',
-        'cl.modelsJoin': '{first}, complété par {rest}',
         'cl.layer': 'Étage de nuages',
         'cl.layer.cloud': 'Total',
         'cl.layer.cloud_low': 'Bas',
         'cl.layer.cloud_mid': 'Moyens',
         'cl.layer.cloud_high': 'Hauts',
+        'cl.full.cloud': 'Couverture totale',
+        'cl.full.cloud_low': 'Nuages bas',
+        'cl.full.cloud_mid': 'Nuages moyens',
+        'cl.full.cloud_high': 'Nuages hauts',
+        'cl.gridFull': '{layer}, {when}. Chaque case : % du ciel couvert.',
+        'cl.stripTitle': 'Frise des nuages autour du lieu',
+        'cl.stripFull': '{layer}, heure par heure : moyenne de la grille et point du site. Plus la barre est haute, plus c’est couvert.',
         'cl.hour': 'Heure de la prévision',
         'cl.prev': '- 1 h',
         'cl.next': '+ 1 h',
@@ -64,7 +74,7 @@ export const strings = {
         'cl.legNight': 'nuit utile (Soleil sous -6°)',
         'cl.legSelected': 'heure choisie',
         'cl.legNow': 'maintenant',
-        'cl.metarTitle': 'METAR {id}',
+        'cl.airport': 'Vu depuis l’aéroport',
         'cl.station': '{name}, à {dist} du site',
         'cl.low': 'Nuages observés depuis le sol',
         'cl.lowNone': 'pas de nuage bas',
@@ -80,7 +90,7 @@ export const strings = {
         'cl.visPlus': '{value} ou plus',
         'cl.tempDew': 'Température et point de rosée',
         'cl.tempDewValue': '{temp} et {dew}',
-        'cl.guard': 'Le METAR est un garde-fou sur les nuages bas, le brouillard et la visibilité. L’image satellite reste la référence.',
+        'cl.guard': 'La ligne codée (METAR) est le relevé de l’aéroport, traduit dessous : un garde-fou sur les nuages bas, le brouillard et la visibilité. L’image satellite reste la référence.',
         'cl.cover.FEW': 'quelques nuages (1 à 2/8 du ciel)',
         'cl.cover.SCT': 'nuages épars (3 à 4/8)',
         'cl.cover.BKN': 'très nuageux (5 à 7/8)',
@@ -94,20 +104,28 @@ export const strings = {
         'cl.color': 'Color',
         'cl.imgAlt': 'Satellite image ({kind}) around {site}, north up',
         'cl.imgTime': 'Image taken on {day} at {time}, {site} time.',
+        'cl.imgFull.ir': 'Infrared satellite image',
+        'cl.imgFull.color': 'Color satellite image',
+        'cl.imgTaken': 'Taken on {day} at {time}, {site} time.',
         'cl.imgTimeUnknown': 'Capture time unknown.',
         'cl.extent': 'Extent: {w} from west to east, {h} from north to south. North is up.',
-        'cl.legIrGrey': 'Infrared: the lighter, the colder, so the higher the cloud top. Very cold or snow-covered ground looks light too.',
-        'cl.legIrPalette': 'Infrared: in gray, the lighter, the colder. Colors mark the coldest tops, so the highest clouds: from blue to green, then yellow and red.',
+        'cl.legIrGrey': 'Infrared: the lighter the shade, the colder and higher the cloud tops. Very cold or snow-covered ground looks light too.',
+        'cl.legIrPalette': 'Infrared: the lighter the gray, the colder. Colors mark the coldest, highest cloud tops: from blue to green, then yellow and red.',
         'cl.legColor': 'Color: natural colors by day. At night, high and mid-level clouds look whitish, fog and low clouds bluish; city lights are a map added in the background, not a live view.',
         'cl.imgError': 'The image could not be displayed.',
         'cl.gridTitle': 'Cloud forecast around the site',
-        'cl.models': 'Model: {models}',
-        'cl.modelsJoin': '{first}, extended by {rest}',
         'cl.layer': 'Cloud level',
         'cl.layer.cloud': 'Total',
         'cl.layer.cloud_low': 'Low',
         'cl.layer.cloud_mid': 'Mid',
         'cl.layer.cloud_high': 'High',
+        'cl.full.cloud': 'Total cover',
+        'cl.full.cloud_low': 'Low clouds',
+        'cl.full.cloud_mid': 'Mid-level clouds',
+        'cl.full.cloud_high': 'High clouds',
+        'cl.gridFull': '{layer}, {when}. Each cell: % of sky covered.',
+        'cl.stripTitle': 'Cloud timeline around the site',
+        'cl.stripFull': '{layer}, hour by hour: grid average and site point. The taller the bar, the cloudier.',
         'cl.hour': 'Forecast hour',
         'cl.prev': '- 1 h',
         'cl.next': '+ 1 h',
@@ -133,38 +151,32 @@ export const strings = {
         'cl.legCell': 'each cell: % of sky covered, the lighter the cell, the cloudier',
         'cl.legSite': 'point closest to the site',
         'cl.legBars': 'strip: the taller the bar, the cloudier',
-        'cl.legNight': 'usable night (Sun below -6°)',
+        'cl.legNight': 'dark enough to observe (Sun 6° below horizon)',
         'cl.legSelected': 'selected hour',
         'cl.legNow': 'now',
-        'cl.metarTitle': 'METAR {id}',
-        'cl.station': '{name}, {dist} from the site',
+        'cl.airport': 'Seen from the airport',
+        'cl.station': '{name}, {dist} away',
         'cl.low': 'Clouds observed from the ground',
-        'cl.lowNone': 'no low cloud',
-        'cl.lowNoneCode': 'no low cloud ({code})',
+        'cl.lowNone': 'no low clouds',
+        'cl.lowNoneCode': 'no low clouds ({code})',
         'cl.lowUnknown': 'not reported',
         'cl.obscured': 'sky obscured',
         'cl.obscuredAt': 'sky obscured, vertical visibility {height}',
         'cl.obscuredNote': 'Sky obscured: fog, snow or heavy rain hide the sky at the station. Nothing can be observed while this lasts.',
         'cl.layerAt': '{cover} at {base}',
         'cl.cavok': 'CAVOK: nothing is reported below about 5,000 ft. This is not a clear sky: higher clouds are not reported.',
-        'cl.auto': 'Automatic station: it only sees straight overhead.',
+        'cl.auto': 'Automated station: it only sees straight overhead.',
         'cl.visibility': 'Visibility',
         'cl.visPlus': '{value} or more',
         'cl.tempDew': 'Temperature and dew point',
         'cl.tempDewValue': '{temp} and {dew}',
-        'cl.guard': 'The METAR is a safeguard on low clouds, fog and visibility. The satellite image remains the reference.',
+        'cl.guard': 'The coded line (METAR) is the airport’s weather report, translated below it. Use it to double-check low clouds, fog and visibility; trust the satellite image first.',
         'cl.cover.FEW': 'few clouds (1 to 2/8 of the sky)',
         'cl.cover.SCT': 'scattered (3 to 4/8)',
         'cl.cover.BKN': 'broken (5 to 7/8)',
         'cl.cover.OVC': 'overcast (8/8)',
         'cl.cover.other': 'clouds ({code})'
     }
-};
-
-// Noms des fournisseurs d'image, tels qu'ils doivent etre lus.
-const PROVIDERS = {
-    eumetsat: 'EUMETSAT, Meteosat',
-    'goes-east': 'NASA GIBS, GOES-East'
 };
 
 // Etages de nuages de grid.json, dans l'ordre des boutons.
@@ -258,7 +270,6 @@ function imageCard(ctx, feed) {
     if (images.length === 0 || !data.bbox) {
         return card(t('cl.imgTitle'), ctx.empty(t('feed.missing')));
     }
-    const source = PROVIDERS[data.provider] || data.provider;
     const has = (id) => images.some((x) => x.id === id);
 
     // Choix automatique : l'infrarouge quand il fait nuit sur le site, les
@@ -279,13 +290,30 @@ function imageCard(ctx, feed) {
         class: 'cl-frame',
         style: { 'aspect-ratio': `${data.width || 3} / ${data.height || 2}` }
     });
+    const taken = shot === null
+        ? t('cl.imgTimeUnknown')
+        : t('cl.imgTime', { day: fmt.day(shot, tz), time: fmt.time(shot, tz), site: ctx.place.name });
+    const alt = t('cl.imgAlt', { kind, site: ctx.place.name });
+    // Le cadre s'ouvre en plein ecran, avec les cotes et le repere du site.
+    const shown = zoomable(frame, 'cl-image', {
+        label: alt,
+        title: t(image.id === 'ir' ? 'cl.imgFull.ir' : 'cl.imgFull.color'),
+        note: shot === null
+            ? taken
+            : t('cl.imgTaken', { day: fmt.day(shot, tz), time: fmt.time(shot, tz), site: ctx.place.name }),
+        photo: true
+    });
     const picture = h('img', {
         class: 'cl-img photo',
         src: ctx.fileUrl('clouds', image.file, image.fetched),
-        alt: t('cl.imgAlt', { kind, site: ctx.place.name }),
+        alt,
         on: {
-            // Fichier absent ou illisible : un message, pas une image cassee.
-            error: () => ctx.fill(frame, h('p', { class: 'empty cl-frame-msg' }, t('cl.imgError')))
+            // Fichier absent ou illisible : un message, pas une image cassee, et
+            // rien a agrandir.
+            error: () => {
+                ctx.fill(frame, h('p', { class: 'empty cl-frame-msg' }, t('cl.imgError')));
+                shown.replaceWith(frame);
+            }
         }
     });
     frame.appendChild(picture);
@@ -315,16 +343,14 @@ function imageCard(ctx, feed) {
     }
     return h('section', { class: ['card', feed.stale || old ? 'is-stale-block' : null] },
         h('h2', { class: 'card-title' }, t('cl.imgTitle'),
-            ctx.badge({ fetched: stamp, staleAfter: IMAGE_STALE_S }, source)),
+            ctx.badge({ fetched: stamp, staleAfter: IMAGE_STALE_S })),
         images.length > 1
             ? h('div', { class: 'cl-group', role: 'group', 'aria-label': t('cl.kind') },
                 has('ir') ? toggleButton(ctx, 'cl-img-ir', t('cl.ir'), image.id === 'ir', choose('ir')) : null,
                 has('color') ? toggleButton(ctx, 'cl-img-color', t('cl.color'), image.id === 'color', choose('color')) : null)
             : h('p', { class: 'note' }, kind),
-        frame,
-        h('p', { class: 'note cl-time' }, shot === null
-            ? t('cl.imgTimeUnknown')
-            : t('cl.imgTime', { day: fmt.day(shot, tz), time: fmt.time(shot, tz), site: ctx.place.name })),
+        shown,
+        h('p', { class: 'note cl-time' }, taken),
         h('p', { class: 'note' }, t(legend)),
         h('p', { class: 'note' }, t('cl.extent', { w: fmt.dist(size.width), h: fmt.dist(size.height) })));
 }
@@ -462,7 +488,7 @@ function gridStrip(ctx, grid, index, nowIndex, series, nights, onPick) {
     const right = 6;
     const n = grid.t.length;
     const step = (W - left - right) / n;
-    const H = 104;
+    const H = 107;
     const rowsY = [{ y: 30, key: 'cl.rowGrid', values: series.grid }, { y: 64, key: 'cl.rowSite', values: series.site }];
     const barH = 26;
     const svg = ctx.svgRoot(W, H, t('cl.stripAlt', { layer: t(`cl.layer.${ui.layer}`) }), { class: 'chart cl-strip' });
@@ -475,7 +501,7 @@ function gridStrip(ctx, grid, index, nowIndex, series, nights, onPick) {
         const x = left + i * step;
         if (hoursOf[i] === 0 || i === 0) {
             if (hoursOf[i] === 0) {
-                svg.appendChild(s('line', { class: 'grid-line', x1: px(x), y1: 4, x2: px(x), y2: H - 10 }));
+                svg.appendChild(s('line', { class: 'grid-line', x1: px(x), y1: 4, x2: px(x), y2: H - 13 }));
             }
             let until = n;
             for (let k = i + 1; k < n; k += 1) {
@@ -488,7 +514,7 @@ function gridStrip(ctx, grid, index, nowIndex, series, nights, onPick) {
                 svg.appendChild(s('text', { x: px(x + 3), y: 11 }, fmt.day(grid.t[i], ctx.tz)));
             }
         } else if (hoursOf[i] === 12) {
-            svg.appendChild(s('text', { class: 'cl-strip-hour', x: px(x), y: H - 1, 'text-anchor': 'middle' }, fmt.hourTick(12)));
+            svg.appendChild(s('text', { class: 'cl-strip-hour', x: px(x), y: H - 4, 'text-anchor': 'middle' }, fmt.hourTick(12)));
         }
     }
 
@@ -579,6 +605,10 @@ function gridCard(ctx, feed) {
     const range = h('input', {
         type: 'range', id: 'cl-range', class: 'cl-range', min: 0, max: n - 1, step: 1
     });
+    // Au curseur, le lecteur d'ecran lit deja la valeur choisie : la ligne de
+    // l'heure n'est alors pas annoncee une seconde fois.
+    range.addEventListener('focus', () => whenBox.setAttribute('aria-live', 'off'));
+    range.addEventListener('blur', () => whenBox.setAttribute('aria-live', 'polite'));
 
     const currentIndex = () => {
         if (ui.hour === null) {
@@ -611,19 +641,24 @@ function gridCard(ctx, feed) {
             ui.layer = key;
             paint();
         })));
+        const when = t('cl.when', { day: fmt.day(grid.t[index], tz), time: fmt.time(grid.t[index], tz) });
+        const layer = t(`cl.full.${ui.layer}`);
         ctx.fill(whenBox,
-            h('span', { class: 'cl-when-main' }, t('cl.when', { day: fmt.day(grid.t[index], tz), time: fmt.time(grid.t[index], tz) })),
+            h('span', { class: 'cl-when-main' }, when), ' ',
             h('span', { class: 'cl-when-rel' }, relative));
-        ctx.fill(mapBox, gridMap(ctx, grid, index, siteCell));
+        ctx.fill(mapBox, zoomable(gridMap(ctx, grid, index, siteCell), 'cl-grid', {
+            title: t('cl.gridTitle'), note: t('cl.gridFull', { layer, when })
+        }));
         ctx.fill(statBox,
             h('span', { class: 'cl-stat' }, h('span', { class: 'cl-stat-label' }, t('cl.gridMean')),
                 h('span', { class: 'cl-stat-value' }, fmt.percent(series.grid[index]))),
             h('span', { class: 'cl-stat' }, h('span', { class: 'cl-stat-label' }, t('cl.gridSite')),
                 h('span', { class: 'cl-stat-value' }, fmt.percent(series.site[index]))));
-        ctx.fill(stripBox, gridStrip(ctx, grid, index, nowIndex, series, nights, (picked) => {
+        // La frise sert deja a choisir l'heure : seul son bouton l'agrandit.
+        ctx.fill(stripBox, zoomable(gridStrip(ctx, grid, index, nowIndex, series, nights, (picked) => {
             ui.hour = picked === nowIndex ? null : grid.t[picked];
             paint();
-        }));
+        }), 'cl-strip', { label: `${t('cl.stripTitle')} (${layer})`, title: t('cl.stripTitle'), note: t('cl.stripFull', { layer }), busy: true }));
         range.value = String(index);
         range.setAttribute('aria-valuetext', `${fmt.day(grid.t[index], tz)}, ${fmt.time(grid.t[index], tz)}`);
         prev.disabled = index <= 0;
@@ -649,17 +684,13 @@ function gridCard(ctx, feed) {
     });
     paint();
 
-    const models = Array.isArray(grid.models) ? grid.models : [];
-    const modelText = models.length > 1
-        ? t('cl.modelsJoin', { first: models[0], rest: models.slice(1).join(', ') })
-        : models.join(', ');
     const size = extentOf(ctx, grid.bbox || {
         lat_min: grid.lats[grid.rows - 1], lat_max: grid.lats[0], lon_min: grid.lons[0], lon_max: grid.lons[grid.cols - 1]
     });
     const item = (cls, key) => h('li', null, h('span', { class: ['swatch', cls] }), t(key));
     return h('section', { class: ['card', feed.stale ? 'is-stale-block' : null] },
         h('h2', { class: 'card-title' }, t('cl.gridTitle'),
-            ctx.badge(feed, `Open-Meteo, ${t('feed.forecast')}`)),
+            ctx.badge(feed)),
         layerBox,
         whenBox,
         h('div', { class: 'cl-group cl-steps' }, prev, nowBtn, next),
@@ -675,7 +706,6 @@ function gridCard(ctx, feed) {
             item('cl-swatch-night', 'cl.legNight'),
             item('cl-swatch-selected', 'cl.legSelected'),
             item('cl-swatch-now', 'cl.legNow')),
-        modelText ? h('p', { class: 'note' }, t('cl.models', { models: modelText })) : null,
         h('p', { class: 'note' }, t('cl.gridExtent', {
             cols: grid.cols,
             rows: grid.rows,
@@ -698,7 +728,7 @@ function layerText(ctx, layer) {
 function metarCard(ctx, feed) {
     const { t, h, fmt, card, kv } = ctx;
     if (feed.state !== 'ok') {
-        return card(t('cl.metarTitle', { id: ctx.site.metar || '' }).trim(), ctx.feedMessage(feed));
+        return card(t('cl.airport'), ctx.feedMessage(feed));
     }
     const m = feed.data;
     const old = fmt.known(m.time) && ctx.nowSec() - m.time > METAR_STALE_S;
@@ -736,10 +766,10 @@ function metarCard(ctx, feed) {
     const dist = fmt.known(m.lat) && fmt.known(m.lon)
         ? ctx.sky.groundDistance(ctx.place.lat, ctx.place.lon, m.lat, m.lon)
         : null;
-    const name = m.name || m.id;
+    const name = ctx.quality.airportName(m);
     return h('section', { class: ['card', feed.stale || old ? 'is-stale-block' : null] },
-        h('h2', { class: 'card-title' }, t('cl.metarTitle', { id: m.id }),
-            ctx.badge({ fetched: m.time, staleAfter: METAR_STALE_S }, `METAR ${m.id}`)),
+        h('h2', { class: 'card-title' }, t('cl.airport'),
+            ctx.badge({ fetched: m.time, staleAfter: METAR_STALE_S })),
         h('p', { class: 'note' }, dist === null ? name : t('cl.station', { name, dist: fmt.dist(dist) })),
         m.raw ? h('code', { class: 'cl-metar' }, m.raw) : null,
         rows,

@@ -1,5 +1,5 @@
 /* =============================================================================
-   Astro 1.0.0 - feuille de style commune
+   AstroBoard - feuille de style commune
 
    Theme sombre par defaut. Le mode nuit (classe "night" sur <html>) passe
    toute la page en rouge pour preserver la vision de nuit. Toutes les couleurs
@@ -100,6 +100,16 @@ html.night canvas:not(.photo canvas) {
     box-sizing: border-box;
 }
 
+/* Texte pour les seuls lecteurs d'ecran. */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 html.night {
     /* Barres de defilement : curseur, puis piste. */
     scrollbar-color: #520000 #000000;
@@ -150,6 +160,19 @@ img {
 :focus-visible {
     outline: 3px solid var(--accent-2);
     outline-offset: 2px;
+}
+
+/* La rubrique recoit le focus par le lien "Aller au contenu", ou le retrouve
+   quand un plein ecran se referme : ce n'est pas une commande, et un anneau
+   autour de toute la page ne dirait rien. */
+.panel:focus-visible {
+    outline: none;
+}
+
+/* Le cadre d'un dessin agrandissable ne recoit le focus qu'un instant, quand
+   son plein ecran, ouvert a la souris, se referme : pas d'anneau non plus. */
+.zoom:focus-visible {
+    outline: none;
 }
 
 .skip {
@@ -288,6 +311,12 @@ html.night .site-tab[aria-pressed="true"] {
 }
 
 /* --- Barre des rubriques --------------------------------------------------- */
+
+/* La barre d'onglets reste collee en haut : ce qui recoit le focus, ou que
+   l'on fait defiler jusqu'a lui, s'arrete sous elle et non derriere. */
+html {
+    scroll-padding-top: 64px;
+}
 
 .tabs {
     position: sticky;
@@ -519,7 +548,7 @@ html.night .site-tab[aria-pressed="true"] {
     color: var(--unknown);
 }
 
-/* Pastille "source, age" : chaque valeur dit d'ou elle vient et de quand. */
+/* Pastille d'age : de quand date une donnee, et si elle est perimee. */
 .badge {
     display: inline-flex;
     flex-wrap: wrap;
@@ -530,12 +559,8 @@ html.night .site-tab[aria-pressed="true"] {
     color: var(--faint);
 }
 
-.badge-source::after {
+.badge-what::after {
     content: " \00b7";
-}
-
-.badge.is-missing .badge-source::after {
-    content: "";
 }
 
 .badge.is-stale {
@@ -576,7 +601,7 @@ select {
     appearance: none;
     min-height: 44px;
     padding: 8px 40px 8px 12px;
-    border: 1px solid var(--line-2);
+    border: 1px solid var(--muted);
     border-radius: 10px;
     background-color: var(--bg-3);
     background-image:
@@ -611,13 +636,13 @@ input[type="range"] {
 input[type="range"]::-webkit-slider-runnable-track {
     height: 6px;
     border-radius: 3px;
-    background: var(--line-2);
+    background: var(--muted);
 }
 
 input[type="range"]::-moz-range-track {
     height: 6px;
     border-radius: 3px;
-    background: var(--line-2);
+    background: var(--muted);
 }
 
 input[type="range"]::-webkit-slider-thumb {
@@ -771,7 +796,7 @@ table.data tr.is-dim td {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
     gap: 10px 24px;
     max-width: 1280px;
     margin: 0 auto;
@@ -781,18 +806,12 @@ table.data tr.is-dim td {
     font-size: 0.86rem;
 }
 
-.foot-main,
-.foot-side {
+.foot-main {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: center;
     gap: 6px 18px;
-}
-
-.foot-credits a {
-    display: inline-block;
-    padding: 12px 2px;
-    color: var(--muted);
 }
 
 /* La dedicace : seule sur sa ligne, au milieu, entre deux filets qui
@@ -843,36 +862,424 @@ html.night .foot-heart::after {
     inset: -4px;
 }
 
-.foot-logos {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-    max-width: 100%;
-    overflow-wrap: anywhere;
-}
+/* --- Photos et plein ecran -------------------------------------------------- */
 
-/* Les logos sombres se lisent mal sur le fond du theme : ils sont poses sur
-   une plaque claire, retiree en mode nuit pour ne pas eblouir. */
-.foot-logos .photo {
-    display: inline-block;
-    max-width: 100%;
-    padding: 4px 8px;
-    border-radius: 6px;
-    background: #dfe4ec;
-}
-
-html.night .foot-logos .photo {
-    background: transparent;
-}
-
-.foot-logos img {
+/* Dans la page, une photo qui s'ouvre en plein ecran est un bouton. */
+.photo-button {
+    position: relative;
     display: block;
-    height: 30px;
-    width: auto;
     max-width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    cursor: zoom-in;
+}
+
+/* C'est l'image qui est arrondie, et non son cadre : au bord d'un cadre rogne,
+   le voile rouge du mode nuit laisserait passer un lisere gris. */
+.photo-button > span:not(.box-button),
+.photo-button .photo,
+.photo-button img {
+    display: block;
+    border-radius: inherit;
+}
+
+.photo-button:focus-visible {
+    outline-offset: 3px;
+}
+
+/* Boutons ronds poses sur une image ou sur le plein ecran. */
+.box-button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid rgb(255 255 255 / 35%);
+    border-radius: 50%;
+    background: rgb(8 11 18 / 72%);
+    color: #ffffff;
+    cursor: pointer;
+}
+
+html.night .box-button {
+    border-color: var(--line-2);
+    background: rgb(0 0 0 / 80%);
+    color: var(--text);
+}
+
+.box-button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.box-sign {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* En haut a droite, la ou sera la croix : les signatures des photos sont le
+   plus souvent en bas. */
+.box-expand {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+}
+
+/* La fenetre elle-meme : toute la page, en noir. */
+.box {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
     overflow: hidden;
+    border: 0;
+    background: #000000;
+    color: var(--text);
+}
+
+.box::backdrop {
+    background: #000000;
+}
+
+/* La page ne defile pas derriere le plein ecran. */
+html.has-box {
+    overflow: hidden;
+}
+
+/* Premiere dans la fenetre, pour le clavier, mais au-dessus du reste. */
+.box-close {
+    position: absolute;
+    z-index: 1;
+    top: max(10px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    width: 48px;
+    height: 48px;
+}
+
+.box-figure {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+}
+
+.box-frame {
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    container-type: size;
+}
+
+/* La photo et le message qui la remplace occupent la meme place. */
+.box-frame > * {
+    grid-area: 1 / 1;
+}
+
+/* Aussi grande que ses proportions le permettent. La premiere valeur sert aux
+   navigateurs qui ignorent les unites de conteneur. */
+.box-photo {
+    width: min(100vw, (100vh - 60px) * var(--ratio, 1.4));
+    width: min(100cqw, 100cqh * var(--ratio, 1.4));
+}
+
+.box-image {
+    display: block;
+    width: 100%;
+    height: auto;
+    transition: opacity 0.15s;
+}
+
+.box-image[hidden] {
+    display: none;
+}
+
+.box-image.is-late {
+    opacity: 0.25;
+}
+
+.box-missing {
+    color: var(--muted);
+}
+
+/* Une legende tres longue defile : la photo garde sa place. */
+.box-caption {
+    max-height: 45vh;
+    padding: 10px 16px max(12px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    color: var(--muted);
+    font-size: 0.92rem;
+    text-align: center;
+}
+
+.box-caption strong {
+    color: var(--text);
+    font-weight: 650;
+}
+
+/* Photo precedente, photo suivante, et le rang de celle qui est montree. */
+.box-back,
+.box-forward {
+    position: absolute;
+    top: calc(50% - 40px);
+    width: 48px;
+    height: 48px;
+}
+
+.box-back {
+    left: max(10px, env(safe-area-inset-left));
+}
+
+.box-forward {
+    right: max(10px, env(safe-area-inset-right));
+}
+
+.box-count {
+    position: absolute;
+    top: max(20px, env(safe-area-inset-top));
+    left: 16px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: rgb(8 11 18 / 72%);
+    font-size: 0.88rem;
+}
+
+html.night .box-count {
+    background: rgb(0 0 0 / 80%);
+}
+
+/* Copie agrandie d'un dessin : sur le fond des cartes, celui pour lequel il a
+   ete dessine. Elle garde la taille de son modele et le code la grossit d'un
+   bloc, dans la place laissee par la legende. La croix couvre un coin de la
+   scene : le code range le dessin sous elle ou a cote d'elle. */
+.box.box-copy,
+.box.box-copy::backdrop {
+    background: var(--bg-2);
+}
+
+.box.box-dark,
+.box.box-dark::backdrop {
+    background: #000000;
+}
+
+.box-copy .box-figure {
+    cursor: zoom-out;
+}
+
+.box-stage {
+    position: relative;
+    min-height: 0;
+    margin: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left));
+    overflow: hidden;
+}
+
+.box-sheet {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    pointer-events: none;
+}
+
+.box-sheet > * {
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+    margin: 0 !important;
+}
+
+.box-copy .box-caption {
+    cursor: auto;
+}
+
+/* Fenetre basse, comme un telephone couche : la hauteur va au dessin. La
+   legende montre deux lignes et le haut de la troisieme, signe qu'elle
+   defile. */
+@media (max-height: 520px) {
+    .box-copy .box-caption {
+        box-sizing: content-box;
+        max-height: 3.3em;
+        padding: 2px 16px max(6px, env(safe-area-inset-bottom));
+        font-size: 0.84rem;
+        line-height: 1.35;
+    }
+}
+
+/* Dans la page, un dessin ou un cadre qui s'ouvre en plein ecran. Un appui
+   n'importe ou l'ouvre : le curseur le dit, et le bouton rond ne se montre
+   qu'au clavier, pour ne rien cacher du dessin au survol. */
+.zoom {
+    position: relative;
+    margin: 0;
+}
+
+.zoom-all,
+.zoom-all > .zoom-button {
+    cursor: zoom-in;
+}
+
+.zoom-button {
+    top: 6px;
+    right: 6px;
+    width: 36px;
+    height: 36px;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+.zoom-button:focus-visible {
+    opacity: 1;
+}
+
+/* Sur une photo, claire ou sombre selon l'endroit, l'anneau de focus d'un
+   bouton rond est double d'un lisere sombre : il se voit partout. */
+.box-button:focus-visible {
+    box-shadow: 0 0 0 2px #000, 0 0 0 7px #000;
+}
+
+/* Un cadre qui montre une photo garde son bouton visible, a la taille et a la
+   place de celui des autres photos. */
+.zoom-photo > .zoom-button {
+    top: 8px;
+    right: 8px;
+    width: 44px;
+    height: 44px;
+    opacity: 1;
+}
+
+/* Un dessin qui repond deja aux appuis ne s'ouvre que par son bouton : il se
+   montre au survol, plus petit et dans le coin. */
+.zoom:not(.zoom-all) > .zoom-button {
+    top: 2px;
+    right: 2px;
+    width: 30px;
+    height: 30px;
+}
+
+.zoom:not(.zoom-all) > .zoom-button .box-sign {
+    width: 18px;
+    height: 18px;
+}
+
+@media (hover: hover) {
+    .zoom:not(.zoom-all):hover > .zoom-button {
+        opacity: 1;
+    }
+}
+
+/* Sans souris, pas de survol, et ce bouton cacherait toujours un coin du
+   dessin : il ne se montre et ne repond qu'au clavier. */
+@media (hover: none) {
+    .zoom:not(.zoom-all) > .zoom-button:not(:focus-visible) {
+        pointer-events: none;
+    }
+}
+
+/* --- Scenes en 3D -------------------------------------------------------------
+   Un <canvas> sombre, comme le ciel, avec ses boutons ronds en bas a droite et
+   la date en haut a gauche. Il tient toujours en hauteur dans la fenetre, meme
+   sur un telephone couche. */
+
+.d3 {
+    position: relative;
+    width: 100%;
+}
+
+.d3-frame {
+    display: block;
+    width: 100%;
+    max-height: calc(100vh - 80px);
+    max-height: calc(100dvh - 80px);
+    aspect-ratio: 5 / 4;
+    overflow: hidden;
+    border-radius: 12px;
+    background: #070b15;
+}
+
+/* Au telephone, le cadre est carre : la scene en occupe toute la largeur. */
+@media (max-width: 640px) {
+    .d3-frame {
+        aspect-ratio: 1;
+    }
+}
+
+/* Un doigt qui glisse a l'horizontale tourne la scene ; a la verticale, il fait
+   defiler la page. En plein ecran, tout revient a la scene. */
+.d3-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: pan-y;
+}
+
+.d3-canvas:active {
+    cursor: grabbing;
+}
+
+.d3-canvas:focus-visible {
+    outline-offset: -3px;
+}
+
+/* La date montree : dans la page, elle est deja au-dessus de la scene. */
+.d3-stamp {
+    display: none;
+}
+
+.d3-tools {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    display: flex;
+    gap: 6px;
+}
+
+/* En plein ecran, la scene occupe toute la fenetre. */
+.d3.is-big {
+    width: 100%;
+    height: 100%;
+}
+
+.is-big .d3-frame {
+    height: 100%;
+    max-height: none;
+    aspect-ratio: auto;
+    border-radius: 0;
+}
+
+.is-big .d3-canvas {
+    touch-action: none;
+}
+
+.is-big .d3-stamp {
+    position: absolute;
+    top: max(20px, env(safe-area-inset-top));
+    left: max(20px, env(safe-area-inset-left));
+    display: block;
+    margin: 0;
+    font-size: 1.1rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
+    pointer-events: none;
+}
+
+.is-big .d3-tools {
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    gap: 10px;
 }
 
 /* --- Petits ecrans : lisible dehors, au telephone -------------------------- */
@@ -901,6 +1308,13 @@ html.night .foot-logos .photo {
     .tool {
         padding: 8px 12px;
     }
+
+    /* Cases serrees : le tableau entier tient dans l'ecran. */
+    table.data th,
+    table.data td {
+        padding-right: 6px;
+        padding-left: 6px;
+    }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -916,3 +1330,76 @@ html.night .foot-logos .photo {
         font-size: 13px;
     }
 }
+
+/* --- Couleurs forcees (contraste eleve de Windows) -----------------------------
+   Le navigateur remplace alors les couleurs de la page par celles du systeme.
+   Les dessins et les pastilles de legende gardent les leurs, sur leur fond
+   sombre : sans elles ils ne disent plus rien. L'onglet ouvert et les boutons
+   enfonces portent une marque aux couleurs du systeme. */
+@media (forced-colors: active) {
+    .chart,
+    .legend .swatch,
+    .d3-canvas,
+    .photo {
+        forced-color-adjust: none;
+    }
+
+    .chart {
+        background: #0b1020;
+    }
+
+    .tab[aria-selected="true"],
+    .site-tab[aria-pressed="true"],
+    .le-chip[aria-pressed="true"] {
+        outline: 3px solid Highlight;
+        outline-offset: -3px;
+    }
+}
+
+/* --- Impression ------------------------------------------------------------------
+   Les navigateurs n'impriment pas les fonds : le texte clair de la page
+   sortirait sur du blanc. Texte sombre, cartes bordees, commandes retirees.
+   Les dessins gardent leur fond, qu'on leur demande d'imprimer. */
+@media print {
+    :root,
+    html.night {
+        --bg: #fff;
+        --bg-2: #fff;
+        --bg-3: #fff;
+        --text: #111;
+        --muted: #333;
+        --faint: #444;
+        --line: #999;
+        --line-2: #777;
+        --accent: #7a4a00;
+        --accent-2: #004a8f;
+    }
+
+    .tabs,
+    .tools,
+    .sites,
+    .skip,
+    .box-button {
+        display: none;
+    }
+
+    .chart,
+    .photo,
+    .d3-canvas {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .chart {
+        background: #0b1020;
+    }
+
+    .chart text {
+        fill: #e8ecf3;
+    }
+
+    .card {
+        break-inside: avoid;
+    }
+}
+

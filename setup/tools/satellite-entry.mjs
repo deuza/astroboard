@@ -1,5 +1,5 @@
 // =============================================================================
-// Astro 1.0.0 - point d'entree du regroupement de satellite.js
+// AstroBoard - point d'entree du regroupement de satellite.js
 //
 // lib/satellite.min.js ne contient que les fonctions dont la page a besoin.
 // Elles sont prises une a une dans le dossier dist/ du paquet : son fichier
@@ -14,7 +14,7 @@
 //       "--banner:js=$(cat satellite-banner.txt)" --outfile=satellite.min.js
 //
 // Avec ces deux versions, le fichier obtenu est identique, octet pour octet,
-// a celui qui est livre : son empreinte SHA-256 figure dans catalog/README.md.
+// a celui qui est livre : son empreinte SHA-256 figure dans TECHNICAL.md.
 // =============================================================================
 
 export { twoline2satrec } from './node_modules/satellite.js/dist/io.js';

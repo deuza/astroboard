@@ -1,0 +1,62 @@
+{
+ "schema": 1,
+ "checked": "2026-12-25",
+ "portals": [],
+ "sections": [
+  {
+   "id": "anomalies",
+   "kind": "terms",
+   "tabs": [],
+   "fr": "Anomalies",
+   "en": "Anomalies",
+   "ifr": "Un titre par sorte d’anomalie.",
+   "ien": "One title per kind of anomaly.",
+   "items": [
+    {
+     "fr": "Parsec",
+     "en": "Parsec",
+     "wfr": "Parsec",
+     "wen": "Parsec"
+    },
+    {
+     "fr": "Parsec, sans majuscule",
+     "en": "Parsec, lower case",
+     "wfr": "parsec"
+    },
+    {
+     "fr": "Lune bleue",
+     "en": "Blue moon",
+     "wfr": "Lune bleue",
+     "wen": "Blue moon"
+    },
+    {
+     "fr": "Carte stellaire",
+     "en": "Star chart",
+     "wfr": "Carte stellaire"
+    },
+    {
+     "fr": "Masse d’air",
+     "en": "Air mass",
+     "wfr": "Masse d'air (astronomie)",
+     "wen": "Air mass (astronomy)"
+    },
+    {
+     "fr": "Article absent",
+     "en": "Missing article",
+     "wfr": "Titre qui n'existe pas du tout xyz"
+    },
+    {
+     "fr": "Titre refusé",
+     "en": "Rejected title",
+     "wfr": "A[B"
+    },
+    {
+     "fr": "Céphéide",
+     "en": "Cepheid",
+     "wfr": "Céphéide",
+     "wen": "Cepheid variable"
+    }
+   ]
+  }
+ ]
+}

@@ -1,5 +1,5 @@
 // =============================================================================
-// Astro 1.0.0 - qualite du ciel
+// AstroBoard - qualite du ciel
 //
 // Note d'observation heure par heure, verdicts d'une nuit, et niveaux de
 // seeing, de transparence et de buee. Tout ici est une estimation tiree de
@@ -14,7 +14,7 @@
 // s'y ajouter : un ciel couvert ne peut pas obtenir une bonne note.
 // =============================================================================
 
-import { sunAltitude, horizontal } from './sky.js?v=1.0.0-3';
+import { sunAltitude, horizontal } from './sky.js?v=1.0.0-9';
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
@@ -115,6 +115,15 @@ export function transparencyLevel(index, aod, rh, dust) {
 // Codes d'un METAR qui disent qu'aucun nuage n'est signale.
 const METAR_CLEAR = ['CAVOK', 'CLR', 'SKC', 'NSC', 'NCD'];
 const FT_TO_M = 0.3048;
+
+/**
+ * Nom d'un aeroport sans sa region ni son pays : "Paris/Orly" et non "Paris/Orly
+ * Fld, ID, FR". A defaut de nom, son code.
+ */
+export function airportName(m) {
+    const name = typeof m.name === 'string' ? m.name.split(',')[0].replace(/ (Fld|Arpt)$/, '').trim() : '';
+    return name || String(m.id);
+}
 
 /**
  * Lecture commune des nuages d'un METAR (contenu de metar.json), pour que

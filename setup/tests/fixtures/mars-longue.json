@@ -1,0 +1,204 @@
+{
+  "images": [
+    {
+      "imageid": "NLF_0200_0000000000_000ECM_VUE0",
+      "sol": 200,
+      "sample_type": "Full",
+      "camera": {
+        "instrument": "NAVCAM_LEFT"
+      },
+      "date_taken_utc": "2026-12-23T19:50:00.100",
+      "date_taken_mars": "Sol-00200M12:00:00.000",
+      "extended": {
+        "mastAz": "0",
+        "mastEl": "-5.0",
+        "dimension": "(1280,960)"
+      },
+      "image_files": {
+        "large": "https://mars.nasa.gov/mars2020-raw-images/essai/NLF_0200_0000000000_000ECM_VUE0_1200.jpg",
+        "small": "https://mars.nasa.gov/mars2020-raw-images/essai/NLF_0200_0000000000_000ECM_VUE0_320.jpg"
+      },
+      "credit": "NASA/JPL-Caltech"
+    },
+    {
+      "imageid": "NLF_0200_0000000001_000ECM_VUE1",
+      "sol": 200,
+      "sample_type": "Full",
+      "camera": {
+        "instrument": "NAVCAM_LEFT"
+      },
+      "date_taken_utc": "2026-12-23T19:49:00.100",
+      "date_taken_mars": "Sol-00200M12:01:00.000",
+      "extended": {
+        "mastAz": "60",
+        "mastEl": "-5.0",
+        "dimension": "(1280,960)"
+      },
+      "image_files": {
+        "large": "https://mars.nasa.gov/mars2020-raw-images/essai/NLF_0200_0000000001_000ECM_VUE1_1200.jpg",
+        "small": "https://mars.nasa.gov/mars2020-raw-images/essai/NLF_0200_0000000001_000ECM_VUE1_320.jpg"
+      },
+      "credit": "NASA/JPL-Caltech"
+    },
+    {
+      "imageid": "NLF_0200_0000000002_000ECM_VUE2",
+      "sol": 200,
+      "sample_type": "Full",
+      "camera": {
+        "instrument": "NAVCAM_LEFT"
+      },
+      "date_taken_utc": "2026-12-23T19:48:00.100",
+      "date_taken_mars": "Sol-00200M12:02:00.000",
+      "extended": {
+        "mastAz": "120",
+        "mastEl": "-5.0",
+        "dimension": "(1280,960)"
+      },
+      "image_files": {
+        "large": "https://mars.nasa.gov/mars2020-raw-images/essai/NLF_0200_0000000002_000ECM_VUE2_1200.jpg",
+        "small": "https://mars.nasa.gov/mars2020-raw-images/essai/NLF_0200_0000000002_000ECM_VUE2_320.jpg"
+      },
+      "credit": "NASA/JPL-Caltech"
+    },
+    {
+      "imageid": "NLF_0200_0000000003_000ECM_VUE3",
+      "sol": 200,
+      "sample_type": "Full",
+      "camera": {
+        "instrument": "NAVCAM_LEFT"
+      },
+      "date_taken_utc": "2026-12-23T19:47:00.100",
+      "date_taken_mars": "Sol-00200M12:03:00.000",
+      "extended": {
+        "mastAz": "180",
+        "mastEl": "-5.0",
+        "dimension": "(1280,960)"
+      },
+      "image_files": {
+        "large": "https://mars.nasa.gov/mars2020-raw-images/essai/NLF_0200_0000000003_000ECM_VUE3_1200.jpg",
+        "small": "https://mars.nasa.gov/mars2020-raw-images/essai/NLF_0200_0000000003_000ECM_VUE3_320.jpg"
+      },
+      "credit": "NASA/JPL-Caltech"
+    },
+    {
+      "imageid": "NLF_0200_0000000004_000ECM_VUE4",
+      "sol": 200,
+      "sample_type": "Full",
+      "camera": {
+        "instrument": "NAVCAM_LEFT"
+      },
+      "date_taken_utc": "2026-12-23T19:46:00.100",
+      "date_taken_mars": "Sol-00200M12:04:00.000",
+      "extended": {
+        "mastAz": "240",
+        "mastEl": "-5.0",
+        "dimension": "(1280,960)"
+      },
+      "image_files": {
+        "large": "https://mars.nasa.gov/mars2020-raw-images/essai/NLF_0200_0000000004_000ECM_VUE4_1200.jpg",
+        "small": "https://mars.nasa.gov/mars2020-raw-images/essai/NLF_0200_0000000004_000ECM_VUE4_320.jpg"
+      },
+      "credit": "NASA/JPL-Caltech"
+    },
+    {
+      "imageid": "NLF_0199_0000000000_000ECM_VUE0",
+      "sol": 199,
+      "sample_type": "Full",
+      "camera": {
+        "instrument": "NAVCAM_LEFT"
+      },
+      "date_taken_utc": "2026-12-22T19:50:00.100",
+      "date_taken_mars": "Sol-00199M12:00:00.000",
+      "extended": {
+        "mastAz": "0",
+        "mastEl": "-5.0",
+        "dimension": "(1280,960)"
+      },
+      "image_files": {
+        "large": "https://mars.nasa.gov/mars2020-raw-images/essai/NLF_0199_0000000000_000ECM_VUE0_1200.jpg",
+        "small": "https://mars.nasa.gov/mars2020-raw-images/essai/NLF_0199_0000000000_000ECM_VUE0_320.jpg"
+      },
+      "credit": "NASA/JPL-Caltech"
+    },
+    {
+      "imageid": "NLF_0199_0000000001_000ECM_VUE1",
+      "sol": 199,
+      "sample_type": "Full",
+      "camera": {
+        "instrument": "NAVCAM_LEFT"
+      },
+      "date_taken_utc": "2026-12-22T19:49:00.100",
+      "date_taken_mars": "Sol-00199M12:01:00.000",
+      "extended": {
+        "mastAz": "60",
+        "mastEl": "-5.0",
+        "dimension": "(1280,960)"
+      },
+      "image_files": {
+        "large": "https://mars.nasa.gov/mars2020-raw-images/essai/NLF_0199_0000000001_000ECM_VUE1_1200.jpg",
+        "small": "https://mars.nasa.gov/mars2020-raw-images/essai/NLF_0199_0000000001_000ECM_VUE1_320.jpg"
+      },
+      "credit": "NASA/JPL-Caltech"
+    },
+    {
+      "imageid": "NLF_0199_0000000002_000ECM_VUE2",
+      "sol": 199,
+      "sample_type": "Full",
+      "camera": {
+        "instrument": "NAVCAM_LEFT"
+      },
+      "date_taken_utc": "2026-12-22T19:48:00.100",
+      "date_taken_mars": "Sol-00199M12:02:00.000",
+      "extended": {
+        "mastAz": "120",
+        "mastEl": "-5.0",
+        "dimension": "(1280,960)"
+      },
+      "image_files": {
+        "large": "https://mars.nasa.gov/mars2020-raw-images/essai/NLF_0199_0000000002_000ECM_VUE2_1200.jpg",
+        "small": "https://mars.nasa.gov/mars2020-raw-images/essai/NLF_0199_0000000002_000ECM_VUE2_320.jpg"
+      },
+      "credit": "NASA/JPL-Caltech"
+    },
+    {
+      "imageid": "NLF_0199_0000000003_000ECM_VUE3",
+      "sol": 199,
+      "sample_type": "Full",
+      "camera": {
+        "instrument": "NAVCAM_LEFT"
+      },
+      "date_taken_utc": "2026-12-22T19:47:00.100",
+      "date_taken_mars": "Sol-00199M12:03:00.000",
+      "extended": {
+        "mastAz": "180",
+        "mastEl": "-5.0",
+        "dimension": "(1280,960)"
+      },
+      "image_files": {
+        "large": "https://mars.nasa.gov/mars2020-raw-images/essai/NLF_0199_0000000003_000ECM_VUE3_1200.jpg",
+        "small": "https://mars.nasa.gov/mars2020-raw-images/essai/NLF_0199_0000000003_000ECM_VUE3_320.jpg"
+      },
+      "credit": "NASA/JPL-Caltech"
+    },
+    {
+      "imageid": "FLF_0199_0000000009_000ECM_AVANT",
+      "sol": 199,
+      "sample_type": "Full",
+      "camera": {
+        "instrument": "FRONT_HAZCAM_LEFT_A"
+      },
+      "date_taken_utc": "2026-12-22T18:00:00.100",
+      "date_taken_mars": "Sol-00199M12:09:00.000",
+      "extended": {
+        "mastAz": "0",
+        "mastEl": "-5.0",
+        "dimension": "(1280,960)"
+      },
+      "image_files": {
+        "large": "https://mars.nasa.gov/mars2020-raw-images/essai/FLF_0199_0000000009_000ECM_AVANT_1200.jpg",
+        "small": "https://mars.nasa.gov/mars2020-raw-images/essai/FLF_0199_0000000009_000ECM_AVANT_320.jpg"
+      },
+      "credit": "NASA/JPL-Caltech"
+    }
+  ]
+}

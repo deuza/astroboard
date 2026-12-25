@@ -1,5 +1,5 @@
 // =============================================================================
-// Astro 1.0.0 - mode nuit pose avant le premier affichage
+// AstroBoard - mode nuit pose avant le premier affichage
 //
 // Ce petit fichier est charge dans l'en-tete, sans attendre le reste : la page
 // ne montre donc jamais le theme normal, meme un instant, a qui a choisi le

@@ -10,7 +10,7 @@ sans aucune cle personnelle :
   7timer.json
       7Timer, produit ASTRO.
   metar.json
-      NOAA Aviation Weather Center, aerodromes LFPO et KDFW.
+      NOAA Aviation Weather Center, aerodromes LFPO, KDFW, KDCA, SBBR et WSSS.
   kp-observed.json, kp-forecast.json, ovation.json.gz
       NOAA Space Weather Prediction Center.
   neows.json
@@ -33,6 +33,15 @@ Fichiers construits pour les tests, valeurs fictives :
       rangees sous l'identifiant 01014002.
   n2yo-passes-*.json, n2yo-tle-*.json, n2yo-error.json
       Structure de l'API N2YO. Passages et orbites inventes.
+  apod.json, apod-video.json, apod-sans-image.json, apod-hostile.json
+      Structure du service "apod-basic" de la NASA. Textes, noms et images
+      inventes. Le dernier porte tout ce qu'une reponse ne devrait jamais
+      contenir : scripts, adresses etrangeres, caracteres interdits.
+  epic.json, epic-court.json, epic-longue.json
+      Structure de l'API EPIC de la NASA. Positions et heures inventees.
+  mars-nav.json, mars-mast.json, mars-longue.json
+      Structure du flux des photos brutes de Perseverance. Photos inventees,
+      dont la plupart sont la pour etre ecartees.
   kp-observed-legacy.json
       kp-observed.json remis dans l'ancienne forme du produit (tableau de
       lignes avec en-tete).
@@ -41,6 +50,27 @@ Fichiers construits pour les tests, valeurs fictives :
   metar-brouillard.json
       Le bulletin de LFPO de metar.json, retouche en brouillard : ciel
       invisible, visibilite verticale de 200 pieds.
-  tronque.jpg
-      Les trois premiers octets d'un JPEG, sans rien derriere : une image
-      coupee en route.
+  tronque.jpg, tronque.png
+      Les premiers octets d'un JPEG et d'un PNG, sans rien derriere : des
+      images coupees en route.
+  point.gif
+      Une image GIF d'un seul point.
+  learn-catalog.json
+      Un petit catalogue de l'onglet "Apprendre" : un portail et cinq entrees,
+      dont une sans titre francais et une avec une apostrophe.
+  wiki-fr.json, wiki-en.json
+      Les reponses de l'API de Wikipedia (action=query, formatversion=2) aux
+      deux requetes que learn-links fait pour ce catalogue, relevees le 25
+      decembre 2026 : toutes les pages existent.
+  learn-anomalies.json
+      Un catalogue dont chaque titre francais a un defaut different.
+  wiki-fr-anomalies.json
+      La reponse de l'API a ces titres, relevee le meme jour : un titre
+      reecrit, une redirection, un article absent, un titre refuse et une page
+      d'homonymie. Le catalogue demande en plus un titre que cette reponse ne
+      contient pas.
+  wiki-fr-morceau.json
+      wiki-fr.json retouche : la reponse annonce une suite ("continue") au
+      lieu de se dire complete.
+  wiki-erreur.json
+      Une reponse d'erreur de l'API, sans la partie "query".

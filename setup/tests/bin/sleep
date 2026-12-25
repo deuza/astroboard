@@ -1,0 +1,27 @@
+#!/bin/sh
+# =============================================================================
+# Faux sleep des tests hors ligne de tools/learn-links. Ne l'installez nulle
+# part : il ne sert qu'a run-tests.sh, qui place ce dossier en tete du PATH.
+#
+# Il n'attend pas : il note la duree demandee dans $STUB_DIR/sleep.log, une
+# par ligne. Les tests y verifient les pauses que le script aurait tenues.
+# =============================================================================
+
+set -u
+
+[ -n "${STUB_DIR:-}" ] || {
+    printf 'faux sleep: STUB_DIR absent\n' >&2
+    exit 2
+}
+[ "$#" -eq 1 ] || {
+    printf 'faux sleep: un seul argument attendu\n' >&2
+    exit 2
+}
+case $1 in
+    '' | *[!0-9]*)
+        printf 'faux sleep: duree inattendue : %s\n' "$1" >&2
+        exit 2
+        ;;
+esac
+printf '%s\n' "$1" >> "$STUB_DIR/sleep.log"
+exit 0

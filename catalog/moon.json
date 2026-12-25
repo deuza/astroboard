@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "source": "Features: Gazetteer of Planetary Nomenclature, International Astronomical Union and U.S. Geological Survey, read in December 2026. Landings: Table of Anthropogenic Impacts and Spacecraft on the Moon, NASA NSSDCA, read in December 2026. Texts: AstroBoard.",
+  "places": [
+    { "id": "imbrium", "kind": "sea", "lat": 34.72, "lon": -14.91, "km": 1146, "la": "Mare Imbrium", "fr": "Mer des Pluies", "en": "Sea of Showers" },
+    { "id": "serenitatis", "kind": "sea", "lat": 27.29, "lon": 18.36, "km": 674, "la": "Mare Serenitatis", "fr": "Mer de la Sérénité", "en": "Sea of Serenity" },
+    { "id": "tranquillitatis", "kind": "sea", "lat": 8.35, "lon": 30.83, "km": 876, "la": "Mare Tranquillitatis", "fr": "Mer de la Tranquillité", "en": "Sea of Tranquility" },
+    { "id": "crisium", "kind": "sea", "lat": 16.18, "lon": 59.1, "km": 556, "la": "Mare Crisium", "fr": "Mer des Crises", "en": "Sea of Crises" },
+    { "id": "procellarum", "kind": "sea", "lat": 20.67, "lon": -56.68, "km": 2592, "la": "Oceanus Procellarum", "fr": "Océan des Tempêtes", "en": "Ocean of Storms" },
+    { "id": "fecunditatis", "kind": "sea", "lat": -7.83, "lon": 53.67, "km": 840, "la": "Mare Fecunditatis", "fr": "Mer de la Fécondité", "en": "Sea of Fecundity" },
+    { "id": "nubium", "kind": "sea", "lat": -20.59, "lon": -17.29, "km": 715, "la": "Mare Nubium", "fr": "Mer des Nuées", "en": "Sea of Clouds" },
+    { "id": "humorum", "kind": "sea", "lat": -24.48, "lon": -38.57, "km": 420, "la": "Mare Humorum", "fr": "Mer des Humeurs", "en": "Sea of Moisture" },
+    { "id": "nectaris", "kind": "sea", "minor": true, "lat": -15.19, "lon": 34.6, "km": 339, "la": "Mare Nectaris", "fr": "Mer du Nectar", "en": "Sea of Nectar" },
+    { "id": "frigoris", "kind": "sea", "lat": 57.59, "lon": -0.01, "km": 1446, "la": "Mare Frigoris", "fr": "Mer du Froid", "en": "Sea of Cold" },
+    { "id": "vaporum", "kind": "sea", "minor": true, "lat": 13.2, "lon": 4.09, "km": 242, "la": "Mare Vaporum", "fr": "Mer des Vapeurs", "en": "Sea of Vapors" },
+    { "id": "iridum", "kind": "sea", "minor": true, "lat": 45.01, "lon": -31.67, "km": 249, "la": "Sinus Iridum", "fr": "Golfe des Iris", "en": "Bay of Rainbows" },
+
+    { "id": "tycho", "kind": "crater", "lat": -43.3, "lon": -11.22, "km": 85, "la": "Tycho", "fr": "Tycho", "en": "Tycho", "text_fr": "De longues traînées claires en partent, très visibles à la pleine Lune.", "text_en": "Long bright rays spread out from it, very visible at full Moon." },
+    { "id": "copernicus", "kind": "crater", "lat": 9.62, "lon": -20.08, "km": 96, "la": "Copernicus", "fr": "Copernic", "en": "Copernicus", "text_fr": "Ses parois descendent en terrasses, et des traînées claires l’entourent.", "text_en": "Its walls step down in terraces, and bright rays surround it." },
+    { "id": "plato", "kind": "crater", "lat": 51.62, "lon": -9.38, "km": 101, "la": "Plato", "fr": "Platon", "en": "Plato", "text_fr": "Son fond, inondé de lave, est lisse et sombre.", "text_en": "Its floor, flooded with lava, is smooth and dark." },
+    { "id": "aristarchus", "kind": "crater", "lat": 23.73, "lon": -47.49, "km": 40, "la": "Aristarchus", "fr": "Aristarque", "en": "Aristarchus", "text_fr": "C’est l’une des taches les plus brillantes de la Lune.", "text_en": "It is one of the brightest spots on the Moon." },
+    { "id": "kepler", "kind": "crater", "minor": true, "lat": 8.12, "lon": -38.01, "km": 29, "la": "Kepler", "fr": "Kepler", "en": "Kepler", "text_fr": "Petit, mais entouré de traînées claires qui le trahissent de loin.", "text_en": "Small, but its bright rays give it away." },
+    { "id": "grimaldi", "kind": "crater", "lat": -5.38, "lon": -68.36, "km": 173, "la": "Grimaldi", "fr": "Grimaldi", "en": "Grimaldi", "text_fr": "Un ovale de lave très sombre, tout près du bord ouest de la Lune.", "text_en": "A very dark oval of lava, close to the western edge of the Moon." },
+    { "id": "langrenus", "kind": "crater", "lat": -8.86, "lon": 61.04, "km": 132, "la": "Langrenus", "fr": "Langrenus", "en": "Langrenus", "text_fr": "Près du bord est de la Lune, avec des montagnes en son centre.", "text_en": "Close to the eastern edge of the Moon, with mountains at its center." },
+    { "id": "clavius", "kind": "crater", "lat": -58.62, "lon": -14.73, "km": 231, "la": "Clavius", "fr": "Clavius", "en": "Clavius", "text_fr": "L’un des plus grands cratères de la face visible.", "text_en": "One of the largest craters on the near side." },
+    { "id": "theophilus", "kind": "crater", "minor": true, "lat": -11.45, "lon": 26.28, "km": 99, "la": "Theophilus", "fr": "Théophile", "en": "Theophilus", "text_fr": "Profond, avec une montagne en son centre.", "text_en": "Deep, with a mountain at its center." },
+    { "id": "ptolemaeus", "kind": "crater", "minor": true, "lat": -9.16, "lon": -1.84, "km": 154, "la": "Ptolemaeus", "fr": "Ptolémée", "en": "Ptolemaeus", "text_fr": "Très ancien, à fond plat, presque au milieu du disque.", "text_en": "Very old and flat-floored, almost at the middle of the disk." },
+    { "id": "posidonius", "kind": "crater", "minor": true, "lat": 31.88, "lon": 29.99, "km": 95, "la": "Posidonius", "fr": "Posidonius", "en": "Posidonius", "text_fr": "Au bord de la mer de la Sérénité, le fond parcouru de fissures.", "text_en": "On the shore of the Sea of Serenity, its floor crossed by cracks." },
+    { "id": "apenninus", "kind": "range", "minor": true, "lat": 19.87, "lon": 0.03, "km": 600, "la": "Montes Apenninus", "fr": "Apennins", "en": "Apennines", "text_fr": "Elles bordent le bassin de la mer des Pluies.", "text_en": "They rim the basin of the Sea of Showers." },
+
+    { "id": "apollo11", "kind": "landing", "lat": 0.67, "lon": 23.47, "date": "1969-07-20", "fr": "Apollo 11", "en": "Apollo 11", "text_fr": "Premiers pas sur la Lune : Neil Armstrong et Buzz Aldrin.", "text_en": "First steps on the Moon: Neil Armstrong and Buzz Aldrin." },
+    { "id": "apollo12", "kind": "landing", "lat": -3.01, "lon": -23.42, "date": "1969-11-19", "fr": "Apollo 12", "en": "Apollo 12", "text_fr": "Pete Conrad et Alan Bean, à deux pas de la sonde Surveyor 3.", "text_en": "Pete Conrad and Alan Bean, a short walk from the Surveyor 3 probe." },
+    { "id": "apollo14", "kind": "landing", "lat": -3.65, "lon": -17.47, "date": "1971-02-05", "fr": "Apollo 14", "en": "Apollo 14", "text_fr": "Alan Shepard et Edgar Mitchell.", "text_en": "Alan Shepard and Edgar Mitchell." },
+    { "id": "apollo15", "kind": "landing", "lat": 26.13, "lon": 3.63, "date": "1971-07-30", "fr": "Apollo 15", "en": "Apollo 15", "text_fr": "David Scott et James Irwin, au volant de la première voiture lunaire.", "text_en": "David Scott and James Irwin, driving the first car on the Moon." },
+    { "id": "apollo16", "kind": "landing", "lat": -8.97, "lon": 15.5, "date": "1972-04-21", "fr": "Apollo 16", "en": "Apollo 16", "text_fr": "John Young et Charles Duke, sur les hauts plateaux.", "text_en": "John Young and Charles Duke, in the highlands." },
+    { "id": "apollo17", "kind": "landing", "lat": 20.19, "lon": 30.77, "date": "1972-12-11", "fr": "Apollo 17", "en": "Apollo 17", "text_fr": "Dernier équipage d’Apollo : Eugene Cernan et Harrison Schmitt.", "text_en": "Last Apollo crew on the Moon: Eugene Cernan and Harrison Schmitt." },
+    { "id": "luna2", "kind": "landing", "minor": true, "impact": true, "lat": 30, "lon": 0, "date": "1959-09-13", "fr": "Luna 2", "en": "Luna 2", "text_fr": "Premier engin envoyé par l’homme à toucher la Lune (URSS).", "text_en": "First human-made object to reach the Moon (USSR)." },
+    { "id": "luna9", "kind": "landing", "lat": 7.13, "lon": -64.37, "date": "1966-02-03", "fr": "Luna 9", "en": "Luna 9", "text_fr": "Premier atterrissage en douceur (URSS).", "text_en": "First soft landing (USSR)." },
+    { "id": "lunokhod1", "kind": "landing", "lat": 38.32, "lon": -35.01, "date": "1970-11-17", "fr": "Lunokhod 1", "en": "Lunokhod 1", "text_fr": "Premier véhicule à rouler sur un autre monde (URSS).", "text_en": "First vehicle to drive on another world (USSR)." },
+    { "id": "change5", "kind": "landing", "minor": true, "lat": 43.06, "lon": -51.92, "date": "2020-12-01", "fr": "Chang’e 5", "en": "Chang’e 5", "text_fr": "La Chine en a rapporté des échantillons.", "text_en": "China brought samples back from here." },
+    { "id": "chandrayaan3", "kind": "landing", "minor": true, "lat": -69.37, "lon": 32.32, "date": "2023-08-23", "fr": "Chandrayaan-3", "en": "Chandrayaan-3", "text_fr": "Premier atterrissage près du pôle Sud (Inde).", "text_en": "First landing near the south pole (India)." }
+  ]
+}

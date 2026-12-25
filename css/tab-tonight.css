@@ -1,5 +1,5 @@
 /* =============================================================================
-   Astro 1.0.0 - rubrique "Ce soir"
+   AstroBoard - rubrique "Ce soir"
    ========================================================================== */
 
 .tn-verdicts {
@@ -136,12 +136,15 @@
 
 /* Une nuit tres longue (hautes latitudes) elargit sa carte d'autant. */
 .tn-strip > .tn-night {
-    flex-basis: calc(min(94vw, 420px) * var(--tn-ratio, 1));
+    flex-basis: calc(min(100%, 420px) * var(--tn-ratio, 1));
 }
 
 .legend .tn-swatch-now {
-    border-color: transparent;
-    border-left: 3px dashed var(--poor);
+    width: 0;
+    height: 16px;
+    border: 0;
+    border-left: 2px dashed var(--poor);
+    border-radius: 0;
 }
 
 .tn-chart text {

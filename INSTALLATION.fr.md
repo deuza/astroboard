@@ -1,4 +1,4 @@
-# Installer Astro
+# Installer AstroBoard
 
 Ce guide va du serveur nu au tableau de bord réglé pour vos lieux.
 
@@ -12,25 +12,26 @@ voyez [TECHNICAL.fr.md](TECHNICAL.fr.md). Présentation générale :
 1. [Ce qu'il vous faut](#1-ce-quil-vous-faut)
 2. [Installation pas à pas](#2-installation-pas-à-pas)
 3. [Régler vos lieux](#3-régler-vos-lieux)
-4. [Protéger l'accès (facultatif)](#4-protéger-laccès-facultatif)
+4. [Durcir Apache (facultatif)](#4-durcir-apache-facultatif)
 5. [Mise à jour](#5-mise-à-jour)
 6. [Désinstallation](#6-désinstallation)
 
 ## 1. Ce qu'il vous faut
 
 - Un serveur Debian 13 (Trixie) ou voisin, avec Apache et un accès root.
-- Les paquets `curl` et `jq`. Le reste (sh, flock, logger, runuser, awk, sed,
-  cron) fait partie du système de base.
+- Les paquets `curl`, `git` et `jq`. Le reste (sh, flock, logger, runuser, awk,
+  sed, cron) fait partie du système de base.
 
 ```sh
-apt install curl jq
-command -v curl jq flock logger runuser
+apt install curl git jq
+command -v curl git jq flock logger runuser
 ```
 
 Sortie attendue de la seconde commande :
 
 ```text
 /usr/bin/curl
+/usr/bin/git
 /usr/bin/jq
 /usr/bin/flock
 /usr/bin/logger
@@ -46,48 +47,76 @@ Toutes les commandes se lancent sous root. Chaque étape donne la sortie
 attendue : si la vôtre diffère, arrêtez-vous et voyez le
 [dépannage](TECHNICAL.fr.md#6-dépannage).
 
-Votre serveur est joignable depuis Internet ? Protégez l'accès
-([partie 4](#4-protéger-laccès-facultatif)) avant l'étape 2.6.
+Votre serveur est joignable depuis Internet ? Demandez un mot de passe
+([partie 4](#4-durcir-apache-facultatif)) avant l'étape 2.5.
 
-### 2.1 Décompresser l'archive
+### 2.1 Cloner le dépôt
+
+Le clone reste hors de la racine servie, c'est-à-dire du dossier que votre
+serveur web publie : son dossier `.git/` ne doit pas se lire de l'extérieur.
+
+```sh
+git clone https://github.com/deuza/astroboard.git /usr/local/src/astroboard
+cd /usr/local/src/astroboard
+LC_ALL=C ls | xargs
+```
+
+Sortie attendue de la dernière commande :
+
+```text
+CHANGELOG.md CREDITS.md INSTALLATION.fr.md INSTALLATION.md LICENSE README.fr.md README.md TECHNICAL.fr.md TECHNICAL.md catalog css img index.html js lib setup
+```
+
+Les commandes de la partie 2 se lancent toutes depuis ce dossier.
+
+### 2.2 Passer les essais hors ligne
+
+Le script de collecte et le contrôle des liens de l'onglet Apprendre sont
+livrés avec 586 contrôles qui tournent sans réseau et sans clé, contre de
+faux services. Ils n'écrivent que dans un dossier temporaire.
+
+```sh
+runuser -u www-data -- sh setup/tests/run-tests.sh | tail -n 3
+```
+
+Sortie attendue (une à deux minutes) :
+
+```text
+ok 585 - liens : titres en double ou vides, comptes une fois ou pas du tout
+ok 586 - journal et sorties de tous ces tests : aucune cle
+# 586 controles, 0 echec(s)
+```
+
+### 2.3 Installer la page, le script et les réglages
+
+La page d'abord, dans la racine servie :
 
 ```sh
 install -d -m 755 /var/www/html/astro
-tar -xzf astro-1.0.0.tar.gz -C /var/www/html/astro
+git -c tar.umask=0022 archive HEAD index.html css js lib catalog img | tar -xf - -C /var/www/html/astro
 LC_ALL=C ls /var/www/html/astro | xargs
 ```
 
 Sortie attendue :
 
 ```text
-CREDITS.md INSTALLATION.fr.md INSTALLATION.md LICENSE README.fr.md README.md TECHNICAL.fr.md TECHNICAL.md catalog css img index.html js lib local setup
+catalog css img index.html js lib
 ```
 
-### 2.2 Passer les essais hors ligne
+`git archive` copie les fichiers du dernier commit, ceux dont la page a besoin et
+eux seuls, et remplit le numéro de version que la page montre en bas.
 
-Le script de collecte est livré avec 382 contrôles qui tournent sans réseau
-et sans clé, contre de faux services. Ils n'écrivent que dans un dossier
-temporaire.
+Le script et les réglages ensuite. Sur un serveur où `/var/www/api_keys` existe
+déjà, regardez d'abord ce qu'il contient. La deuxième commande remet son
+propriétaire, son groupe et ses droits à `root:www-data`, `750`. La troisième
+remplace un `astro.conf` déjà en place, et la quatrième tout fichier de lieu du
+même nom qu'une ville d'exemple : mettez les vôtres de côté.
 
 ```sh
-runuser -u www-data -- sh /var/www/html/astro/setup/tests/run-tests.sh | tail -n 3
-```
-
-Sortie attendue (une à deux minutes) :
-
-```text
-ok 381 - verrou occupe : le message le dit
-ok 382 - verrou libere : la commande passe
-# 382 controles, 0 echec(s)
-```
-
-### 2.3 Installer le script et les fichiers de configuration
-
-```sh
-install -m 755 -o root -g root /var/www/html/astro/setup/astro-fetch /usr/local/bin/astro-fetch
+install -m 755 -o root -g root setup/astro-fetch /usr/local/bin/astro-fetch
 install -d -m 750 -o root -g www-data /var/www/api_keys /var/www/api_keys/astro-sites
-install -m 640 -o root -g www-data /var/www/html/astro/setup/astro.conf.example /var/www/api_keys/astro.conf
-install -m 640 -o root -g www-data /var/www/html/astro/setup/site.conf.example /var/www/api_keys/astro-sites/10-paris.conf
+install -m 640 -o root -g www-data setup/astro.conf.example /var/www/api_keys/astro.conf
+install -m 640 -o root -g www-data setup/astro-sites.example/*.conf /var/www/api_keys/astro-sites/
 install -d -m 755 -o www-data -g www-data /var/www/html/astro/data
 astro-fetch -V
 ```
@@ -98,28 +127,11 @@ Sortie attendue :
 astro-fetch 1.0.0
 ```
 
-Si `/var/www/api_keys` existe déjà, la deuxième commande remet son
-propriétaire, son groupe et ses droits à `root:www-data`, `750` : assurez-vous
-que rien d'autre n'a besoin d'un autre réglage. Si `astro.conf` y existe déjà,
-la troisième commande le remplace : mettez-le de côté d'abord.
+Quatre villes d'exemple sont maintenant en place : Paris, Washington, Brasilia
+et Singapour. L'application fonctionne avec elles dès la première collecte ; la
+[partie 3](#3-régler-vos-lieux) dit comment mettre vos lieux à la place.
 
-### 2.4 Décrire votre lieu
-
-Le fichier `10-paris.conf` décrit Paris. Renommez-le et réglez-le pour votre
-lieu : quatre lignes suffisent (`SITE_NAME`, `SITE_LAT`, `SITE_LON`,
-`SITE_TZ`).
-
-```sh
-mv /var/www/api_keys/astro-sites/10-paris.conf /var/www/api_keys/astro-sites/10-maison.conf
-vi /var/www/api_keys/astro-sites/10-maison.conf
-```
-
-Vos coordonnées sont en degrés, minutes et secondes ? Voyez
-[3.3](#33-convertir-des-coordonnées-en-degrés-minutes-et-secondes). Pour un
-second lieu, voyez [3.2](#32-ajouter-ou-retirer-un-lieu).
-Vous pouvez aussi garder Paris pour un premier essai et y revenir plus tard.
-
-### 2.5 Vérifier la configuration
+### 2.4 Vérifier la configuration
 
 `astro-fetch` refuse de tourner sous root : il se lance sous l'utilisateur du
 serveur web. La commande `check` ne fait aucune requête réseau.
@@ -128,12 +140,13 @@ serveur web. La commande `check` ne fait aucune requête réseau.
 runuser -u www-data -- astro-fetch check
 ```
 
-Sortie attendue avec les fichiers d'exemple, sans aucune clé :
+Sortie attendue, sans aucune clé. Les trois autres villes, à la place de
+`[...]`, se lisent comme la première :
 
 ```text
 astro-fetch 1.0.0 - verification sans reseau
 conf       /var/www/api_keys/astro.conf
-sites      /var/www/api_keys/astro-sites, 1 site(s)
+sites      /var/www/api_keys/astro-sites, 4 site(s)
 langue     auto
 donnees    /var/www/html/astro/data, inscriptible
 [general]
@@ -142,12 +155,15 @@ source     aurora       active
 source     sun          active
 source     tle          eteinte  cle absente
 source     neo          eteinte  cle absente
+source     apod         active
+source     earth        active
+source     mars         active
 [site paris]
 fichier    10-paris.conf
-lieu       Paris par defaut (SITE_LAT et SITE_LON vides)
+lieu       defini dans la conf, publie a 2 decimale(s), envoye a 2 decimale(s)
 fuseau     Europe/Paris
 altitude   lue chez Open-Meteo
-materiel   aucun : oeil nu
+materiel   10x50 : 10x, 50 mm, champ 6.5 degres
 source     elevation    active
 source     lights       active
 source     forecast     active
@@ -155,30 +171,24 @@ source     grid         active
 source     air          active
 source     seeing       active
 source     meteofrance  eteinte  aucune station Meteo-France pour ce site
-source     metar        eteinte  aucun aerodrome METAR pour ce site
-source     clouds       eteinte  desactivee dans la conf
+source     metar        active
+source     clouds       active
 source     passes       eteinte  cle absente
-resultat   configuration valide, 1 site(s), 9 source(s) active(s), 6 eteinte(s)
-```
-
-Avec votre propre fichier, la section porte l'identifiant de votre lieu
-(`[site maison]`) et sa ligne `lieu` devient :
-
-```text
-lieu       defini dans la conf, publie a 2 decimale(s), envoye a 2 decimale(s)
+[...]
+resultat   configuration valide, 4 site(s), 37 source(s) active(s), 11 eteinte(s)
 ```
 
 `check` n'affiche jamais vos coordonnées. Une erreur de configuration est
 nommée avec son fichier, et avec sa ligne ou le nom du réglage fautif ; rien
 n'est collecté tant qu'elle n'est pas corrigée.
 
-### 2.6 Première collecte
+### 2.5 Première collecte
 
 ```sh
 runuser -u www-data -- astro-fetch -v all
 ```
 
-Sortie attendue avec les fichiers d'exemple (une à deux minutes) :
+Sortie attendue (deux à quatre minutes) :
 
 ```text
 [general]
@@ -187,6 +197,9 @@ aurora       ok
 sun          ok
 tle          eteinte  cle absente
 neo          eteinte  cle absente
+apod         ok
+earth        ok
+mars         ok
 [site paris]
 elevation    ok
 lights       ok
@@ -195,28 +208,35 @@ grid         ok
 air          ok
 seeing       ok
 meteofrance  eteinte  aucune station Meteo-France pour ce site
-metar        eteinte  aucun aerodrome METAR pour ce site
-clouds       eteinte  desactivee dans la conf
+metar        ok
+clouds       ok
 passes       eteinte  cle absente
-bilan : 9 rafraichie(s), 0 en echec, 0 a jour, 6 eteinte(s)
+[...]
+bilan : 37 rafraichie(s), 0 en echec, 0 a jour, 11 eteinte(s)
 ```
 
 Une source en panne s'écrit `ECHEC` suivi de la cause (`HTTP 429`,
 `delai depasse`...). Ce n'est pas bloquant : son dernier fichier valide reste
 en place et le cron réessaiera un quart d'heure plus tard.
 
-### 2.7 Ouvrir la page
+### 2.6 Ouvrir la page
 
-Ouvrez `http://VOTRE-SERVEUR/astro/` dans un navigateur. Vous devez voir
-l'onglet "Ce soir" de votre lieu, avec la frise des sept prochaines nuits.
-Si la page annonce que les données sont introuvables, la collecte n'a pas
-encore écrit dans `data/` : reprenez l'étape 2.6.
+Ouvrez `http://VOTRE-SERVEUR/astro/` dans un navigateur. Vous devez voir un
+bouton par ville et l'onglet "Ce soir" de Paris, avec la frise des sept
+prochaines nuits, comme sur ces
+[captures d'écran](img/screenshots/README.fr.md). Tant qu'aucune clé n'est posée
+([3.5](#35-clés-dapi)), l'onglet Satellites reste vide.
 
-### 2.8 Planifier la collecte
+Si la page annonce que les données sont introuvables, la collecte n'a pas encore
+écrit dans `data/` : reprenez l'étape 2.5.
+
+### 2.7 Planifier la collecte
 
 ```sh
-install -m 644 -o root -g root /var/www/html/astro/setup/astro.cron /etc/cron.d/astro
+install -m 644 -o root -g root setup/astro.cron /etc/cron.d/astro
 ```
+
+Cette commande n'affiche rien.
 
 Une seule ligne de cron suffit, quel que soit le nombre de lieux : toutes les
 cinq minutes, `astro-fetch auto` rafraîchit les seules sources arrivées à
@@ -238,6 +258,9 @@ aurora       ok       5 min
 sun          ok       5 min
 tle          eteinte  -        cle absente
 neo          eteinte  -        cle absente
+apod         ok       5 min
+earth        ok       5 min
+mars         ok       5 min
 [site paris]
 SOURCE       ETAT     AGE      DETAIL
 elevation    ok       5 min
@@ -247,29 +270,18 @@ grid         ok       5 min
 air          ok       5 min
 seeing       ok       5 min
 meteofrance  eteinte  -        aucune station Meteo-France pour ce site
-metar        eteinte  -        aucun aerodrome METAR pour ce site
-clouds       eteinte  -        desactivee dans la conf
+metar        ok       5 min
+clouds       ok       5 min
 passes       eteinte  -        cle absente
+[...]
 ```
 
 Le fichier de `/etc/cron.d` doit appartenir à root, n'être modifiable que par
 lui, et son nom ne doit contenir aucun point : sinon cron l'ignore.
 
-### 2.9 Retirer setup/ de la racine servie
-
-Le dossier `setup/` ne sert qu'à l'installation. Rangez-le hors du site :
-
-```sh
-install -d -m 755 /usr/local/share/astro
-mv /var/www/html/astro/setup /usr/local/share/astro/setup
-LC_ALL=C ls /var/www/html/astro | xargs
-```
-
-Sortie attendue :
-
-```text
-CREDITS.md INSTALLATION.fr.md INSTALLATION.md LICENSE README.fr.md README.md TECHNICAL.fr.md TECHNICAL.md catalog css data img index.html js lib local
-```
+7Timer!, qui donne le seeing et la transparence, demande aux développeurs qui
+utilisent ses données de prévenir son auteur, pour qu'il suive la charge de son
+serveur ([crédits](CREDITS.md#7timer)).
 
 ## 3. Régler vos lieux
 
@@ -291,13 +303,39 @@ runuser -u www-data -- astro-fetch check
 runuser -u www-data -- astro-fetch auto
 ```
 
-Si `auto` répond qu'une collecte est déjà en cours, le cron tournait à cet
-instant : relancez-le une minute plus tard.
+La première doit finir par une ligne `configuration valide`, la seconde par un
+bilan avec `0 en echec`. Si celle-ci répond qu'une collecte est déjà en cours,
+le cron tournait à cet instant : relancez-la une minute plus tard.
 
 ### 3.2 Ajouter ou retirer un lieu
 
 Chaque fichier `.conf` du dossier `astro-sites/` décrit un lieu. À partir de
 deux lieux, chacun a son bouton en haut de la page.
+
+Pour mettre votre lieu à la place des villes d'exemple, partez de
+`site.conf.example`, qui explique chaque réglage. Quatre lignes suffisent :
+`SITE_NAME` (son nom), `SITE_LAT` et `SITE_LON` (sa position), et `SITE_TZ` (son
+fuseau horaire, comme `America/Chicago` : `timedatectl list-timezones` les donne
+tous).
+
+```sh
+cd /var/www/api_keys/astro-sites
+install -m 640 -o root -g www-data /usr/local/src/astroboard/setup/site.conf.example 10-maison.conf
+vi 10-maison.conf
+rm 10-paris.conf 20-washington.conf 30-brasilia.conf 40-singapore.conf
+runuser -u www-data -- astro-fetch check | tail -n 1
+```
+
+Sortie attendue (les nombres de sources dépendent de vos clés et de vos
+identifiants) :
+
+```text
+resultat   configuration valide, 1 site(s), 12 source(s) active(s), 6 eteinte(s)
+```
+
+Appliquez ensuite avec `auto`, comme en [3.1](#31-modifier-un-réglage). Vos
+coordonnées sont en degrés, minutes et secondes ? Voyez
+[3.3](#33-convertir-des-coordonnées-en-degrés-minutes-et-secondes).
 
 - **Ajouter** : déposez un fichier, puis lancez `check` et `auto`. Le bouton
   apparaît dans la page, sans rien toucher d'autre. Douze lieux au plus.
@@ -318,23 +356,6 @@ deux lieux, chacun a son bouton en haut de la page.
   nom du fichier sans son préfixe ni son extension, en minuscules (`amie` pour
   `20-amie.conf`).
 
-Exemple d'un second lieu, au Texas (avant l'étape 2.9, le fichier d'exemple se
-trouve encore dans `/var/www/html/astro/setup/`) :
-
-```sh
-install -m 640 -o root -g www-data /usr/local/share/astro/setup/site.conf.example /var/www/api_keys/astro-sites/20-amie.conf
-vi /var/www/api_keys/astro-sites/20-amie.conf
-runuser -u www-data -- astro-fetch check | tail -n 1
-```
-
-Sortie attendue :
-
-```text
-resultat   configuration valide, 2 site(s), 15 source(s) active(s), 10 eteinte(s)
-```
-
-Les nombres de sources dépendent de vos clés et de vos identifiants.
-
 ### 3.3 Convertir des coordonnées en degrés, minutes et secondes
 
 `SITE_LAT` et `SITE_LON` s'écrivent en degrés décimaux : nord et est
@@ -346,8 +367,8 @@ décimal = degrés + minutes / 60 + secondes / 3600
 ```
 
 ```sh
-awk 'BEGIN { printf "%.4f\n", 48 + 51/60 + 30/3600 }'
-awk 'BEGIN { printf "%.4f\n", 2 + 17/60 + 40/3600 }'
+LC_ALL=C awk 'BEGIN { printf "%.4f\n", 48 + 51/60 + 30/3600 }'
+LC_ALL=C awk 'BEGIN { printf "%.4f\n", 2 + 17/60 + 40/3600 }'
 ```
 
 Sortie attendue :
@@ -375,7 +396,8 @@ toute requête sortante et avant toute publication dans `data/`.
 
 - `PUBLIC_ROUND` règle la position publiée dans la page. Les requêtes la
   suivent d'elles-mêmes : leur précision ne dépasse jamais celle de la
-  publication.
+  publication. `check` l'annonce alors par une ligne `attention`
+  ("REQUEST_ROUND ramene a PUBLIC_ROUND") : c'est attendu.
 - `REQUEST_ROUND` seul ne floute que ce qui part vers les services externes.
 - À `1`, la météo reste celle du voisinage ; à `0`, elle devient celle de la
   région. Les heures des astres ne bougent que de quelques secondes à
@@ -390,8 +412,16 @@ toute requête sortante et avant toute publication dans `data/`.
 
 ### 3.5 Clés d'API
 
-Une clé par fichier, sur une seule ligne, lisible par `www-data` et
-modifiable par root seul :
+Trois services demandent une clé, gratuite, après inscription sur leur site :
+
+| Fichier | Service | Sert à | Sans la clé |
+| --- | --- | --- | --- |
+| `nasa.key` | [NASA](https://api.nasa.gov/) | Géocroiseurs | Bloc absent |
+| `space.key` | [N2YO](https://www.n2yo.com/api/), bouton en bas de votre profil | Passages visibles et orbites des satellites | Onglet Satellites vide |
+| `meteofrance.key` | [Météo-France](https://portail-api.meteofrance.fr/web/fr/), API "Données Publiques d'Observation" | Mesures au sol toutes les 6 minutes | Bloc absent, le METAR prend le relais |
+
+Une clé par fichier, seule sur une ligne et sans guillemets, lisible par
+`www-data` et modifiable par root seul :
 
 ```sh
 vi /var/www/api_keys/nasa.key
@@ -399,23 +429,22 @@ chown root:www-data /var/www/api_keys/nasa.key
 chmod 640 /var/www/api_keys/nasa.key
 ```
 
-| Fichier | Service | Sert à | Sans la clé |
-| --- | --- | --- | --- |
-| `nasa.key` | NASA, api.nasa.gov | Géocroiseurs | Bloc absent |
-| `space.key` | N2YO | Passages visibles et orbites des satellites | Onglet Satellites sans données |
-| `meteofrance.key` | Météo-France, API "Données Publiques d'Observation" | Mesures au sol toutes les 6 minutes | Bloc absent, le METAR prend le relais |
+Les deux dernières commandes n'affichent rien. Lancez ensuite `check`, où la
+source passe de `eteinte  cle absente` à `active`, puis `auto`, comme en
+[3.1](#31-modifier-un-réglage).
 
-Chaque service délivre sa clé gratuitement après inscription sur son site.
 Aucune clé ne passe en argument d'une commande, ne finit dans `data/` ni dans
 un journal.
 
 ### 3.6 Échéance de la clé Météo-France
 
-Une clé Météo-France a une durée de vie fixée à sa création, comme
-l'abonnement à l'API. Notez son échéance ici :
+Une clé Météo-France a une durée de vie fixée à sa création, comme l'abonnement
+à l'API. Notez son échéance en commentaire dans `astro.conf`, à côté de
+`KEY_MF`. Exemple, pour une clé créée le 22 décembre 2026 et valable deux ans :
 
-- clé de cette installation : créée le 22 décembre 2026, valable 2 ans. À
-  renouveler **avant le 22 décembre 2028**.
+```text
+# Cle Meteo-France : a renouveler avant le 22 decembre 2028
+```
 
 Une clé expirée se voit dans `astro-fetch status` : la source `meteofrance`
 passe en `ECHEC` avec un code HTTP d'erreur (401 ou 403 en général), et le
@@ -425,11 +454,18 @@ changer.
 
 ### 3.7 Trouver vos identifiants
 
-**METAR** : le code OACI à quatre lettres de l'aérodrome le plus proche
-(`LFPO` pour Orly, `KDFW` pour Dallas-Fort Worth).
+Tous ces réglages sont facultatifs, et vont dans le fichier du lieu.
 
-**Stations Météo-France** : identifiants à 8 chiffres, zéro de tête compris.
-La liste complète se lit avec votre clé :
+**METAR** (`METAR_ID`), le bulletin météo d'un aérodrome : le code OACI à quatre
+lettres du plus proche (`LFPO` pour Orly, `KDFW` pour Dallas-Fort Worth).
+
+**Image des nuages** (`CLOUD_IMAGE`) : `eumetsat` pour l'Europe et l'Afrique,
+`goes-east` pour les Amériques, `none` ailleurs.
+
+**Stations Météo-France** (`MF_STATION_TEMP`, `MF_STATION_WIND`,
+`MF_STATION_VISI`), en France seulement : identifiants à 8 chiffres, zéro de
+tête compris. La liste
+complète se lit avec votre clé :
 
 ```sh
 printf 'header = "apikey: %s"\n' "$(cat /var/www/api_keys/meteofrance.key)" |
@@ -448,8 +484,10 @@ Toutes les stations ne mesurent pas tout : choisissez-en une pour la
 température, une pour le vent, une pour la visibilité (la même peut tenir
 plusieurs rôles).
 
-**SQM et Bortle** : deux nombres lus sur une carte de pollution lumineuse
-(calque "World Atlas 2015" de lightpollutionmap.info), par exemple
+**Pollution lumineuse** (`SQM` et `BORTLE`) : la brillance du ciel, en
+magnitudes par seconde d'arc carrée, et la classe du lieu sur l'échelle de
+Bortle, de 1 (le plus noir) à 9. Les deux se lisent sur une carte de pollution
+lumineuse (calque "World Atlas 2015" de lightpollutionmap.info), par exemple
 `SQM=21.65` et `BORTLE=4`.
 
 ### 3.8 Décrire votre matériel
@@ -468,16 +506,16 @@ Les champs sont séparés par des points-virgules :
 | Rang | Jumelles, lunette ou télescope à oculaire | Télescope numérique, appareil photo |
 | --- | --- | --- |
 | 1 | Nom, 60 caractères au plus | Nom, 60 caractères au plus |
-| 2 | Grossissement | Le mot `capteur` |
+| 2 | Grossissement | Le mot `capteur` (ou `sensor`) |
 | 3 | Diamètre en mm | Diamètre en mm |
-| 4, facultatif | Champ en degrés | Champ en minutes d'arc, les deux côtés |
+| 4, facultatif | Champ réel en degrés | Champ en minutes d'arc, les deux côtés |
 | 5, facultatif | - | Magnitude limite annoncée par le fabricant |
 
 - Un champ donné en mètres à 1000 m se divise par 17,45 : 114 m donnent 6,5
-  degrés.
+  degrés. Un champ donné en pieds à 1000 yards se divise par 52,4.
 - Avec un oculaire, le grossissement est la focale du tube divisée par celle
-  de l'oculaire, et le champ est le champ apparent de l'oculaire divisé par
-  le grossissement.
+  de l'oculaire, et le champ réel est le champ apparent de l'oculaire divisé
+  par le grossissement.
 
 `check` montre chaque ligne telle qu'il l'a comprise :
 
@@ -496,38 +534,42 @@ Trois réglages de `astro.conf` :
 
 - `DEDICATED_TO="Prénom"` : écrit "Dédié à Prénom" en bas de la page, suivi
   d'un cœur ("Dedicated to ..." en anglais).
-- `SHOW_LOGOS=1` : affiche dans le pied de page les images posées dans le
-  dossier `local/`. Leur usage relève de votre responsabilité
-  ([sécurité et vie privée](TECHNICAL.fr.md#7-sécurité-et-vie-privée)).
+- `SHOW_APOD=0` : retire l'onglet de l'image du jour. Beaucoup de ces images
+  appartiennent à leur auteur : si votre page est ouverte au public, retirez
+  l'onglet ou demandez l'accord des auteurs ([crédits](CREDITS.md#nasa-apod)).
 - `LANG_DEFAULT` : langue du premier affichage. Avec `auto`, la page suit le
   navigateur de chaque visiteur : français s'il est réglé en français, anglais
   sinon. `fr` ou `en` imposent la langue. Le bouton de bascule reste
   disponible dans tous les cas, et chaque navigateur retient le choix fait.
 
-## 4. Protéger l'accès (facultatif)
+## 4. Durcir Apache (facultatif)
 
-Sans protection, la page et `data/` sont servis à quiconque peut joindre le
-serveur. Un accès protégé est déjà en place chez vous ? Passez cette partie.
+La page fonctionne sans cette partie, qui s'adresse aux serveurs joignables
+depuis Internet. Un extrait Apache, `setup/apache-astro.conf.example`, envoie les
+en-têtes de sécurité (`Content-Security-Policy`, `Permissions-Policy` et quelques
+autres), interdit de lister les dossiers, règle le cache et la compression, et
+peut demander un mot de passe. **Tant que l'étape 4.2 n'est pas faite, il n'en
+demande aucun** : la page et `data/` sont servis à quiconque peut joindre le
+serveur.
 
-Le dossier `setup/` contient un extrait Apache, `apache-astro.conf.example`. Il
-interdit de lister les dossiers, règle le cache et la compression, et peut
-demander un mot de passe. **Tant que l'étape 4.2 n'est pas faite, il n'en
-demande aucun.**
+Si vous laissez la page ouverte au public, plusieurs sources demandent une
+mention visible : [CREDITS.md](CREDITS.md#if-your-page-is-open-to-the-public)
+donne le bloc à coller. L'image du jour demande souvent l'accord de son auteur
+(`SHOW_APOD=0` la retire).
 
 ### 4.1 Installer l'extrait
 
-Avant l'étape 2.9, remplacez `/usr/local/share/astro/setup/` par
-`/var/www/html/astro/setup/` dans la première commande.
-
 ```sh
-install -m 644 -o root -g root /usr/local/share/astro/setup/apache-astro.conf.example /etc/apache2/conf-available/astro.conf
+install -m 644 -o root -g root /usr/local/src/astroboard/setup/apache-astro.conf.example /etc/apache2/conf-available/astro.conf
 a2enmod headers deflate
 a2enconf astro
 apache2ctl configtest
 ```
 
-Sortie attendue de la dernière commande (une ligne commençant par `AH00558`,
-sur le nom du serveur, peut la précéder : elle est sans gravité) :
+`install` n'affiche rien. `a2enmod` et `a2enconf` disent ce qu'ils ont activé
+et demandent un rechargement : il vient en 4.3. Sortie attendue de la dernière
+commande (une ligne commençant par `AH00558`, sur le nom du serveur, peut la
+précéder : elle est sans gravité) :
 
 ```text
 Syntax OK
@@ -535,8 +577,10 @@ Syntax OK
 
 ### 4.2 Demander un mot de passe
 
-Créez d'abord le compte. La commande demande le mot de passe deux fois ; pour
-un compte de plus, relancez-la sans `-c`.
+Créez d'abord le compte, `PRENOM` étant le nom de connexion de votre choix. La
+première commande demande le mot de passe deux fois, puis répond
+`Adding password for user PRENOM` ; les deux autres n'affichent rien. Pour un
+compte de plus, relancez la première sans `-c`.
 
 ```sh
 htpasswd -c /etc/apache2/astro.htpasswd PRENOM
@@ -544,7 +588,8 @@ chown root:www-data /etc/apache2/astro.htpasswd
 chmod 640 /etc/apache2/astro.htpasswd
 ```
 
-Activez ensuite **une seule** des deux variantes de l'extrait.
+Activez ensuite **une seule** des deux variantes de l'extrait. Ces commandes
+n'affichent rien.
 
 Variante A, réseau local sans HTTPS. Le mot de passe circule en clair :
 réservez-la à un réseau de confiance.
@@ -560,6 +605,14 @@ votre certificat doit déjà être en place :
 sed -i '/^    #<If /,/^    #<\/Else>/s/^    #/    /' /etc/apache2/conf-available/astro.conf
 ```
 
+Avec la variante B, les navigateurs peuvent aussi retenir pendant un an que ce nom
+d'hôte ne se lit qu'en HTTPS. Cela vaut pour tous les sites de ce nom d'hôte, pas
+seulement pour celui-ci :
+
+```sh
+sed -i 's/^        #\(Header always set Strict\)/        \1/' /etc/apache2/conf-available/astro.conf
+```
+
 ### 4.3 Appliquer et vérifier
 
 ```sh
@@ -571,39 +624,89 @@ Dernière ligne attendue : `401` avec la variante A, `301` avec la variante B
 (renvoi vers HTTPS). Avec la variante B, la même demande en `https://` doit
 répondre `401`. Un `200` veut dire que le mot de passe n'est pas demandé.
 
-## 5. Mise à jour
-
-Décompressez la nouvelle archive par-dessus l'ancienne, relancez les essais,
-réinstallez le script, remplacez la copie rangée de `setup/`, puis lancez
-`check` :
+Regardez ensuite les en-têtes. Chacun ne doit paraître qu'une fois :
 
 ```sh
-tar -xzf astro-1.0.0.tar.gz -C /var/www/html/astro
-runuser -u www-data -- sh /var/www/html/astro/setup/tests/run-tests.sh | tail -n 1
-install -m 755 -o root -g root /var/www/html/astro/setup/astro-fetch /usr/local/bin/astro-fetch
-rm -rf /usr/local/share/astro/setup
-mv /var/www/html/astro/setup /usr/local/share/astro/setup
-runuser -u www-data -- astro-fetch check
+curl -sI http://VOTRE-SERVEUR/astro/ | grep -iE '^(content-sec|cross|perm|ref|strict|x-[cf])' | cut -d : -f 1 | sort
+```
+
+Sortie attendue :
+
+```text
+Content-Security-Policy
+Cross-Origin-Resource-Policy
+Permissions-Policy
+Referrer-Policy
+X-Content-Type-Options
+X-Frame-Options
+```
+
+En `https://`, il s'y ajoute `Cross-Origin-Opener-Policy`, et
+`Strict-Transport-Security` si vous l'avez activé.
+
+## 5. Mise à jour
+
+Mettez le clone à jour, puis relancez les essais :
+
+```sh
+cd /usr/local/src/astroboard
+git pull --ff-only
+runuser -u www-data -- sh setup/tests/run-tests.sh | tail -n 1
+```
+
+Dernière ligne attendue (le nombre de contrôles change d'une version à l'autre) :
+
+```text
+# 586 controles, 0 echec(s)
+```
+
+Si aucun contrôle n'échoue, installez la page et le script, puis vérifiez la
+configuration :
+
+```sh
+git -c tar.umask=0022 archive HEAD index.html css js lib catalog img | tar -xf - -C /var/www/html/astro
+install -m 755 -o root -g root setup/astro-fetch /usr/local/bin/astro-fetch
+runuser -u www-data -- astro-fetch check | tail -n 1
+```
+
+Sortie attendue, aux nombres près :
+
+```text
+resultat   configuration valide, 1 site(s), 12 source(s) active(s), 6 eteinte(s)
 ```
 
 Installez toujours le script avant d'ajouter un réglage nouveau : un ancien
 script refuse une clé qu'il ne connaît pas, et ne collecte plus rien tant
-qu'elle est là.
+qu'elle est là. De même, effacez de vos fichiers un réglage que le
+[journal des modifications](CHANGELOG.md) dit supprimé : `check` donne le
+fichier et la ligne.
 
-La deuxième commande doit finir par `0 echec(s)`. Vos fichiers de
-`/var/www/api_keys/` et le dossier `data/` ne sont pas touchés. Rechargez
-ensuite (F5) toute page restée ouverte : ses anciens modules ne vont pas avec
-les nouveaux fichiers. Un fichier retiré du projet entre deux livraisons reste
-en place, sans effet.
+Vos fichiers de `/var/www/api_keys/` et le dossier `data/` ne sont pas touchés.
+Un bloc de crédits collé dans `index.html`, lui, est effacé : collez-le de
+nouveau. Rechargez ensuite (F5) toute page restée ouverte : ses anciens modules
+ne vont pas avec les nouveaux fichiers. Un fichier retiré du projet entre deux
+livraisons reste en place, sans effet.
+
+L'extrait Apache que vous avez installé ne change pas non plus. Pour voir ce que
+celui du projet a de nouveau :
+
+```sh
+diff /etc/apache2/conf-available/astro.conf setup/apache-astro.conf.example
+```
+
+Elle n'affiche rien si les deux fichiers sont identiques ; sinon les lignes qui
+diffèrent, dont celles que vous avez décommentées en 4.2.
 
 ## 6. Désinstallation
 
 ```sh
+cd /
 rm -f /etc/cron.d/astro /usr/local/bin/astro-fetch
-rm -rf /var/www/html/astro /usr/local/share/astro
+rm -rf /var/www/html/astro /usr/local/src/astroboard
 ```
 
-Si vous aviez installé l'extrait Apache (partie 4), retirez-le aussi :
+Ces commandes n'affichent rien. Si vous aviez installé l'extrait Apache
+(partie 4), retirez-le aussi ; `a2disconf` répond `Conf astro disabled.` :
 
 ```sh
 a2disconf astro

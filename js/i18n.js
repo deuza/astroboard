@@ -1,5 +1,5 @@
 // =============================================================================
-// Astro 1.0.0 - langues, unites et formats
+// AstroBoard - langues, unites et formats
 //
 // Tous les textes de l'interface vivent dans des dictionnaires : aucune chaine
 // n'est ecrite en dur ailleurs. Chaque module d'onglet apporte le sien par
@@ -117,6 +117,10 @@ export function t(key, vars) {
     if (text === undefined) {
         return key;
     }
+    if (lang === 'fr') {
+        // Un signe double ne commence jamais une ligne : son espace est insecable.
+        text = text.replace(/ (?=[:;?!](?:\s|$))/g, '\u00a0');
+    }
     if (vars) {
         text = text.replace(/\{(\w+)\}/g, (all, name) => (vars[name] === undefined ? all : String(vars[name])));
     }
@@ -207,7 +211,12 @@ function formatDate(kind, when, tz, options) {
     if (!date || Number.isNaN(date.getTime())) {
         return DASH;
     }
-    return dateFormat(kind, tz, options).format(date);
+    return firstOfMonth(dateFormat(kind, tz, options).format(date));
+}
+
+/** En francais, le premier jour du mois s'ecrit "1er" : "1 janvier" devient "1er janvier". */
+export function firstOfMonth(text) {
+    return lang === 'fr' ? text.replace(/(^|\s)1(?=\s\p{L})/u, '$11er') : text;
 }
 
 /**
@@ -236,6 +245,9 @@ export function partsInZone(when, tz) {
     return out;
 }
 
+/** Une heure s'ecrit "07:16" en francais, "7:16 AM" en anglais. */
+const hourStyle = () => (lang === 'fr' ? '2-digit' : 'numeric');
+
 // --- Formats publics ---------------------------------------------------------
 // Les valeurs arrivent toujours dans les unites des fichiers de donnees :
 // degres Celsius, metres par seconde, metres, hectopascals, secondes Unix.
@@ -254,8 +266,9 @@ export const fmt = {
         return num(value, 0);
     },
 
+    /** Pourcentage : une espace devant le signe en francais, aucune en anglais. */
     percent(value, digits = 0) {
-        return withUnit(value, digits, '%');
+        return lang === 'fr' || !known(value) ? withUnit(value, digits, '%') : `${num(value, digits)}%`;
     },
 
     /** Temperature donnee en degres Celsius. */
@@ -370,9 +383,23 @@ export const fmt = {
         return COMPASS[lang][index];
     },
 
+    /**
+     * Instant arrondi a la minute la plus proche, pour l'heure d'un evenement
+     * du ciel : un lever a 08:42:34 s'annonce a 08:43, comme dans les
+     * ephemerides. Les fonctions d'heure coupent les secondes, ce qui convient
+     * a une horloge. Rend "when" tel quel s'il n'est pas un instant.
+     */
+    minute(when) {
+        const date = toDate(when);
+        if (!date || Number.isNaN(date.getTime())) {
+            return when;
+        }
+        return new Date(Math.round(date.getTime() / 60000) * 60000);
+    },
+
     /** Heure et minutes, dans le fuseau du site. */
     time(when, tz) {
-        return formatDate('time', when, tz, { hour: '2-digit', minute: '2-digit' });
+        return formatDate('time', when, tz, { hour: hourStyle(), minute: '2-digit' });
     },
 
     /**
@@ -391,7 +418,7 @@ export const fmt = {
 
     /** Heure, minutes et secondes : pour les passages de satellites. */
     timeSec(when, tz) {
-        return formatDate('timesec', when, tz, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        return formatDate('timesec', when, tz, { hour: hourStyle(), minute: '2-digit', second: '2-digit' });
     },
 
     /** Jour court : "mer. 23 dec." ou "Wed, Dec 23". */
@@ -412,7 +439,7 @@ export const fmt = {
     /** Date et heure : "23 dec., 17:39". */
     dateTime(when, tz) {
         return formatDate('datetime', when, tz, {
-            day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+            day: 'numeric', month: 'short', hour: hourStyle(), minute: '2-digit'
         });
     },
 
@@ -430,7 +457,12 @@ export const fmt = {
             return sec === 0 ? `${Math.floor(total / 60)}\u00a0min` : `${Math.floor(total / 60)}\u00a0min ${sec}\u00a0s`;
         }
         const minutes = Math.round(total / 60);
-        return `${Math.floor(minutes / 60)}\u00a0h ${String(minutes % 60).padStart(2, '0')}`;
+        const hours = Math.floor(minutes / 60);
+        const rest = minutes % 60;
+        if (lang === 'en') {
+            return rest === 0 ? `${hours}\u00a0h` : `${hours}\u00a0h ${rest}\u00a0min`;
+        }
+        return `${hours}\u00a0h ${String(rest).padStart(2, '0')}`;
     },
 
     /** Age d'une donnee, en secondes : "il y a 12 min" ou "12 min ago". */
@@ -457,7 +489,7 @@ export const fmt = {
 
 register({
     fr: {
-        'app.title': 'Astro',
+        'app.title': 'AstroBoard',
         'app.subtitle': "Tableau de bord d’astronomie",
         'app.error': 'Les données du tableau de bord sont introuvables.',
         'app.errorHint': "Le script de collecte a-t-il déjà tourné ? Vérifiez le dossier data/ du site.",
@@ -478,31 +510,43 @@ register({
         'tab.sats': 'Satellites',
         'tab.clouds': 'Nuages',
         'tab.space': 'Espace',
+        'tab.apod': 'APOD',
         'tab.agenda': 'Agenda',
         'tab.site': 'Site',
+        'tab.learn': 'Apprendre',
         'btn.lang': 'English',
         'btn.langTitle': "Afficher la page en anglais, avec les unités impériales",
         'btn.night': 'Mode nuit',
         'btn.nightTitle': "Affichage rouge, pour préserver la vision de nuit",
         'btn.day': 'Mode normal',
-        'foot.version': 'Astro {version}',
+        'box.open': 'Plein écran',
+        'box.openOf': 'Plein écran : {title}',
+        'box.close': 'Fermer',
+        'box.back': 'Photo précédente',
+        'box.forward': 'Photo suivante',
+        'box.count': '{n} sur {total}',
+        'box.missing': 'Image indisponible pour le moment.',
+        'd3.play': 'Faire défiler le temps',
+        'd3.pause': 'Arrêter le temps',
+        'd3.reset': 'Revenir à la vue et à l’instant de départ',
+        'd3.zoomIn': 'Se rapprocher',
+        'd3.zoomOut': 'S’éloigner',
         'foot.dedication': 'Dédié à {name}',
         'foot.heart': 'cœur',
-        'foot.weather': 'Données météo :',
-        'foot.credits': 'Toutes les sources et leurs licences :',
         'foot.clock': 'Heure locale ({site}) : {time}',
-        'foot.logos': 'Logos',
         'age.now': "à l’instant",
         'age.min': '{n} min',
         'age.hour': '{n} h',
         'age.day': '{n} j',
         'age.ago': 'il y a {amount}',
         'feed.stale': 'périmé',
-        'feed.staleTitle': "Donnée périmée : la dernière collecte réussie est trop ancienne",
-        'feed.allOff': "Aucune source de cette rubrique n’est configurée.",
+        'feed.staleTitle': 'Donnée trop ancienne',
+        'feed.ageTitle': 'Âge de cette donnée',
+        'feed.allOff': "Rien à afficher ici pour l’instant : les sources de cet onglet sont éteintes, ou il leur manque une clé (INSTALLATION.fr.md, partie 3.5).",
         'feed.missing': 'Donnée indisponible pour le moment.',
         'feed.forecast': 'prévision',
-        'feed.estimate': 'estimation',
+        'feed.data': 'données',
+        'feed.estimate': '(estimation)',
         'level.good': 'Bon',
         'level.fair': 'Moyen',
         'level.poor': 'Mauvais',
@@ -538,7 +582,7 @@ register({
         'phase.waningCrescent': 'Dernier croissant'
     },
     en: {
-        'app.title': 'Astro',
+        'app.title': 'AstroBoard',
         'app.subtitle': 'Astronomy dashboard',
         'app.error': 'The dashboard data could not be found.',
         'app.errorHint': 'Has the collection script run yet? Check the data/ folder of the site.',
@@ -549,7 +593,7 @@ register({
         'app.tabError': 'This section could not be displayed.',
         'app.tabErrorHint': 'The other sections are still available. The technical detail is in the browser console.',
         'app.blockError': 'This block could not be displayed.',
-        'app.siteError': 'The data of this site is missing or incomplete.',
+        'app.siteError': 'The data for this site is missing or incomplete.',
         'app.siteErrorHint': 'Run the collection, then check the site.json file of this site in data/sites/.',
         'app.noZone': 'The time zone of the site is unknown to this browser: times are given in UTC.',
         'tab.tonight': 'Tonight',
@@ -559,44 +603,56 @@ register({
         'tab.sats': 'Satellites',
         'tab.clouds': 'Clouds',
         'tab.space': 'Space',
+        'tab.apod': 'APOD',
         'tab.agenda': 'Calendar',
-        'tab.site': 'Site',
+        'tab.site': 'Location',
+        'tab.learn': 'Learn',
         'btn.lang': 'Français',
         'btn.langTitle': 'Show the page in French, with metric units',
         'btn.night': 'Night mode',
         'btn.nightTitle': 'Red display, to preserve night vision',
         'btn.day': 'Normal mode',
-        'foot.version': 'Astro {version}',
+        'box.open': 'Full screen',
+        'box.openOf': 'Full screen: {title}',
+        'box.close': 'Close',
+        'box.back': 'Previous photo',
+        'box.forward': 'Next photo',
+        'box.count': '{n} of {total}',
+        'box.missing': 'Image unavailable for now.',
+        'd3.play': 'Play',
+        'd3.pause': 'Pause',
+        'd3.reset': 'Reset view and time',
+        'd3.zoomIn': 'Zoom in',
+        'd3.zoomOut': 'Zoom out',
         'foot.dedication': 'Dedicated to {name}',
         'foot.heart': 'heart',
-        'foot.weather': 'Weather data by',
-        'foot.credits': 'All sources and their licenses:',
         'foot.clock': 'Time in {site}: {time}',
-        'foot.logos': 'Logos',
         'age.now': 'just now',
         'age.min': '{n} min',
-        'age.hour': '{n} h',
-        'age.day': '{n} d',
+        'age.hour': '{n} hours',
+        'age.day': '{n} days',
         'age.ago': '{amount} ago',
         'feed.stale': 'stale',
-        'feed.staleTitle': 'Stale data: the last successful collection is too old',
-        'feed.allOff': 'No source of this section is configured.',
+        'feed.staleTitle': 'This data is too old',
+        'feed.ageTitle': 'Age of this data',
+        'feed.allOff': 'Nothing to show here yet: the sources of this tab are turned off, or they need a key (INSTALLATION.md, part 3.5).',
         'feed.missing': 'Data unavailable for now.',
         'feed.forecast': 'forecast',
-        'feed.estimate': 'estimate',
+        'feed.data': 'data',
+        'feed.estimate': '(estimate)',
         'level.good': 'Good',
         'level.fair': 'Fair',
         'level.poor': 'Poor',
         'level.unknown': 'Unknown',
         'verdict.excellent': 'Excellent',
         'verdict.good': 'Good',
-        'verdict.fair': 'Mediocre',
+        'verdict.fair': 'Fair',
         'verdict.bad': 'Poor',
         'common.none': 'none',
         'common.night': 'Night of {day}',
         'common.rise': 'Rise',
         'common.set': 'Set',
-        'common.transit': 'Transit',
+        'common.transit': 'Highest',
         'common.mag': 'Magnitude',
         'common.distance': 'Distance',
         'planet.Mercury': 'Mercury',

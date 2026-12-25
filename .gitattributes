@@ -1,0 +1,7 @@
+# Dans une archive (git archive, ou celles de GitHub), Git ecrit lui-meme la
+# version dans ce fichier, d'apres l'etiquette du depot : v1.0.0, par exemple.
+/js/app.js export-subst
+
+# Les captures d'ecran illustrent la documentation : elles restent dans le
+# depot, mais n'alourdissent pas les archives destinees a un serveur web.
+/img/screenshots export-ignore

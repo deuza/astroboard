@@ -1,12 +1,13 @@
 // =============================================================================
-// Astro 1.0.0 - rubrique "Agenda"
+// AstroBoard - rubrique "Agenda"
 //
 //   - visuel 14 : les prochaines eclipses de Soleil et de Lune visibles du
 //     lieu, chacune avec le dessin du disque au maximum, ses horaires et la
 //     hauteur de l'astre ;
 //   - l'agenda des douze prochains mois, filtrable par categorie : phases de
 //     la Lune, perigees et apogees, planetes (oppositions, conjonctions, plus
-//     grandes elongations), saisons, eclipses, pluies d'etoiles filantes ;
+//     grandes elongations), rapprochements de la Lune et des planetes, saisons,
+//     eclipses, pluies d'etoiles filantes ;
 //   - le prochain transit de Mercure devant le Soleil.
 //
 // Rien ici ne vient d'une source externe : tout est calcule dans le
@@ -19,11 +20,16 @@
 // jour, puis gardees en memoire (voir compute).
 // =============================================================================
 
+import { firstOfMonth } from './i18n.js?v=1.0.0-9';
+import { zoomable } from './lightbox.js?v=1.0.0-9';
+import { BRIGHT_MAG, closeApproaches } from './near.js?v=1.0.0-9';
+import { moonQuarterTime } from './sky.js?v=1.0.0-9';
+
 export const css = 'css/tab-agenda.css';
 
 export const strings = {
     fr: {
-        'ag.note': 'Dates et heures calculées par Astronomy Engine pour {site}, dans le fuseau horaire du lieu.',
+        'ag.note': 'Dates et heures calculées pour {site}, dans le fuseau horaire du lieu.',
         'ag.eclipses': 'Éclipses visibles d’ici',
         'ag.eclipsesHint': 'Les trois prochaines éclipses de Soleil et les trois prochaines éclipses de Lune visibles de ce lieu, plus la prochaine éclipse totale de Lune si elle vient après. Faites défiler vers la droite.',
         'ag.noEclipse': 'Aucune éclipse visible de ce lieu dans les dix ans qui viennent.',
@@ -100,6 +106,7 @@ export const strings = {
         'ag.cat.moon': 'Phases de la Lune',
         'ag.cat.apsis': 'Périgées et apogées',
         'ag.cat.planets': 'Planètes',
+        'ag.cat.near': 'Rapprochements',
         'ag.cat.seasons': 'Saisons',
         'ag.cat.eclipses': 'Éclipses',
         'ag.cat.showers': 'Étoiles filantes',
@@ -112,11 +119,11 @@ export const strings = {
         'ag.perigee': 'Périgée de la Lune',
         'ag.apogee': 'Apogée de la Lune',
         'ag.apsisDist': 'À {dist} de la Terre.',
-        'ag.nearPerigee': 'Périgée le même jour ({dist}) : la Lune paraît un peu plus grosse.',
+        'ag.nearPerigee': 'Super Lune : tout près de son point le plus proche de la Terre ({dist}), elle paraît un peu plus grosse.',
         'ag.of': 'de {name}',
         'ag.ofVowel': 'd’{name}',
         'ag.opposition': 'Opposition {of}',
-        'ag.oppositionNote': 'Au plus près de la Terre et visible toute la nuit : magnitude {mag}.',
+        'ag.oppositionNote': 'Au plus près de la Terre, à quelques jours d’écart, et dans le ciel toute la nuit : magnitude {mag}.',
         'ag.solarConj': 'Conjonction {of} avec le Soleil',
         'ag.solarConjNote': 'Derrière le Soleil : inobservable pendant plusieurs semaines.',
         'ag.infConj': 'Conjonction inférieure {of}',
@@ -126,6 +133,19 @@ export const strings = {
         'ag.elongation': 'Plus grande élongation {of}',
         'ag.elongEvening': 'À {angle} du Soleil : à chercher le soir, après le coucher du Soleil.',
         'ag.elongMorning': 'À {angle} du Soleil : à chercher le matin, avant le lever du Soleil.',
+        'ag.theMoon': 'La Lune',
+        'ag.near': '{first} près {of}',
+        'ag.nearGap': 'Écart de {sep}, soit {n} largeurs de Lune.',
+        'ag.nearGapSmall': 'Écart de {sep}, soit {n} largeur de Lune.',
+        'ag.nearWhere': 'Vu d’ici, à {alt} de hauteur, direction {dir}.',
+        'ag.nearEye': 'Visible à l’œil nu.',
+        'ag.nearGear': '{planet} est de magnitude {mag} : instrument nécessaire.',
+        'ag.nearFits': 'Les deux tiennent ensemble dans le champ de : {list}.',
+        'ag.occult': 'La Lune passe devant {planet}',
+        'ag.occultBoth': 'Vue d’ici, la planète disparaît à {start} et réapparaît à {end}.',
+        'ag.occultStart': 'Vue d’ici, la planète disparaît à {start}. Elle réapparaît en plein jour ou trop bas.',
+        'ag.occultEnd': 'Vue d’ici, la planète réapparaît à {end}. Elle a disparu en plein jour ou trop bas.',
+        'ag.occultNone': 'Vue d’ici, la planète disparaît et réapparaît en plein jour ou trop bas.',
         'ag.season.mar': 'Équinoxe de mars',
         'ag.season.jun': 'Solstice de juin',
         'ag.season.sep': 'Équinoxe de septembre',
@@ -158,7 +178,7 @@ export const strings = {
         'ag.transitHidden': 'Soleil sous l’horizon ici au milieu du transit.'
     },
     en: {
-        'ag.note': 'Dates and times computed by Astronomy Engine for {site}, in the local time zone of the site.',
+        'ag.note': 'Dates and times computed for {site}, in the local time zone of the site.',
         'ag.eclipses': 'Eclipses visible from here',
         'ag.eclipsesHint': 'The next three solar eclipses and the next three lunar eclipses visible from this site, plus the next total lunar eclipse if it comes later. Scroll to the right.',
         'ag.noEclipse': 'No eclipse visible from this site in the coming ten years.',
@@ -168,14 +188,14 @@ export const strings = {
         'ag.lunar.penumbral': 'Penumbral lunar eclipse',
         'ag.lunar.partial': 'Partial lunar eclipse',
         'ag.lunar.total': 'Total lunar eclipse',
-        'ag.obscSun': 'of the Sun’s disc covered at maximum, as seen from here',
-        'ag.obscSunEdge': 'of the Sun’s disc covered {when}, at best from here',
-        'ag.obscMoon': 'of the Moon’s disc inside the shadow at maximum',
-        'ag.obscMoonEdge': 'of the Moon’s disc inside the shadow {when}, at best from here',
+        'ag.obscSun': 'of the Sun’s disk covered at maximum, as seen from here',
+        'ag.obscSunEdge': 'of the Sun’s disk covered {when}, at best from here',
+        'ag.obscMoon': 'of the Moon’s disk inside the shadow at maximum',
+        'ag.obscMoonEdge': 'of the Moon’s disk inside the shadow {when}, at best from here',
         'ag.penumbralOnly': 'The Moon only crosses the Earth’s penumbra: a slight dimming, often barely noticeable.',
         'ag.totality': 'Moon entirely inside the shadow for {duration}.',
         'ag.solarTotality': 'Sun entirely covered for {duration}.',
-        'ag.annularity': 'Ring of Sun visible for {duration}.',
+        'ag.annularity': 'Ring of fire visible for {duration}.',
         'ag.colPhase': 'Stage',
         'ag.colTime': 'Time',
         'ag.colAlt': 'Altitude',
@@ -199,20 +219,20 @@ export const strings = {
         'ag.sunriseDuring': 'The Sun rises at {time}, with the eclipse already under way.',
         'ag.moonsetDuring': 'The Moon sets at {time}, during the eclipse.',
         'ag.moonriseDuring': 'The Moon rises at {time}, with the eclipse already under way.',
-        'ag.maxHiddenSun': 'The maximum ({pct} of the disc covered, at {time}) happens below the horizon.',
-        'ag.maxHiddenMoon': 'The maximum ({pct} of the disc inside the shadow, at {time}) happens below the horizon.',
-        'ag.umbraHidden': 'The passage through the shadow ({pct} of the disc at maximum) happens entirely below the horizon here.',
+        'ag.maxHiddenSun': 'The maximum ({pct} of the disk covered, at {time}) happens below the horizon.',
+        'ag.maxHiddenMoon': 'The maximum ({pct} of the disk inside the shadow, at {time}) happens below the horizon.',
+        'ag.umbraHidden': 'The passage through the shadow ({pct} of the disk at maximum) happens entirely below the horizon here.',
         'ag.maxHiddenPenumbra': 'The maximum, at {time}, happens below the horizon.',
         'ag.about': 'about',
         'ag.atSunset': 'at sunset',
         'ag.atSunrise': 'at sunrise',
         'ag.atMoonset': 'at moonset',
         'ag.atMoonrise': 'at moonrise',
-        'ag.discMax': 'Disc at maximum, zenith up',
-        'ag.disc.sunset': 'Disc when the Sun touches the horizon ({time}), zenith up',
-        'ag.disc.sunrise': 'Disc when the Sun clears the horizon ({time}), zenith up',
-        'ag.disc.moonset': 'Disc at moonset ({time}), zenith up',
-        'ag.disc.moonrise': 'Disc at moonrise ({time}), zenith up',
+        'ag.discMax': 'View at maximum, as you see it',
+        'ag.disc.sunset': 'View as the Sun touches the horizon ({time})',
+        'ag.disc.sunrise': 'View as the Sun clears the horizon ({time})',
+        'ag.disc.moonset': 'View at moonset ({time})',
+        'ag.disc.moonrise': 'View at moonrise ({time})',
         'ag.discSunTitle': 'Drawing of the Sun partly covered by the Moon, as seen from here, zenith up',
         'ag.discMoonTitle': 'Drawing of the Moon inside the Earth’s shadow, as seen from here, zenith up',
         'ag.horizon': 'horizon',
@@ -221,7 +241,7 @@ export const strings = {
         'ag.legMoon': 'Moon',
         'ag.legUmbra': 'Earth’s shadow',
         'ag.legPenumbra': 'penumbra',
-        'ag.safety': 'Never without a certified solar filter, even during the eclipse: eclipse glasses for the eyes, a filter in front of the instrument.',
+        'ag.safety': 'Never look without a certified solar filter, even during the eclipse: eclipse glasses for your eyes, a filter over the front of the instrument.',
         'ag.visible': 'Visible from here: {list}.',
         'ag.vis.total.all': 'all of totality',
         'ag.vis.total.part': 'part of totality',
@@ -235,23 +255,24 @@ export const strings = {
         'ag.cat.moon': 'Moon phases',
         'ag.cat.apsis': 'Perigees and apogees',
         'ag.cat.planets': 'Planets',
+        'ag.cat.near': 'Close pairings',
         'ag.cat.seasons': 'Seasons',
         'ag.cat.eclipses': 'Eclipses',
         'ag.cat.showers': 'Meteor showers',
         'ag.empty': 'No event for the selected categories.',
         'ag.more': 'Show the next {n} months',
-        'ag.less': 'Fold the calendar back to the first {n} months',
+        'ag.less': 'Show only the first {n} months',
         'ag.today': 'today',
         'ag.tomorrow': 'tomorrow',
         'ag.past': 'past',
         'ag.perigee': 'Lunar perigee',
         'ag.apogee': 'Lunar apogee',
         'ag.apsisDist': '{dist} from the Earth.',
-        'ag.nearPerigee': 'Perigee on the same day ({dist}): the Moon looks slightly bigger.',
+        'ag.nearPerigee': 'Supermoon: near its closest point to Earth ({dist}), it looks slightly bigger.',
         'ag.of': 'of {name}',
         'ag.ofVowel': 'of {name}',
         'ag.opposition': '{planet} at opposition',
-        'ag.oppositionNote': 'Closest to the Earth and visible all night: magnitude {mag}.',
+        'ag.oppositionNote': 'Closest to the Earth, give or take a few days, and up all night: magnitude {mag}.',
         'ag.solarConj': '{planet} in conjunction with the Sun',
         'ag.solarConjNote': 'Behind the Sun: not observable for several weeks.',
         'ag.infConj': 'Inferior conjunction of {planet}',
@@ -261,25 +282,38 @@ export const strings = {
         'ag.elongation': 'Greatest elongation of {planet}',
         'ag.elongEvening': '{angle} from the Sun: look for it in the evening, after sunset.',
         'ag.elongMorning': '{angle} from the Sun: look for it in the morning, before sunrise.',
+        'ag.theMoon': 'The Moon',
+        'ag.near': '{first} near {planet}',
+        'ag.nearGap': '{sep} apart, or {n} Moon widths.',
+        'ag.nearGapSmall': '{sep} apart, or {n} Moon widths.',
+        'ag.nearWhere': 'As seen from here, {alt} high, toward the {dir}.',
+        'ag.nearEye': 'Visible to the naked eye.',
+        'ag.nearGear': '{planet} is magnitude {mag}: you need binoculars or a telescope.',
+        'ag.nearFits': 'Both fit in the field of view of: {list}.',
+        'ag.occult': 'The Moon passes in front of {planet}',
+        'ag.occultBoth': 'As seen from here, the planet disappears at {start} and reappears at {end}.',
+        'ag.occultStart': 'As seen from here, the planet disappears at {start}. It reappears in daylight or too low.',
+        'ag.occultEnd': 'As seen from here, the planet reappears at {end}. It disappeared in daylight or too low.',
+        'ag.occultNone': 'As seen from here, the planet disappears and reappears in daylight or too low.',
         'ag.season.mar': 'March equinox',
         'ag.season.jun': 'June solstice',
         'ag.season.sep': 'September equinox',
         'ag.season.dec': 'December solstice',
         'ag.seasonStart.spring': 'Spring begins in this hemisphere.',
         'ag.seasonStart.summer': 'Summer begins in this hemisphere.',
-        'ag.seasonStart.autumn': 'Autumn begins in this hemisphere.',
+        'ag.seasonStart.autumn': 'Fall begins in this hemisphere.',
         'ag.seasonStart.winter': 'Winter begins in this hemisphere.',
-        'ag.eclipseSunRow': '{pct} of the disc covered at maximum, as seen from here.',
-        'ag.eclipseSunRowEdge': 'About {pct} of the disc covered {when}, at best from here.',
-        'ag.shower': '{name}: maximum',
-        'ag.showerNight': 'Best watched during the night of {day}.',
+        'ag.eclipseSunRow': '{pct} of the disk covered at maximum, as seen from here.',
+        'ag.eclipseSunRowEdge': 'About {pct} of the disk covered {when}, at best from here.',
+        'ag.shower': '{name} peak',
+        'ag.showerNight': 'Peak night: {day}.',
         'ag.showerActive': 'Shower active from {from} to {to}.',
-        'ag.showerZhr': 'Up to {zhr} meteors per hour in theory, under a perfect sky with the radiant at the zenith.',
+        'ag.showerZhr': 'Up to {zhr} meteors per hour in theory, under a perfect sky with their starting point (the radiant) straight overhead.',
         'ag.showerPlus': 'Variable rate, sometimes higher.',
         'ag.showerUncertain': 'Poorly defined maximum, variable activity.',
-        'ag.showerMoon.low': 'Moon {pct} lit, little hindrance.',
-        'ag.showerMoon.mid': 'Moon {pct} lit, a hindrance.',
-        'ag.showerMoon.high': 'Moon {pct} lit, a strong hindrance.',
+        'ag.showerMoon.low': 'Moon {pct} lit: it will not get in the way.',
+        'ag.showerMoon.mid': 'Moon {pct} lit: it will hide the faint ones.',
+        'ag.showerMoon.high': 'Moon {pct} lit: its glare will hide most of them.',
         'ag.showerRadiant': 'Radiant {alt} high in the middle of the night.',
         'ag.showerRadiantBest.start': 'Radiant {alt} high in the middle of the night, higher at nightfall ({best}).',
         'ag.showerRadiantBest.end': 'Radiant {alt} high in the middle of the night, higher at the end of the night ({best}).',
@@ -320,7 +354,11 @@ const RADIANT_MIN_ALT = 15;
 
 const OUTER = ['Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'];
 const INNER = ['Mercury', 'Venus'];
-const CATEGORIES = ['moon', 'apsis', 'planets', 'seasons', 'eclipses', 'showers'];
+const CATEGORIES = ['moon', 'apsis', 'planets', 'near', 'seasons', 'eclipses', 'showers'];
+
+// Largeur de la pleine Lune en degres : une mesure que chacun a sous les yeux.
+const MOON_WIDTH = 0.52;
+
 const LOCALES = { fr: 'fr-FR', en: 'en-US' };
 
 // --- Etat de la rubrique -------------------------------------------------------
@@ -672,6 +710,8 @@ function describeLunar(ctx, info) {
         par: par ? { start: step(par.start), end: step(par.end) } : null,
         tot: tot ? { start: step(tot.start), end: step(tot.end) } : null,
         totalSeconds: tot ? tot.end - tot.start : 0,
+        // Part du diametre de la Lune qui entre dans la penombre, au maximum.
+        penumbralMag: (penumbra + 1 - atPeak.d) / 2,
         seen,
         rise,
         set,
@@ -680,8 +720,24 @@ function describeLunar(ctx, info) {
     };
 }
 
+/** Fin d'une eclipse, en secondes Unix : sortie de la penombre, ou dernier contact. */
+function eclipseEnd(eclipse) {
+    return eclipse.type === 'lunar' ? eclipse.pen.end.t : eclipse.end.t;
+}
+
+// En dessous de cette part du diametre lunaire, une eclipse par la penombre
+// n'effleure que le bord de la Lune : rien ne s'en voit, meme en photo.
+const PENUMBRAL_MIN = 0.1;
+
+/** Vrai pour une eclipse par la penombre trop legere pour etre annoncee. */
+function tooFaint(eclipse) {
+    return eclipse.kind === 'penumbral' && eclipse.penumbralMag < PENUMBRAL_MIN;
+}
+
 /**
  * Les prochaines eclipses de Lune dont une partie au moins se voit du site.
+ * Une eclipse par la penombre qui n'effleure que le bord de la Lune n'est pas
+ * annoncee.
  * Les eclipses par la penombre, frequentes et discretes, peuvent occuper les
  * trois premieres places : la prochaine eclipse totale dont la totalite se
  * voit du site est donc ajoutee si elle n'y figure pas deja.
@@ -691,16 +747,28 @@ function lunarEclipses(ctx, from) {
     const limit = from.getTime() + ECLIPSE_YEARS * 365.25 * DAY_MS;
     const found = [];
     let withTotal = false;
-    let info = attempt(() => A.SearchLunarEclipse(from));
-    for (let guard = 0; info && guard < 60 && !(found.length >= ECLIPSES_KEPT && withTotal); guard += 1) {
+    // La bibliotheque repart de la premiere pleine Lune qui suit l'instant
+    // donne : une eclipse commencee la veille au soir et encore en cours a
+    // minuit serait sautee. La recherche part donc un jour plus tot, et les
+    // eclipses finies avant le debut du jour sont ecartees.
+    const fromSec = toSec(from);
+    let info = attempt(() => A.SearchLunarEclipse(new Date(from.getTime() - DAY_MS)));
+    // Une eclipse de la veille encore en cours ne compte ni parmi les trois
+    // prochaines ni comme la prochaine totale : elle sera retiree a sa fin, et
+    // rien ne doit alors manquer jusqu'au lendemain.
+    let kept = 0;
+    for (let guard = 0; info && guard < 60 && !(kept >= ECLIPSES_KEPT && withTotal); guard += 1) {
         if (info.peak.date.getTime() > limit) {
             break;
         }
         const described = describeLunar(ctx, info);
-        if (described) {
+        if (described && eclipseEnd(described) > fromSec && !tooFaint(described)) {
             const total = described.kind === 'total' && (described.seen.total === 'all' || described.seen.total === 'part');
-            if (found.length < ECLIPSES_KEPT || total) {
+            if (described.t < fromSec) {
                 found.push(described);
+            } else if (kept < ECLIPSES_KEPT || total) {
+                found.push(described);
+                kept += 1;
                 withTotal = withTotal || total;
             }
         }
@@ -735,9 +803,9 @@ function moonEvents(A, from, until, out) {
 
     let quarter = attempt(() => A.SearchMoonQuarter(from));
     for (let guard = 0; quarter && guard < 70 && quarter.time.date <= until; guard += 1) {
-        const t = toSec(quarter.time.date);
+        const t = toSec(moonQuarterTime(quarter.quarter, quarter.time).date);
         const event = { t, cat: 'moon', kind: 'quarter', quarter: quarter.quarter };
-        if (quarter.quarter === 0 || quarter.quarter === 2) {
+        if (quarter.quarter === 2) {
             const near = perigees.find((p) => Math.abs(p.t - t) <= DAY_S);
             if (near) {
                 event.perigeeKm = near.km;
@@ -749,15 +817,31 @@ function moonEvents(A, from, until, out) {
     }
 }
 
+/**
+ * Heure des almanachs pour une opposition (seen : 180) ou une conjonction (0) :
+ * celle ou la planete, vue de la Terre, est a cette longitude du Soleil.
+ * SearchRelativeLongitude raisonne vu du Soleil et sans le trajet de la lumiere :
+ * a quelques dizaines de minutes pres, son resultat sert de point de depart.
+ */
+function seenFromEarth(A, body, seen, rough) {
+    const longitude = (one, time) => A.Ecliptic(A.GeoVector(one, time, true)).elon;
+    const gap = (time) => wrap180(longitude(body, time) - longitude('Sun', time) - seen);
+    const sign = gap(rough.AddDays(1)) > gap(rough.AddDays(-1)) ? 1 : -1;
+    return attempt(() => A.Search((time) => sign * gap(time), rough.AddDays(-2), rough.AddDays(2))) || rough;
+}
+
 /** Ajoute les instants ou une planete atteint une longitude relative donnee. */
 function relativeLongitudeEvents(A, body, target, from, until, make, out) {
+    // Vue de la Terre, seule une planete exterieure peut etre a l'oppose du Soleil.
+    const seen = target === 0 && OUTER.includes(body) ? 180 : 0;
     let start = from;
     for (let guard = 0; guard < 12; guard += 1) {
         const time = attempt(() => A.SearchRelativeLongitude(body, target, start));
         if (!time || time.date > until) {
             return;
         }
-        out.push(make(toSec(time.date), time));
+        const exact = seenFromEarth(A, body, seen, time);
+        out.push(make(toSec(exact.date), exact));
         start = new Date(time.date.getTime() + 5 * DAY_MS);
     }
 }
@@ -790,6 +874,22 @@ function planetEvents(A, from, until, out) {
     }
 }
 
+/** Rapprochements visibles du site, avec ou sans instrument selon son materiel. */
+async function nearEvents(ctx, from, until, out, pause) {
+    const options = { faint: ctx.instruments.length > 0, comfort: ctx.minAlt, pause };
+    for (const one of await closeApproaches(ctx.observer, from, until, options)) {
+        // Une occultation s'annonce a l'heure ou il y a quelque chose a voir :
+        // la disparition de la planete, sinon sa reapparition.
+        const when = one.hidden ? one.hidden.start ?? one.hidden.end ?? one.ms : one.ms;
+        // Elle n'est passee qu'une fois la planete reparue, si cela se voit.
+        const over = one.hidden && one.hidden.end !== null ? one.hidden.end : when;
+        out.push({
+            t: when / 1000, end: over / 1000, cat: 'near', kind: 'near', first: one.a, body: one.b,
+            sep: one.sep, alt: one.alt, az: one.az, dim: one.dim, mag: one.mag, occultation: one.hidden
+        });
+    }
+}
+
 function seasonEvents(A, from, until, out) {
     for (let year = from.getUTCFullYear(); year <= until.getUTCFullYear(); year += 1) {
         const year0 = year;
@@ -809,10 +909,22 @@ function seasonEvents(A, from, until, out) {
 
 function eclipseEvents(data, from, until, out) {
     for (const eclipse of [...data.solar, ...data.lunar]) {
-        if (eclipse.t >= toSec(from) && eclipse.t <= toSec(until)) {
-            out.push({ t: eclipse.t, cat: 'eclipses', kind: 'eclipse', eclipse });
+        // Une eclipse commencee la veille reste annoncee tant qu'elle dure, et
+        // elle n'est "passee" qu'a sa fin.
+        const end = eclipseEnd(eclipse);
+        if (end >= toSec(from) && eclipse.t <= toSec(until)) {
+            out.push({ t: eclipse.t, end, cat: 'eclipses', kind: 'eclipse', eclipse });
         }
     }
+}
+
+/**
+ * Vrai pour une eclipse de la veille au soir qui vient de finir : les
+ * recherches ne sont refaites qu'une fois par jour, elle est donc retiree a
+ * l'affichage.
+ */
+function overSinceYesterday(data, eclipse, nowSec) {
+    return eclipse.t < toSec(data.from) && eclipseEnd(eclipse) < nowSec;
 }
 
 /** Prochain transit de Mercure : horaires, et hauteur du Soleil au site. */
@@ -830,34 +942,69 @@ function mercuryTransit(ctx, from) {
 }
 
 /**
+ * Pause a attendre entre deux etapes d'un long calcul : elle rend la main a la
+ * page quand il l'occupe depuis plus de 30 ms, pour que les clics et le
+ * defilement passent.
+ */
+function pacer() {
+    let last = performance.now();
+    return async () => {
+        if (performance.now() - last > 30) {
+            await new Promise((resolve) => {
+                window.setTimeout(resolve);
+            });
+            last = performance.now();
+        }
+    };
+}
+
+/**
  * Toutes les recherches de la rubrique, faites une fois par lieu et par jour.
- * "ms" garde la duree du calcul, pour le diagnostic.
+ * Rend une promesse, gardee telle quelle : deux affichages rapproches se
+ * partagent le meme calcul.
  */
 function compute(ctx) {
     const now = ctx.now();
     const from = localDayStart(ctx, now);
     const today = dayKey(ctx.partsInZone(now, ctx.tz));
-    const key = [ctx.siteId, ctx.place.lat, ctx.place.lon, ctx.place.alt, ctx.tz, today].join('|');
-    if (cache.has(key)) {
-        return cache.get(key);
+    const key = [
+        ctx.siteId, ctx.place.lat, ctx.place.lon, ctx.place.alt, ctx.tz, today, ctx.instruments.length > 0, ctx.minAlt
+    ].join('|');
+    if (!cache.has(key)) {
+        // Un seul jour et quelques lieux suffisent : le reste est oublie.
+        if (cache.size >= 8) {
+            cache.clear();
+        }
+        const search = searchAll(ctx, key, from);
+        cache.set(key, search);
+        // Un echec n'est pas retenu : le prochain affichage recommence.
+        search.catch(() => cache.delete(key));
     }
+    return cache.get(key);
+}
+
+/** Les recherches elles-memes. "ms" garde leur duree, pour le diagnostic. */
+async function searchAll(ctx, key, from) {
     const started = performance.now();
+    const pause = pacer();
     const A = ctx.Astronomy;
     const until = new Date(from.getTime() + WINDOW_DAYS * DAY_MS);
     const data = { key, from, until, solar: [], lunar: [], events: [], transit: null, showers: null, ms: 0 };
     data.solar = solarEclipses(ctx, from);
+    await pause();
     data.lunar = lunarEclipses(ctx, from);
+    await pause();
     moonEvents(A, from, until, data.events);
+    await pause();
     planetEvents(A, from, until, data.events);
+    await pause();
+    await nearEvents(ctx, from, until, data.events, pause);
+    await pause();
     seasonEvents(A, from, until, data.events);
     eclipseEvents(data, from, until, data.events);
+    await pause();
     data.transit = mercuryTransit(ctx, from);
     data.ms = Math.round(performance.now() - started);
-    // Un seul jour et quelques lieux suffisent : le reste est oublie.
-    if (cache.size >= 8) {
-        cache.clear();
-    }
-    cache.set(key, data);
     return data;
 }
 
@@ -974,6 +1121,7 @@ async function computeShowers(ctx, data) {
         return null;
     }
     const started = performance.now();
+    const pause = pacer();
     const A = ctx.Astronomy;
     const out = [];
     const year = data.from.getUTCFullYear();
@@ -981,6 +1129,7 @@ async function computeShowers(ctx, data) {
         if (typeof shower.sol !== 'number') {
             continue;
         }
+        await pause();
         for (const y of [year - 1, year, year + 1]) {
             const peak = showerPeak(A, shower.sol, y);
             if (!peak || peak < data.from || peak > data.until) {
@@ -1045,6 +1194,11 @@ function icon(ctx, name) {
         case 'planets':
             add(s('circle', { cx: 10, cy: 10, r: 4.5, class: 'ag-fill' }));
             add(s('ellipse', { cx: 10, cy: 10, rx: 8.5, ry: 2.6, class: 'ag-stroke', transform: 'rotate(-20 10 10)' }));
+            break;
+        case 'near':
+            // Un croissant, et une planete toute proche.
+            add(s('path', { d: 'M9.5 3.2A7 7 0 1 0 14.8 14.2A6 6 0 0 1 9.5 3.2Z', class: 'ag-fill' }));
+            add(s('circle', { cx: 15.8, cy: 7.2, r: 2, class: 'ag-fill' }));
             break;
         case 'seasons':
             add(s('circle', { cx: 10, cy: 10, r: 3.4, class: 'ag-fill' }));
@@ -1154,7 +1308,7 @@ function legendItem(ctx, cls, key) {
 }
 
 /** Tableau des etapes : libelle, heure du site, hauteur de l'astre. */
-function stepsTable(ctx, rows) {
+function stepsTable(ctx, rows, peak) {
     const { h, t, fmt, tz } = ctx;
     return h('div', { class: 'table-wrap' },
         h('table', { class: 'data ag-steps' },
@@ -1164,7 +1318,7 @@ function stepsTable(ctx, rows) {
                 h('th', { scope: 'col' }, t('ag.colAlt')))),
             h('tbody', null, rows.filter(Boolean).map((row) => h('tr', { class: row.step.alt > 0 ? null : 'is-dim' },
                 h('th', { scope: 'row' }, t(row.label)),
-                h('td', null, fmt.time(row.step.t, tz)),
+                h('td', null, row.step.t < peak && fmt.date(row.step.t, tz) !== fmt.date(peak, tz) ? fmt.dateTime(fmt.minute(row.step.t), tz) : fmt.time(fmt.minute(row.step.t), tz)),
                 h('td', null, row.step.alt > 0 ? fmt.deg(row.step.alt) : t(row.below)))))));
 }
 
@@ -1190,10 +1344,10 @@ function solarFiche(ctx, eclipse) {
     const setInside = eclipse.set !== null && eclipse.set > eclipse.begin.t && eclipse.set < eclipse.end.t;
     const riseInside = eclipse.rise !== null && eclipse.rise > eclipse.begin.t && eclipse.rise < eclipse.end.t;
     if (setInside) {
-        notes.push(t('ag.sunsetDuring', { time: fmt.time(eclipse.set, tz) }));
+        notes.push(t('ag.sunsetDuring', { time: fmt.time(fmt.minute(eclipse.set), tz) }));
     }
     if (riseInside) {
-        notes.push(t('ag.sunriseDuring', { time: fmt.time(eclipse.rise, tz) }));
+        notes.push(t('ag.sunriseDuring', { time: fmt.time(fmt.minute(eclipse.rise), tz) }));
     }
     // Maximum sous l'horizon : le grand nombre est ce qui se voit du site, au
     // lever ou au coucher du Soleil ; le maximum theorique passe en note.
@@ -1201,19 +1355,23 @@ function solarFiche(ctx, eclipse) {
     const edge = how === 'max' ? null : t(how === 'sunset' ? 'ag.atSunset' : 'ag.atSunrise');
     if (edge) {
         notes.push(t('ag.maxHiddenSun', {
-            pct: fmt.percent(eclipse.obscuration * 100), time: fmt.time(eclipse.peak.t, tz)
+            pct: fmt.percent(eclipse.obscuration * 100), time: fmt.time(fmt.minute(eclipse.peak.t), tz)
         }));
     }
     const caption = edge
-        ? t(`ag.disc.${how}`, { time: fmt.time(eclipse.shown.t, tz) })
+        ? t(`ag.disc.${how}`, { time: fmt.time(fmt.minute(eclipse.shown.t), tz) })
         : t('ag.discMax');
     const shownPct = fmt.percent(eclipse.shown.obscuration * 100);
+    // Nom de la copie agrandie et de sa fenetre : le type et la date.
+    const named = `${t(`ag.solar.${eclipse.kind}`)}, ${fmt.date(eclipse.t, tz)}`;
 
     return h('article', { class: 'card ag-fiche', id: eclipse.id, tabindex: '-1' },
         h('h3', { class: 'ag-fiche-title' }, icon(ctx, 'eclipses'), t(`ag.solar.${eclipse.kind}`)),
         h('p', { class: 'ag-fiche-date' }, fmt.date(eclipse.t, tz)),
         h('figure', { class: 'ag-figure' },
-            solarDisc(ctx, eclipse),
+            zoomable(solarDisc(ctx, eclipse), `ag-disc-${eclipse.id}`, {
+                label: named, title: named, note: caption, cls: 'ag-disc-zoom'
+            }),
             h('figcaption', { class: 'note' }, caption),
             h('ul', { class: 'legend ag-legend' },
                 legendItem(ctx, 'ag-sun', 'ag.legSun'), legendItem(ctx, 'ag-newmoon', 'ag.legNewMoon'))),
@@ -1227,7 +1385,7 @@ function solarFiche(ctx, eclipse) {
             row('ag.max', eclipse.peak),
             row(central[1], eclipse.totalEnd),
             row('ag.end', eclipse.end)
-        ]),
+        ], eclipse.peak.t),
         notes.map((text) => h('p', { class: 'note' }, text)),
         h('p', { class: 'ag-warning' }, warningIcon(ctx), t('ag.safety')));
 }
@@ -1274,10 +1432,10 @@ function lunarFiche(ctx, eclipse) {
     }
     const inside = (time) => time !== null && time > eclipse.pen.start.t && time < eclipse.pen.end.t;
     if (inside(eclipse.set)) {
-        notes.push(t('ag.moonsetDuring', { time: fmt.time(eclipse.set, tz) }));
+        notes.push(t('ag.moonsetDuring', { time: fmt.time(fmt.minute(eclipse.set), tz) }));
     }
     if (inside(eclipse.rise)) {
-        notes.push(t('ag.moonriseDuring', { time: fmt.time(eclipse.rise, tz) }));
+        notes.push(t('ag.moonriseDuring', { time: fmt.time(fmt.minute(eclipse.rise), tz) }));
     }
     // Maximum sous l'horizon : meme principe que pour le Soleil. Si le
     // passage dans l'ombre echappe entierement au site, aucun grand nombre.
@@ -1288,15 +1446,15 @@ function lunarFiche(ctx, eclipse) {
     const maxPct = fmt.percent(eclipse.obscuration * 100);
     if (edge) {
         if (!umbral) {
-            notes.push(t('ag.maxHiddenPenumbra', { time: fmt.time(eclipse.peak.t, tz) }));
+            notes.push(t('ag.maxHiddenPenumbra', { time: fmt.time(fmt.minute(eclipse.peak.t), tz) }));
         } else if (umbraSeen) {
-            notes.push(t('ag.maxHiddenMoon', { pct: maxPct, time: fmt.time(eclipse.peak.t, tz) }));
+            notes.push(t('ag.maxHiddenMoon', { pct: maxPct, time: fmt.time(fmt.minute(eclipse.peak.t), tz) }));
         } else {
             notes.push(t('ag.umbraHidden', { pct: maxPct }));
         }
     }
     const caption = edge
-        ? t(`ag.disc.${how}`, { time: fmt.time(eclipse.shown.t, tz) })
+        ? t(`ag.disc.${how}`, { time: fmt.time(fmt.minute(eclipse.shown.t), tz) })
         : t('ag.discMax');
     let headline = null;
     if (umbral && !edge) {
@@ -1308,12 +1466,16 @@ function lunarFiche(ctx, eclipse) {
             t('ag.obscMoonEdge', { when: edge })
         ];
     }
+    // Nom de la copie agrandie et de sa fenetre : le type et la date.
+    const named = `${t(`ag.lunar.${eclipse.kind}`)}, ${fmt.date(eclipse.t, tz)}`;
 
     return h('article', { class: 'card ag-fiche', id: eclipse.id, tabindex: '-1' },
         h('h3', { class: 'ag-fiche-title' }, icon(ctx, 'eclipses'), t(`ag.lunar.${eclipse.kind}`)),
         h('p', { class: 'ag-fiche-date' }, fmt.date(eclipse.t, tz)),
         h('figure', { class: 'ag-figure' },
-            lunarDisc(ctx, eclipse),
+            zoomable(lunarDisc(ctx, eclipse), `ag-disc-${eclipse.id}`, {
+                label: named, title: named, note: caption, cls: 'ag-disc-zoom'
+            }),
             h('figcaption', { class: 'note' }, caption),
             h('ul', { class: 'legend ag-legend' },
                 legendItem(ctx, 'ag-moon', 'ag.legMoon'),
@@ -1328,20 +1490,36 @@ function lunarFiche(ctx, eclipse) {
             row('ag.totalEnd', eclipse.tot && eclipse.tot.end),
             row('ag.parEnd', eclipse.par && eclipse.par.end),
             row('ag.penEnd', eclipse.pen.end)
-        ]),
+        ], eclipse.peak.t),
         notes.map((text) => h('p', { class: 'note' }, text)));
 }
 
+// Position de la frise des eclipses, gardee d'un affichage a l'autre comme celle
+// des nuits (js/tab-tonight.js). Elle repart du debut quand le site change.
+const stripMemo = { site: null, left: 0 };
+
 function eclipsesCard(ctx, data) {
     const { h, t } = ctx;
-    const all = [...data.solar, ...data.lunar].sort((a, b) => a.t - b.t);
+    const all = [...data.solar, ...data.lunar]
+        .filter((eclipse) => !overSinceYesterday(data, eclipse, ctx.nowSec()))
+        .sort((a, b) => a.t - b.t);
     if (all.length === 0) {
         return ctx.card(t('ag.eclipses'), ctx.empty(t('ag.noEclipse')));
     }
-    return ctx.card(t('ag.eclipses'),
-        h('p', { class: 'note ag-hint' }, t('ag.eclipsesHint')),
-        h('div', { class: 'strip ag-strip', tabindex: '0', role: 'group', 'aria-label': t('ag.eclipses') },
-            all.map((eclipse) => (eclipse.type === 'solar' ? solarFiche(ctx, eclipse) : lunarFiche(ctx, eclipse)))));
+    if (stripMemo.site !== ctx.siteId) {
+        stripMemo.site = ctx.siteId;
+        stripMemo.left = 0;
+    }
+    const left = stripMemo.left;
+    const strip = h('div', { class: 'strip ag-strip', tabindex: '0', role: 'group', 'aria-label': t('ag.eclipses') },
+        all.map((eclipse) => (eclipse.type === 'solar' ? solarFiche(ctx, eclipse) : lunarFiche(ctx, eclipse))));
+    strip.addEventListener('scroll', () => {
+        stripMemo.left = strip.scrollLeft;
+    }, { passive: true });
+    if (left > 0) {
+        window.requestAnimationFrame(() => strip.scrollTo({ left, behavior: 'instant' }));
+    }
+    return ctx.card(t('ag.eclipses'), h('p', { class: 'note ag-hint' }, t('ag.eclipsesHint')), strip);
 }
 
 // --- Lignes de l'agenda ----------------------------------------------------------------
@@ -1360,6 +1538,52 @@ function dateFormat(ctx, zone, options) {
 function moonHindrance(ctx, fraction) {
     const level = fraction < 0.25 ? 'low' : (fraction < 0.6 ? 'mid' : 'high');
     return ctx.t(`ag.showerMoon.${level}`, { pct: ctx.fmt.percent(fraction * 100) });
+}
+
+/** Noms des instruments du site qui montrent les deux astres a la fois : champ assez large, et le plus faible a leur portee. */
+function fittingInstruments(ctx, event) {
+    const { sky, observing } = ctx;
+    const pupil = typeof observing.eye_pupil === 'number' ? observing.eye_pupil : 7;
+    const eye = sky.nakedEyeLimit(typeof observing.sqm === 'number' ? observing.sqm : null, pupil);
+    const field = (one) => {
+        if (one.kind === 'camera') {
+            return Array.isArray(one.fov_arcmin) ? Math.min(...one.fov_arcmin) / 60 : 0;
+        }
+        return typeof one.fov === 'number' ? one.fov : 0;
+    };
+    // Une demi-largeur de Lune de chaque cote : l'ecart separe les centres.
+    return ctx.instruments.filter((one) => field(one) >= event.sep + MOON_WIDTH && sky.reachOf(one, eye, pupil) >= event.mag)
+        .map((one) => one.name);
+}
+
+/** Textes d'un rapprochement, ou de l'occultation d'une planete par la Lune. */
+function describeNear(ctx, event, planet, of) {
+    const { t, fmt, tz } = ctx;
+    const faint = event.mag > BRIGHT_MAG ? t('ag.nearGear', { planet: t(`planet.${event.dim}`), mag: fmt.mag(event.mag) }) : null;
+    if (event.occultation) {
+        const { start, end } = event.occultation;
+        const time = (ms) => (ms === null ? null : fmt.time(ms / 1000, tz));
+        const key = start !== null && end !== null ? 'Both' : (start !== null ? 'Start' : (end !== null ? 'End' : 'None'));
+        return {
+            label: t('ag.occult', { planet }),
+            details: [t(`ag.occult${key}`, { start: time(start), end: time(end) }), faint].filter(Boolean)
+        };
+    }
+    const widths = event.sep / MOON_WIDTH;
+    const small = widths < 1.95;
+    const list = fittingInstruments(ctx, event);
+    const second = [faint || t('ag.nearEye')];
+    if (list.length > 0) {
+        second.push(t('ag.nearFits', { list: list.join(', ') }));
+    }
+    return {
+        label: t('ag.near', { first: event.first === 'Moon' ? t('ag.theMoon') : t(`planet.${event.first}`), planet, of }),
+        details: [
+            `${t(small ? 'ag.nearGapSmall' : 'ag.nearGap', { sep: fmt.deg(event.sep, 1), n: fmt.num(widths, small ? 1 : 0) })} ` +
+                t('ag.nearWhere', { alt: fmt.deg(event.alt), dir: fmt.compass(event.az) }),
+            second.join(' ')
+        ]
+    };
 }
 
 /** Libelle et details d'un evenement, dans la langue courante. */
@@ -1397,6 +1621,8 @@ function describeEvent(ctx, event, formats) {
                 label: t('ag.elongation', { planet, of }),
                 details: [t(event.evening ? 'ag.elongEvening' : 'ag.elongMorning', { angle: fmt.deg(event.angle, 1) })]
             };
+        case 'near':
+            return describeNear(ctx, event, planet, of);
         case 'season': {
             // Dans l'hemisphere sud, les saisons sont inversees.
             const north = { mar: 'spring', jun: 'summer', sep: 'autumn', dec: 'winter' };
@@ -1431,8 +1657,8 @@ function describeEvent(ctx, event, formats) {
             }
             if (event.from && event.to) {
                 first.push(t('ag.showerActive', {
-                    from: formats.shortDay.format(event.from),
-                    to: noDot(formats.shortDay.format(event.to))
+                    from: firstOfMonth(formats.shortDay.format(event.from)),
+                    to: noDot(firstOfMonth(formats.shortDay.format(event.to)))
                 }));
             }
             const second = [];
@@ -1488,8 +1714,8 @@ function capitalize(text) {
 function eventRow(ctx, event, formats, marks) {
     const { h, t, fmt, tz } = ctx;
     const text = describeEvent(ctx, event, formats);
-    const day = dayKey(ctx.partsInZone(event.t, tz));
-    const past = event.t < ctx.nowSec();
+    const day = dayKey(ctx.partsInZone(fmt.minute(event.t), tz));
+    const past = (event.end ?? event.t) < ctx.nowSec();
     let tag = null;
     if (day === marks.today) {
         tag = t(past ? 'ag.past' : 'ag.today');
@@ -1515,8 +1741,8 @@ function eventRow(ctx, event, formats, marks) {
     return h('li', { class: ['ag-ev', past ? 'is-past' : null], data: { cat: event.cat } },
         h('span', { class: 'ag-ev-icon' }, eventIcon(ctx, event)),
         h('span', { class: 'ag-when' },
-            h('span', { class: 'ag-day' }, fmt.day(event.t, tz)),
-            h('span', { class: 'ag-time' }, fmt.time(event.t, tz)),
+            h('span', { class: 'ag-day' }, fmt.day(fmt.minute(event.t), tz)),
+            h('span', { class: 'ag-time' }, fmt.time(fmt.minute(event.t), tz)),
             tag ? h('span', { class: 'ag-tag' }, tag) : null),
         h('span', { class: 'ag-what' },
             h('span', { class: 'ag-label' }, text.label),
@@ -1574,7 +1800,7 @@ function transitLine(ctx, transit) {
         h('p', null,
             h('span', { class: 'ag-label' }, t('ag.transit')),
             h('span', { class: 'ag-detail' }, t('ag.transitWhen', {
-                date: fmt.date(transit.peak, tz), start: fmt.time(transit.start, tz), end: fmt.time(transit.finish, tz)
+                date: fmt.date(transit.peak, tz), start: fmt.time(fmt.minute(transit.start), tz), end: fmt.time(fmt.minute(transit.finish), tz)
             })),
             h('span', { class: 'ag-detail' }, transit.alt > 0
                 ? t('ag.transitVisible', { alt: fmt.deg(transit.alt) })
@@ -1593,17 +1819,22 @@ function agendaCard(ctx, data, showers) {
         today: dayKey(ctx.partsInZone(now, tz)),
         tomorrow: dayKey(ctx.partsInZone(new Date(localDayStart(ctx, now).getTime() + 36 * 3600000), tz))
     };
-    const events = [...data.events, ...showers].sort((a, b) => a.t - b.t);
+    const events = [...data.events, ...showers]
+        .filter((event) => !(event.kind === 'eclipse' && overSinceYesterday(data, event.eclipse, ctx.nowSec())))
+        .sort((a, b) => a.t - b.t);
     const present = new Set(events.map((event) => event.cat));
 
     // Un groupe par mois du calendrier du site.
     const groups = [];
     let current = null;
     for (const event of events) {
-        const parts = ctx.partsInZone(event.t, tz);
+        // Le mois est celui de l'heure affichee, arrondie a la minute.
+        const rounded = ctx.fmt.minute(event.t);
+        const shown = rounded instanceof Date ? rounded : toDate(event.t);
+        const parts = ctx.partsInZone(shown, tz);
         const id = `${parts.year}-${parts.month}`;
         if (!current || current.id !== id) {
-            current = { id, title: capitalize(formats.month.format(toDate(event.t))), rows: [] };
+            current = { id, title: capitalize(formats.month.format(shown)), rows: [] };
             groups.push(current);
         }
         current.rows.push(eventRow(ctx, event, formats, marks));
@@ -1650,7 +1881,7 @@ function agendaCard(ctx, data, showers) {
 
 export async function render(root, ctx) {
     const { h, t } = ctx;
-    const data = compute(ctx);
+    const data = await compute(ctx);
     const showers = await showerEvents(ctx, data);
     // Duree des recherches du premier affichage, utile au diagnostic des lenteurs.
     root.dataset.computeMs = String(data.ms);

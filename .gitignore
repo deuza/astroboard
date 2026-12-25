@@ -1,2 +1,3 @@
-data/
-local/
+# Ce que astro-fetch ecrit quand Apache sert directement un clone du depot :
+# les donnees collectees, dont la position arrondie de vos lieux.
+/data/

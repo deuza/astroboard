@@ -34,8 +34,14 @@ HERE=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd) || exit 2
 SCRIPT=$HERE/../astro-fetch
 EXAMPLE=$HERE/../astro.conf.example
 EXAMPLE_SITE=$HERE/../site.conf.example
+EXAMPLE_CITIES=$HERE/../astro-sites.example
+LEARN_LINKS=$HERE/../tools/learn-links
+LEARN_CATALOG=$HERE/../../catalog/learn.json
 FIX=$HERE/fixtures
 SH=${SH:-sh}
+# Lance par runuser depuis /root, ce script n'aurait pas acces a son dossier de
+# depart, et find s'en plaindrait : tous les chemins sont absolus, on en sort.
+cd / || exit 2
 
 if [ "$(id -u)" -eq 0 ]; then
     printf 'Ces tests se lancent sous un utilisateur ordinaire, par exemple :\n' >&2
@@ -116,7 +122,7 @@ FAILED=0
 
 # Cles de la conf de l'application : setc s'en sert pour choisir le fichier a
 # modifier.
-APP_KEYS_T='WEB_DIR SITES_DIR LANG_DEFAULT SAT_IDS KEY_NASA KEY_N2YO KEY_MF SHOW_LOGOS DEDICATED_TO'
+APP_KEYS_T='WEB_DIR SITES_DIR LANG_DEFAULT SAT_IDS KEY_NASA KEY_N2YO KEY_MF SHOW_APOD DEDICATED_TO'
 
 # --- Outils ------------------------------------------------------------------
 
@@ -193,7 +199,12 @@ nreq() {
     fi
 }
 nreq_is() { [ "$(nreq "$1")" -eq "$2" ]; }
-forget() { rm -f "$STUB/requests.log" "$STUB/logger.log"; }
+# forget : oublie les requetes et le journal. Celui-ci est d'abord recopie : le
+# dernier controle y cherche les cles, toutes les pannes comprises.
+forget() {
+    cat "$STUB/logger.log" >> "$WORK/journal" 2> /dev/null
+    rm -f "$STUB/requests.log" "$STUB/logger.log"
+}
 
 # routes : liste triee des routes demandees, sur une ligne.
 routes() {
@@ -209,8 +220,29 @@ scopes() {
 }
 scopes_are() { [ "$(scopes)" = "$1" ]; }
 
-rule() { printf '%s\n' "$2" > "$STUB/rules/$1"; }
-norules() { rm -f "$STUB/rules"/*; }
+rule() {
+    rm -f "$STUB/rules/.$1"
+    printf '%s\n' "$2" > "$STUB/rules/$1"
+}
+norules() { rm -f "$STUB/rules"/* "$STUB/rules"/.[a-z]*; }
+
+# follows ROUTE 0|1 : toutes les demandes de cette route suivaient (1), ou non
+# (0), les redirections. Il en faut au moins une.
+follows() {
+    awk -F '\t' -v r="$1" -v f="$2" '$1 ~ r { n++; if ($4 != f) { bad = 1 } } END { exit (n == 0 || bad) }' "$STUB/requests.log"
+}
+
+# photos MOTIF : nombre de fichiers de data/ dont le nom correspond au motif.
+photos() { find "$DATA" -maxdepth 1 -name "$1" | wc -l | tr -d ' '; }
+
+# cited_exist FICHIER : toute photo que cite ce JSON est en place.
+cited_exist() {
+    jq -r '(.frames, .photos) | arrays | .[] | .file, .thumb | strings' "$DATA/$1" > "$WORK/cited" || return 1
+    [ -s "$WORK/cited" ] || return 1
+    while IFS= read -r _ce_f; do
+        [ -s "$DATA/$_ce_f" ] || return 1
+    done < "$WORK/cited"
+}
 
 # use_site IDENT FICHIER : designe le site d'essai courant, celui que visent
 # tj, setc, all_exist et none_exist.
@@ -242,9 +274,10 @@ site_add() {
 # fresh : repart d'un environnement vierge : une application et un site
 # d'essai, toutes sources actives, position par defaut (Paris).
 fresh() {
+    forget
     chmod -R u+w "$WORK/web" 2> /dev/null
     rm -rf "$WORK/web" "$STUB" "$WORK/keys" "$SITES"
-    mkdir -p "$DATA" "$WORK/web/local" "$STUB/rules" "$WORK/keys" "$SITES"
+    mkdir -p "$DATA" "$STUB/rules" "$WORK/keys" "$SITES"
     printf '%s\n' "$K_NASA" > "$WORK/keys/nasa.key"
     printf '%s\n' "$K_N2YO" > "$WORK/keys/space.key"
     printf '%s\n' "$K_MF" > "$WORK/keys/meteofrance.key"
@@ -292,6 +325,7 @@ run() {
         STUB_KEY_NASA="$K_NASA" STUB_KEY_N2YO="$K_N2YO" STUB_KEY_MF="$K_MF" \
         ASTRO_NOW="$CLOCK" ASTRO_LOCK_WAIT=1 \
         $SH "$SCRIPT" -c "$CONF" "$@" > "$WORK/out" 2> "$WORK/err" || RC=$?
+    cat "$WORK/out" "$WORK/err" >> "$WORK/journal"
 }
 
 same_file() { cmp -s "$1" "$2"; }
@@ -368,16 +402,30 @@ fresh
 run check
 t "check accepte une conf complete" rc_is 0
 t "check annonce Paris par defaut" out_has 'Paris par defaut'
-t "check compte 1 site et 15 sources actives" out_has '1 site(s), 15 source(s) active(s), 0 eteinte(s)'
+t "check compte 1 site et 18 sources actives" out_has '1 site(s), 18 source(s) active(s), 0 eteinte(s)'
 t "check presente les sources generales, puis le site" scopes_are '[general] [site essai]'
 
 fresh
 examples
 run check
 t "les exemples de conf livres sont valides" rc_is 0
-t "les exemples de conf activent 12 sources et en eteignent 3" out_has '12 source(s) active(s), 3 eteinte(s)'
+t "les exemples de conf activent 15 sources et en eteignent 3" out_has '15 source(s) active(s), 3 eteinte(s)'
 t "les exemples de conf eteignent meteofrance, metar et clouds" \
     test "$(grep -c -E '^source +(meteofrance|metar|clouds) +eteinte' "$WORK/out")" -eq 3
+
+# Les quatre villes d'exemple : l'application marche telle quelle avec elles.
+fresh
+rm -f "$SITES"/*.conf
+cp "$EXAMPLE_CITIES"/*.conf "$SITES/"
+run check
+t "les villes d'exemple sont valides" rc_is 0
+t "villes d'exemple : quatre lieux, 43 sources actives" out_has '4 site(s), 43 source(s) active(s), 5 eteinte(s)'
+run all
+t "villes d'exemple : tout se collecte" rc_is 0
+tg "villes d'exemple : ordre et fuseaux" app.json \
+    '[.sites[] | "\(.id) \(.tz)"] == ["paris Europe/Paris", "washington America/New_York", "brasilia America/Sao_Paulo", "singapore Asia/Singapore"]'
+t "villes d'exemple : un aerodrome chacune" \
+    test "$(cd "$DATA/sites" && jq -r '.id' paris/metar.json washington/metar.json brasilia/metar.json singapore/metar.json | tr '\n' ' ')" = 'LFPO KDCA SBBR WSSS '
 
 fresh
 printf 'SITE_LATT=48.1\n' >> "$SFILE"
@@ -624,32 +672,32 @@ section "Collecte complete"
 fresh
 run -v all
 t "all reussit" rc_is 0
-t "all rafraichit les 15 sources" out_has '^bilan : 15 rafraichie(s), 0 en echec, 0 a jour, 0 eteinte(s)$'
-t "all rend compte de chaque source" test "$(grep -c -E '^[a-z]+ +ok$' "$WORK/out")" -eq 15
+t "all rafraichit les 18 sources" out_has '^bilan : 18 rafraichie(s), 0 en echec, 0 a jour, 0 eteinte(s)$'
+t "all rend compte de chaque source" test "$(grep -c -E '^[a-z]+ +ok$' "$WORK/out")" -eq 18
 t "all traite les sources generales, puis le site" scopes_are '[general] [site essai]'
-t "all emet 23 requetes" nreq_is . 23
+t "all emet 42 requetes" nreq_is . 42
 _missing=''
-for _f in app status kp aurora sun tle neo; do
+for _f in app status kp aurora sun tle neo apod earth mars; do
     jq -e '.schema == 1' "$DATA/$_f.json" > /dev/null 2>&1 || _missing="$_missing $_f"
 done
-t "les 7 fichiers JSON generaux sont presents et valides" test -z "$_missing"
+t "les 10 fichiers JSON generaux sont presents et valides" test -z "$_missing"
 _missing=''
 for _f in site status elevation lights forecast grid air seeing meteofrance metar clouds passes; do
     jq -e '.schema == 1' "$SDATA/$_f.json" > /dev/null 2>&1 || _missing="$_missing $_f"
 done
 t "les 12 fichiers JSON du site sont presents et valides" test -z "$_missing"
-tg "status.json general : 5 sources en etat ok" status.json \
-    '[.sources[] | .state] | length == 5 and unique == ["ok"]'
+tg "status.json general : 8 sources en etat ok" status.json \
+    '[.sources[] | .state] | length == 8 and unique == ["ok"]'
 tj "status.json du site : 10 sources en etat ok" status.json \
     '[.sources[] | .state] | length == 10 and unique == ["ok"]'
 t "aucun dossier de travail ne reste" no_tmp_left
 t "aucune cle dans data/, les sorties ni le journal" \
     secret_free "$DATA" "$WORK/out" "$WORK/err" "$STUB/logger.log"
 
-tg "app.json : un site, 5 modules generaux, satellites, logos" app.json \
+tg "app.json : un site, 8 modules generaux, satellites" app.json \
     '.sites == [{id: "essai", name: "Paris", tz: "Europe/Paris"}] and .fallback == false
-     and (.modules | length == 5 and ([.[]] | unique) == [true]) and .satellites == [25544, 48274]
-     and .logos == [] and .periods.kp == 900 and .version == "1.0.0"'
+     and (.modules | length == 8 and ([.[]] | unique) == [true]) and .satellites == [25544, 48274, 20580]
+     and .periods.kp == 900 and .version == "1.0.0"'
 tg "app.json : langue automatique et pas de dedicace par defaut" app.json '.lang == "auto" and .dedicated_to == null'
 tj "site.json : identifiant, position, fuseau, altitude lue" site.json \
     '.id == "essai" and .site == {name: "Paris", lat: 48.86, lon: 2.35, alt: 50, alt_source: "open-meteo", tz: "Europe/Paris", is_default: true}'
@@ -730,8 +778,8 @@ tj "lights : emprise de la carte" lights.json \
     '.bbox == {lat_min: 48.11, lon_min: 0.83, lat_max: 49.61, lon_max: 3.87} and .file == "lights.jpg" and .width == 800'
 t "lights : image copiee telle quelle" same_file "$SDATA/lights.jpg" "$FIX/lights.jpg"
 
-tj "passes : deux satellites, champs utiles seulement" passes.json \
-    '(.sats | length) == 2 and .sats[0].id == 25544 and (.sats[0].passes | length) == 2
+tj "passes : trois satellites, champs utiles seulement" passes.json \
+    '(.sats | length) == 3 and .sats[0].id == 25544 and (.sats[0].passes | length) == 2
      and .sats[0].passes[0] == {start: 1798000000, start_az: 285, start_el: 12.5, max: 1798000300, max_az: 20, max_el: 45,
                                 end: 1798000600, end_az: 110, end_el: 0.5, visible: 1798000400, duration: 200, mag: -1.5}'
 tj "passes : magnitude 100000 rendue inconnue" passes.json \
@@ -739,23 +787,65 @@ tj "passes : magnitude 100000 rendue inconnue" passes.json \
 t "passes : position arrondie et altitude lue dans l'URL" \
     req_has 'visualpasses/25544/48\.86/2\.35/50/10/60/&apiKey='
 tg "tle : deux lignes de 69 caracteres par satellite" tle.json \
-    '(.sats | length) == 2 and (.sats[0].line1 | startswith("1 25544U") and length == 69)
-     and (.sats[1].line2 | startswith("2 48274") and length == 69)'
+    '(.sats | length) == 3 and (.sats[0].line1 | startswith("1 25544U") and length == 69)
+     and (.sats[1].line2 | startswith("2 48274") and length == 69)
+     and (.sats[2].line2 | startswith("2 20580") and length == 69)'
 tg "neo : 39 objets tries par distance, fenetre de 7 jours" neo.json \
     '(.objects | length) == 39 and .start == "2026-12-23" and .end == "2026-12-29"
      and .objects[0].miss_km <= .objects[1].miss_km and (.objects | all(.[]; .name | test("[()]") | not))'
 t "neo : la cle recopiee par l'API a disparu" not grep -q -e 'api_key' -e 'links' "$DATA/neo.json"
 
+tg "apod : date, titre, nature et page" apod.json \
+    '.date == "2026-12-23" and .title == "Essai d\u0027une image du jour" and .media == "image"
+     and .page == "https://science.nasa.gov/image-article/apod-2026-december-23-essai/"'
+tg "apod : texte sans balise, entites decodees, ni titre ni annonce du lendemain" apod.json \
+    '.text == "Texte d\u0027essai sur une n\u00e9buleuse, \u00e0 3 < 4 ann\u00e9es-lumi\u00e8re & plus.\nGalerie: d\u0027autres images"'
+tg "apod : credit sans son etiquette" apod.json '.credit == "Pr\u00e9nom Nom (Club d\u0027essai)"'
+tg "apod : description de l'image" apod.json '.alt == "Une n\u00e9buleuse rouge au milieu des \u00e9toiles."'
+tg "apod : image demandee a 1600 pixels, nom de fichier code" apod.json \
+    '.image == "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2026/december/Essai%20Jesli%C4%8Dky%2001.jpg?w=1600&h=1600&fit=clip"
+     and .file == "apod.jpg" and .image_fetched == .fetched'
+t "apod : image copiee telle quelle" same_file "$DATA/apod.jpg" "$FIX/sun.jpg"
+
+tg "earth : trois photos dans l'ordre, les entrees inutilisables ecartees" earth.json \
+    '[.frames[] | .id] == ["epic_1b_20261221005515", "epic_1b_20261221114528", "epic_1b_20261221181540"]
+     and [.frames[] | .file] == ["earth-20261221-005027.jpg", "earth-20261221-114039.jpg", "earth-20261221-181051.jpg"]
+     and .image_fetched == .fetched'
+tg "earth : heure, point vise et distance du satellite" earth.json \
+    '.frames[1] == {id: "epic_1b_20261221114528", t: 1797853239, lat: -29.08, lon: 7.9, km: 1500000, file: "earth-20261221-114039.jpg"}'
+t "earth : photo demandee dans le dossier de son jour" req_has 'archive/natural/2026/12/21/jpg/epic_1b_20261221114528\.jpg'
+t "earth : photos copiees telles quelles" same_file "$DATA/earth-20261221-181051.jpg" "$FIX/sun.jpg"
+
+tg "mars : de vraies vues en couleurs, une par direction, la plus recente en tete" mars.json \
+    '[.photos[] | .id] == ["NLF_0100_0000000001_000ECM_HORIZON", "ZL0_0100_0000000012_000EBY_ROCHER",
+                           "FLF_0100_0000000007_000ECM_AVANT", "ZR0_0099_0000000014_000EBY_VEILLE"]
+     and [.photos[] | .kind] == ["navcam", "mastcam", "front", "mastcam"]'
+tg "mars : heure, jour martien, credit, fichiers" mars.json \
+    '.photos[1] | .t == 1797964200 and .sol == 100 and .clock == "12:27" and .credit == "NASA/JPL-Caltech/ASU"
+     and .file == "mars-ZL0_0100_0000000012_000EBY_ROCHER.jpg" and .thumb == "mars-ZL0_0100_0000000012_000EBY_ROCHERs.jpg"'
+t "mars : la photo coupee en route a ete demandee, puis ecartee" test "$(nreq '^marsimg$') $(nreq '^marssmall$')" = '5 4'
+t "mars : photos et vignettes en place" cited_exist mars.json
+t "mars : la photo ecartee n'est pas gardee" test "$(photos 'mars-*.jpg')" -eq 8
+t "les flux des services sans cle suivent les redirections" follows '^(apod|epic|marsnav|marsmast|sun|kpobs|metar|forecast)$' 1
+t "les images, non" follows '^(apodimg|epicimg|marsimg|marssmall)$' 0
+t "ni aucune requete qui porte une cle" follows '^(neo|tle-|pass-|mf)' 0
+
 run status
 t "status affiche le tableau des sources" out_has '^SOURCE'
-t "status donne l'etat de chaque source" test "$(grep -c ' ok ' "$WORK/out")" -eq 15
+t "status donne l'etat de chaque source" test "$(grep -c ' ok ' "$WORK/out")" -eq 18
 t "status presente les sources generales, puis le site" scopes_are '[general] [site essai]'
 
 # Second passage : le calque et les noms de stations ne sont pas redemandes.
 forget
 run all
-t "second all : calque des cotes et liste des stations repris" nreq_is 'overlay|mfstations' 0
-t "second all : 21 requetes" nreq_is . 21
+t "second all : calque des cotes, liste des stations et images inchangees repris" \
+    nreq_is 'overlay|mfstations|apodimg|epicimg|marsimg|marssmall' 0
+t "second all : 27 requetes" nreq_is . 27
+CLOCK=$((T0 + 60))
+run apod earth
+for _f in apod earth; do
+    tg "$_f : images inchangees, date de copie inchangee" $_f.json ".fetched == $((T0 + 60)) and .image_fetched == $T0"
+done
 
 # =============================================================================
 section "Variantes"
@@ -786,7 +876,7 @@ fresh
 examples
 run -v all
 t "exemples de conf : all reussit" rc_is 0
-t "exemples de conf : 12 sources rafraichies, 3 eteintes" out_has '^bilan : 12 rafraichie(s), 0 en echec, 0 a jour, 3 eteinte(s)$'
+t "exemples de conf : 15 sources rafraichies, 3 eteintes" out_has '^bilan : 15 rafraichie(s), 0 en echec, 0 a jour, 3 eteinte(s)$'
 tj "exemples de conf : modele unique, sources eteintes connues de la page" site.json \
     '.weather.models == ["best_match"] and .modules.metar == false and .modules.clouds == false and .modules.meteofrance == false and .metar == null'
 
@@ -837,9 +927,15 @@ run clouds
 tj "goes-east : image vide, repli sur l'heure precedente" clouds.json '.images[0].time == 1797985200 and .images[1].time == 1797985800'
 t "goes-east : deux essais dates pour la vue infrarouge" nreq_is '^gibs-ir-time$' 2
 forget
+rule gibs-ir-time 'first 5 body blank.jpg'
+run clouds
+tj "goes-east : cinq images vides, remontee de cinquante minutes" clouds.json '.images[0].time == 1797982800 and .images[1].time == 1797985800'
+t "goes-east : la sixieme heure demandee est la bonne" req_has 'gibs-ir-time.*&TIME=2026-12-22T23:40:00Z'
+forget
 rule gibs-ir-time 'body blank.jpg'
 run clouds
 tj "goes-east : toujours vide, repli sur l'image par defaut d'heure inconnue" clouds.json '.images[0].time == null'
+t "goes-east : six essais dates, pas davantage" nreq_is '^gibs-ir-time$' 6
 t "goes-east : image par defaut demandee sans heure" nreq_is '^gibs-ir$' 1
 
 # =============================================================================
@@ -854,7 +950,7 @@ t "position precise : all reussit" rc_is 0
 t "aucune requete ne porte la position precise" not grep -q -E '48\.853|2\.348' "$STUB/requests.log"
 t "les requetes portent la position arrondie a 0,01 degre" req_has 'latitude=48\.85&longitude=2\.35&'
 t "7Timer et N2YO recoivent la meme position arrondie" \
-    test "$(grep -c -E 'lon=2\.35&lat=48\.85&|visualpasses/[0-9]+/48\.85/2\.35/' "$STUB/requests.log")" -eq 3
+    test "$(grep -c -E 'lon=2\.35&lat=48\.85&|visualpasses/[0-9]+/48\.85/2\.35/' "$STUB/requests.log")" -eq 4
 t "aucun fichier de data/ ne contient la position precise" not grep -r -q -E '48\.8534|2\.3488' "$DATA"
 
 fresh
@@ -887,8 +983,8 @@ setc SITE_LAT 48.853412
 setc SITE_LON 2.348897
 setc PUBLIC_ROUND 1
 run all
-t "PUBLIC_ROUND=1 : les six requetes ponctuelles au dixieme de degre" \
-    test "$(grep -c -E 'latitude=48\.9&longitude=2\.3([&[:space:]]|$)|lon=2\.3&lat=48\.9&|visualpasses/[0-9]+/48\.9/2\.3/' "$STUB/requests.log")" -eq 6
+t "PUBLIC_ROUND=1 : les sept requetes ponctuelles au dixieme de degre" \
+    test "$(grep -c -E 'latitude=48\.9&longitude=2\.3([&[:space:]]|$)|lon=2\.3&lat=48\.9&|visualpasses/[0-9]+/48\.9/2\.3/' "$STUB/requests.log")" -eq 7
 t "PUBLIC_ROUND=1 : aucune requete ne porte la position a 2 decimales" \
     not grep -q -E 'latitude=48\.85|longitude=2\.35|lat=48\.85|lon=2\.35|/48\.85/2\.35/' "$STUB/requests.log"
 tj "PUBLIC_ROUND=1 : publication au dixieme de degre" site.json '.site.lat == 48.9 and .site.lon == 2.3'
@@ -1093,8 +1189,208 @@ t "dossier data/ en lecture seule : erreur d'environnement" rc_is 2
 t "le message nomme le dossier" err_has 'non inscriptible'
 chmod 755 "$DATA"
 
+# Image du jour : elle change avec la date, et ne part jamais sans son texte.
+rule apod 'body apod-video.json'
+rule apodimg 'http 503'
+run apod
+t "apod : image du jour injoignable, echec" rc_is 1
+t "apod : le texte de la veille reste en place" same_file "$DATA/apod.json" "$WORK/refg/apod.json"
+t "apod : son image aussi" same_file "$DATA/apod.jpg" "$WORK/refg/apod.jpg"
+rule apodimg 'body wms-error.xml'
+run apod
+tg "apod : une image qui n'en est pas une est refusee" status.json '.sources.apod.msg == "bad_image"'
+rule apodimg 'body tronque.png'
+run apod
+tg "apod : un PNG coupe en route est refuse" status.json '.sources.apod.msg == "bad_image"'
+rm -f "$STUB/rules/apodimg"
+forget
+run apod
+tg "apod : jour de video, image fixe a 1200 pixels, description passe-partout ecartee" apod.json \
+    '.date == "2026-12-24" and .media == "video" and .title == "Essai d\u0027une vid\u00e9o du jour" and .file == "apod.png"
+     and .text == "Un film d\u0027essai." and .credit == "NASA, License: domaine public" and .alt == null
+     and (.image | endswith("/december/Essai_film.PNG?w=1200&h=1200&fit=clip"))'
+t "apod : nouvelle image en place" same_file "$DATA/apod.png" "$FIX/overlay.png"
+t "apod : celle de la veille, d'un autre format, est retiree" g_none apod.jpg
+rm -f "$DATA/apod.png"
+forget
+run apod
+t "apod : image effacee a la main, redemandee" routes_are 'apod apodimg'
+rm -f "$DATA/apod.png"
+rule apodimg 'body point.gif'
+run apod
+t "apod : une image GIF est reconnue" same_file "$DATA/apod.gif" "$FIX/point.gif"
+rm -f "$STUB/rules/apodimg"
+rule apod 'body apod-sans-image.json'
+forget
+run apod
+tg "apod : jour sans image, la vignette passe-partout est ecartee" apod.json \
+    '.date == "2026-12-25" and .media == "video" and .image == null and .file == null and .page == null'
+t "apod : jour sans image, aucune image demandee ni gardee" test "$(nreq '^apodimg$') $(photos 'apod.[jpg]*')" = '0 1'
+tg "apod : un credit sans etiquette est rendu entier" apod.json '.credit == "Apollo 99, NASA; Stereo Image Copyright: Pr\u00e9nom Nom"'
+# Un texte demesure ne tient pas la collecte en haleine.
+awk 'BEGIN { printf "[{\"date\":\"2026-12-26\",\"title\":\"Long\",\"explanation\":\""; for (i = 0; i < 200000; i++) printf "<"; print "\"}]" }' > "$WORK/apod-long.json"
+rule apod "body $WORK/apod-long.json"
+_tl=$(date +%s)
+run apod
+t "apod : un texte de 200 000 signes est coupe, sans attente" test "$(jq -r '.date' "$DATA/apod.json")" = 2026-12-26 -a "$(($(date +%s) - _tl))" -lt 40
+rule apod 'body apod-hostile.json'
+forget
+run apod
+tg "apod : ni balise, ni script, ni caractere interdit" apod.json \
+    '.title == "Titre" and .text == "Avant <script>alert(3)</script> apr\u00e8s" and .media == "other" and .credit == null and .alt == null'
+tg "apod : adresses etrangeres ecartees" apod.json '.page == null and .image == null and .file == null'
+t "apod : aucune demande a une adresse etrangere" routes_are 'apod'
+t "apod : pas d'image, donc pas de fichier d'image" g_none apod.jpg apod.png apod.gif
+cp "$DATA/apod.json" "$WORK/refg/apod.json"
+rule apod 'body empty-array.json'
+run apod
+tg "apod : reponse vide" status.json '.sources.apod.msg == "bad_format"'
+rule apod 'body wms-error.xml'
+run apod
+tg "apod : reponse qui n'est pas du JSON" status.json '.sources.apod.msg == "bad_json"'
+t "apod : fichier precedent intact" same_file "$DATA/apod.json" "$WORK/refg/apod.json"
+norules
+
+# Photos de la Terre : la page ne change de journee qu'une fois la nouvelle en
+# place.
+rule epic 'body epic-court.json'
+rule epicimg 'exit 28'
+run earth
+t "earth : photo injoignable, echec" rc_is 1
+t "earth : la journee precedente reste en place" same_file "$DATA/earth.json" "$WORK/refg/earth.json"
+rule epicimg 'body wms-error.xml'
+run earth
+tg "earth : une photo qui n'en est pas une est refusee" status.json '.sources.earth.msg == "bad_image"'
+rm -f "$STUB/rules/epicimg"
+run earth
+tg "earth : journee suivante, plus courte" earth.json '[.frames[] | .file] == ["earth-20261222-114039.jpg"]'
+t "earth : les photos de la veille restent pour les pages deja ouvertes" test "$(photos 'earth-*.jpg')" -eq 4
+forget
+run earth
+t "earth : elles partent au passage suivant, sans rien redemander" test "$(photos 'earth-*.jpg') $(nreq '^epicimg$')" = '1 0'
+rm -f "$DATA/earth-20261222-114039.jpg"
+forget
+run earth
+t "earth : photo effacee a la main, redemandee" routes_are 'epic epicimg'
+rule epic 'body empty-array.json'
+run earth
+tg "earth : liste vide" status.json '.sources.earth.msg == "empty"'
+rule epic 'body om-elevation.json'
+run earth
+tg "earth : reponse de forme inattendue" status.json '.sources.earth.msg == "bad_format"'
+t "earth : fichier precedent intact" cited_exist earth.json
+
+# Photos de Mars.
+rule marsimg 'http 503'
+rm -f "$DATA/mars-ZL0_0100_0000000012_000EBY_ROCHER.jpg"
+run mars
+t "mars : photo injoignable, echec" rc_is 1
+t "mars : le choix precedent reste en place" same_file "$DATA/mars.json" "$WORK/refg/mars.json"
+rm -f "$STUB/rules/marsimg" "$DATA/mars-NLF_0100_0000000001_000ECM_HORIZONs.jpg"
+forget
+run mars
+t "mars : seules la photo et la vignette effacees sont redemandees" test "$(nreq '^marsimg$') $(nreq '^marssmall$')" = '1 1'
+t "mars : tout est de nouveau en place" cited_exist mars.json
+rule marsmast 'body empty-array.json'
+run mars
+tg "mars : un des deux flux de forme inattendue" status.json '.sources.mars.msg == "bad_format"'
+rule marsmast 'body mars-nav.json'
+run mars
+tg "mars : choix plus court" mars.json '[.photos[] | .kind] == ["navcam", "front"]'
+run mars
+t "mars : les photos sorties du choix partent au passage suivant" test "$(photos 'mars-*.jpg')" -eq 4
+norules
+
 t "pannes : aucune cle dans data/, les sorties ni le journal" \
     secret_free "$DATA" "$WORK/out" "$WORK/err" "$STUB/logger.log"
+
+# Serie coupee en plein milieu, puis reprise.
+fresh
+rule epicimg 'at 3 exit 28'
+rule marsimg 'at 4 exit 28'
+run earth mars
+t "series : coupees en route, echec" rc_is 1
+t "series : rien n'est annonce a la page" g_none earth.json mars.json
+forget
+run earth mars
+t "series : la suite ne redemande que ce qui manque" test "$(nreq '^epicimg$') $(nreq '^marsimg$') $(nreq '^marssmall$')" = '1 2 2'
+t "series : la Terre au complet" test "$(jq '.frames | length' "$DATA/earth.json")" -eq 3
+t "series : Mars au complet" test "$(jq '.photos | length' "$DATA/mars.json")" -eq 4
+
+# Une photo annoncee mais absente chez la NASA n'arrete pas les autres.
+fresh
+rule epicimg 'at 2 http 404'
+run earth
+t "earth : une photo absente, les autres paraissent" rc_is 0
+tg "earth : seules les photos en place sont annoncees" earth.json '[.frames[] | .id] == ["epic_1b_20261221005515", "epic_1b_20261221181540"]'
+tg "earth : la collecte se dit partielle" status.json '.sources.earth | .state == "ok" and .msg == "partial"'
+forget
+run earth
+t "earth : au passage suivant, elle seule est redemandee" nreq_is '^epicimg$' 1
+tg "earth : la journee est complete" earth.json '(.frames | length) == 3'
+tg "earth : la collecte n'est plus partielle" status.json '.sources.earth.msg == ""'
+rule marsimg 'at 2 http 404'
+rule marssmall 'at 2 http 403'
+run mars
+tg "mars : photo ou vignette absente, les autres paraissent" mars.json \
+    '[.photos[] | .id] == ["ZL0_0100_0000000012_000EBY_ROCHER", "ZR0_0099_0000000014_000EBY_VEILLE"]'
+t "mars : chaque photo annoncee est en place" cited_exist mars.json
+forget
+run mars
+t "mars : les absentes sont redemandees, pas la ratee" test "$(nreq '^marsimg$') $(nreq '^marssmall$')" = '2 2'
+tg "mars : elles reprennent leur rang" mars.json '[.photos[] | .kind] == ["navcam", "mastcam", "front", "mastcam"]'
+tg "mars : la photo ratee est notee" mars.json '.light == ["ZR0_0100_0000000011_000EBY_COUPEE"]'
+
+# Une reponse passagere qui n'est pas une image n'ecarte pas la photo pour de bon.
+fresh
+rule marsimg 'at 2 body wms-error.xml'
+run mars
+tg "mars : une photo illisible manque, sans etre dite ratee" mars.json '(.photos | length) == 3 and (.light | length) == 1'
+run mars
+tg "mars : elle revient au passage suivant" mars.json '(.photos | length) == 4'
+
+# Journee pas encore en ligne, puis longues listes.
+fresh
+rule epic 'body epic-longue.json'
+rule epicimg 'http 404'
+run earth
+tg "earth : aucune photo en ligne, le motif est donne" status.json '.sources.earth | .state == "error" and .msg == "http_404"'
+t "earth : abandon apres trois photos absentes" nreq_is '^epicimg$' 3
+rm -f "$STUB/rules/epicimg"
+run earth
+tg "earth : 24 photos au plus" earth.json '(.frames | length) == 24 and .frames[0].file == "earth-20260621-000000.jpg"'
+rule marsimg 'body clouds.jpg'
+run mars
+tg "mars : que des photos ratees" status.json '.sources.mars.msg == "bad_image"'
+forget
+run mars
+t "mars : que des ratees, elles ne sont pas redemandees" nreq_is '^marsimg$' 0
+rm -f "$STUB/rules/marsimg"
+rule marsnav 'body mars-longue.json'
+rule marsmast 'body mars-longue.json'
+run mars
+tg "mars : six photos au plus, trois par camera et par jour" mars.json '[.photos[] | "\(.sol) \(.kind)"] == ["200 navcam", "200 navcam", "200 navcam", "199 navcam", "199 navcam", "199 navcam"]'
+norules
+
+# Service lent : une fois son temps ecoule, la serie attend la tentative
+# suivante. Copie du script ou ce temps est nul : une photo par passage.
+fresh
+sed 's/^SERIES_S=.*/SERIES_S=0/' "$SCRIPT" > "$WORK/astro-fetch-presse"
+_script=$SCRIPT
+SCRIPT=$WORK/astro-fetch-presse
+run earth
+tg "service lent : la serie s'arrete, le motif est donne" status.json '.sources.earth | .state == "error" and .msg == "timeout"'
+t "service lent : une photo est deja la, sans etre annoncee" test "$(photos 'earth-*.jpg') $(photos 'earth.json')" = '1 0'
+run earth
+run earth
+t "service lent : la serie s'acheve passage apres passage" test "$(jq '.frames | length' "$DATA/earth.json")" -eq 3
+_i=0
+while [ "$_i" -lt 9 ]; do
+    run mars
+    _i=$((_i + 1))
+done
+t "service lent : une photo ratee en tete de liste n'arrete pas la serie" test "$(jq '.photos | length' "$DATA/mars.json")" -eq 4
+SCRIPT=$_script
 
 # =============================================================================
 section "Sources eteintes"
@@ -1136,15 +1432,18 @@ run passes
 t "altitude de la conf : envoyee a N2YO" req_has 'visualpasses/25544/48\.86/2\.35/120/10/60/'
 
 fresh
-printf 'x\n' > "$WORK/web/local/nasa.png"
-printf 'x\n' > "$WORK/web/local/esa.png"
-printf 'x\n' > "$WORK/web/local/notes.txt"
-printf 'x\n' > "$WORK/web/local/nom bizarre.png"
-run kp
-tg "logos : ignores tant que SHOW_LOGOS vaut 0" app.json '.show_logos == false and .logos == []'
-setc SHOW_LOGOS 1
-run kp
-tg "logos : images de local/ listees, le reste ignore" app.json '.show_logos == true and .logos == ["esa.png", "nasa.png"]'
+run apod
+t "image du jour : en place par defaut" test -s "$DATA/apod.jpg"
+setc SHOW_APOD 0
+forget
+run -v auto
+tg "SHOW_APOD=0 : app.json le sait" app.json '.modules.apod == false'
+tg "SHOW_APOD=0 : motif note" status.json '.sources.apod | .state == "off" and .msg == "disabled"'
+t "SHOW_APOD=0 : texte et image retires" g_none apod.json apod.jpg apod.png apod.gif
+t "SHOW_APOD=0 : plus aucune demande" nreq_is 'apod' 0
+setc SHOW_APOD oui
+run check
+t "SHOW_APOD : autre chose que 0 ou 1 refuse" err_has 'SHOW_APOD doit valoir 0 ou 1'
 
 # =============================================================================
 section "Mode auto : chaque source a sa frequence"
@@ -1153,7 +1452,7 @@ section "Mode auto : chaque source a sa frequence"
 fresh
 run auto
 t "premier passage : rien sur les sorties" silent
-t "premier passage : tout est collecte" nreq_is . 23
+t "premier passage : tout est collecte" nreq_is . 42
 forget
 CLOCK=$((T0 + 300))
 run auto
@@ -1169,23 +1468,24 @@ t "15 minutes : METAR, Kp, aurores, nuages" routes_are 'aurora eum-color eum-ir 
 forget
 CLOCK=$((T0 + 3600))
 run -v auto
-t "1 heure : previsions et Soleil en plus" routes_are \
-    'aurora eum-color eum-ir forecast kpfc kpobs metar mf-99001001 mf-99002001 mf-99003001 sun'
-t "le bilan compte les sources a jour" out_has '^bilan : 7 rafraichie(s), 0 en echec, 8 a jour, 0 eteinte(s)$'
+t "1 heure : previsions, Soleil et image du jour en plus" routes_are \
+    'apod aurora eum-color eum-ir forecast kpfc kpobs metar mf-99001001 mf-99002001 mf-99003001 sun'
+t "le bilan compte les sources a jour" out_has '^bilan : 8 rafraichie(s), 0 en echec, 10 a jour, 0 eteinte(s)$'
 forget
 CLOCK=$((T0 + 10800))
 run auto
-t "3 heures : grille, aerosols et seeing en plus" test "$(routes | tr ' ' '\n' | grep -c -E '^(grid|air|seeing)$')" -eq 3
-t "3 heures : ni passages, ni orbites, ni geocroiseurs, ni lumieres" nreq_is 'pass|tle|neo|lights|elevation' 0
+t "3 heures : grille, aerosols, seeing et Mars en plus" test "$(routes | tr ' ' '\n' | grep -c -E '^(grid|air|seeing|marsnav)$')" -eq 4
+t "3 heures : ni passages, ni orbites, ni geocroiseurs, ni lumieres, ni Terre" nreq_is 'pass|tle|neo|lights|elevation|epic' 0
 forget
 CLOCK=$((T0 + 21600))
 run auto
-t "6 heures : passages des satellites" nreq_is '^pass-' 2
+t "6 heures : passages des satellites" nreq_is '^pass-' 3
+t "6 heures : liste des photos de la Terre" nreq_is '^epic$' 1
 t "6 heures : pas encore les orbites" nreq_is '^tle-' 0
 forget
 CLOCK=$((T0 + 43200))
 run auto
-t "12 heures : orbites" nreq_is '^tle-' 2
+t "12 heures : orbites" nreq_is '^tle-' 3
 forget
 CLOCK=$((T0 + 86400))
 run auto
@@ -1226,7 +1526,7 @@ setc SITE_LAT 43.3
 setc SITE_LON 5.37
 run auto
 t "position modifiee : sources liees au lieu refaites aussitot" routes_are \
-    'air elevation eum-color eum-ir forecast grid lights overlay pass-25544 pass-48274 seeing'
+    'air elevation eum-color eum-ir forecast grid lights overlay pass-20580 pass-25544 pass-48274 seeing'
 tj "position modifiee : site.json suit" site.json '.site.lat == 43.3 and .site.lon == 5.37 and .site.is_default == false'
 tj "position modifiee : nouvelle emprise des nuages" clouds.json '.bbox.lat_min == 38.3 and .bbox.lat_max == 48.3'
 
@@ -1270,16 +1570,16 @@ three_sites
 setc SITE_LABEL Ada
 run check
 t "trois sites : check les presente dans l'ordre" scopes_are '[general] [site essai] [site texas] [site sud]'
-t "trois sites : 31 sources actives, 4 eteintes" out_has '3 site(s), 31 source(s) active(s), 4 eteinte(s)'
+t "trois sites : 34 sources actives, 4 eteintes" out_has '3 site(s), 34 source(s) active(s), 4 eteinte(s)'
 t "trois sites : hors de France, aucune station, et check le dit ainsi" test "$(grep -c -E \
     '^source +meteofrance +eteinte +aucune station Meteo-France pour ce site$' "$WORK/out")" -eq 2
 run -v all
 t "trois sites : all reussit" rc_is 0
 t "trois sites : all les traite dans l'ordre" scopes_are '[general] [site essai] [site texas] [site sud]'
-t "trois sites : bilan d'ensemble" out_has '^bilan : 31 rafraichie(s), 0 en echec, 0 a jour, 4 eteinte(s)$'
-t "trois sites : 45 requetes" nreq_is . 45
+t "trois sites : bilan d'ensemble" out_has '^bilan : 34 rafraichie(s), 0 en echec, 0 a jour, 4 eteinte(s)$'
+t "trois sites : 66 requetes" nreq_is . 66
 t "sources generales : collectees une seule fois" \
-    test "$(nreq '^kpobs$') $(nreq '^aurora$') $(nreq '^sun$') $(nreq '^neo$') $(nreq '^tle-')" = '1 1 1 1 2'
+    test "$(nreq '^kpobs$') $(nreq '^aurora$') $(nreq '^sun$') $(nreq '^neo$') $(nreq '^tle-') $(nreq '^apod') $(nreq '^epic$')" = '1 1 1 1 3 2 1'
 t "sources de site : collectees pour chaque site" \
     test "$(nreq '^forecast$') $(nreq '^seeing$') $(nreq '^pass-25544$') $(nreq '^metar$')" = '3 3 3 2'
 tg "app.json : trois sites dans l'ordre, le texte de bouton du premier ne passe pas aux suivants" app.json \
@@ -1322,7 +1622,7 @@ t "option -s : une seule requete, a la position de ce site" \
 forget
 run -s sud all
 t "option -s avec all : sources generales et ce site" routes_are \
-    'air aurora elevation forecast grid kpfc kpobs lights neo pass-25544 pass-48274 seeing sun tle-25544 tle-48274'
+    'air apod aurora elevation epic forecast grid kpfc kpobs lights marsmast marsnav neo pass-20580 pass-25544 pass-48274 seeing sun tle-20580 tle-25544 tle-48274'
 
 # Une panne chez un site ne touche pas les autres.
 CLOCK=$((T0 + 60))
@@ -1358,7 +1658,7 @@ CLOCK=$((T0 + 300))
 site_add 20-texas.conf 'SITE_NAME="Texas"' 'SITE_LAT=32.8974' 'SITE_LON=-97.022' 'SITE_TZ=America/Chicago'
 run auto
 t "site ajoute : seules ses sources sont collectees" routes_are \
-    'air elevation forecast grid lights pass-25544 pass-48274 seeing'
+    'air elevation forecast grid lights pass-20580 pass-25544 pass-48274 seeing'
 tg "site ajoute : app.json a un site de plus" app.json '[.sites[] | .id] == ["essai", "texas"]'
 forget
 CLOCK=$((T0 + 600))
@@ -1522,24 +1822,15 @@ t "materiel dans la conf de l'application : renvoye au fichier de site, nomme un
 section "Robustesse : cas releves a la relecture"
 # =============================================================================
 
-# Les reponses brutes, dont celle de NeoWs qui recopie la cle, ne passent
-# jamais par data/ : le dossier servi ne contient que des fichiers finis.
-t "reponses brutes : jamais ecrites dans le dossier servi" not grep -q 'TMP/raw' "$SCRIPT"
-
 # Etat impossible a ecrire : aucune requete, au lieu d'une rafale par passage.
-# Root ignore les droits d'ecriture : le controle n'a de sens que sans lui.
 fresh
 run auto
-if [ "$(id -u)" -eq 0 ]; then
-    skip "dossier de site non inscriptible : aucune requete" "lance par root"
-else
-    chmod 555 "$SDATA"
-    CLOCK=$((T0 + 90000))
-    forget
-    run metar
-    t "dossier de site non inscriptible : aucune requete" nreq_is . 0
-    chmod 755 "$SDATA"
-fi
+chmod 555 "$SDATA"
+CLOCK=$((T0 + 90000))
+forget
+run metar
+t "dossier de site non inscriptible : aucune requete" nreq_is . 0
+chmod 755 "$SDATA"
 
 # Horloge qui recule : tout est redemande une fois, puis le rythme reprend.
 fresh
@@ -1670,6 +1961,321 @@ wait "$HOLDER" 2> /dev/null
 HOLDER=''
 run kp
 t "verrou libere : la commande passe" rc_is 0
+
+# =============================================================================
+section "Onglet Apprendre : catalogue et controle des liens"
+# =============================================================================
+
+# Le catalogue livre avec la page : chaque theme et chaque entree ont tout ce
+# que la page attend, et aucun article n'est donne deux fois parmi les termes.
+# Sans le catalogue a cote de setup/, ces controles sont sautes un a un : leur
+# nombre ne change pas.
+if [ -f "$LEARN_CATALOG" ]; then
+    lt() { t "$@"; }
+else
+    lt() { skip "$1" "catalog/learn.json n est pas a cote de setup/"; }
+fi
+lt "apprendre : le catalogue livre est du JSON" jq -e . "$LEARN_CATALOG"
+lt "apprendre : chaque theme a son nom, sa presentation et ses onglets" jq -e '
+    (.sections | length) > 0 and all(.sections[];
+        (.id | type) == "string" and (.kind == "terms" or .kind == "list")
+        and ([.fr, .en, .ifr, .ien] | all(type == "string" and length > 0))
+        and (.tabs | type) == "array" and (.items | length) > 0)' "$LEARN_CATALOG"
+lt "apprendre : les onglets cites existent" jq -e '
+    [.sections[].tabs[]] | unique
+    - ["tonight", "sky", "moon", "planets", "sats", "clouds", "space", "apod", "agenda", "site"] == []' "$LEARN_CATALOG"
+lt "apprendre : chaque entree a ses deux noms et au moins un article" jq -e '
+    all(.portals[], .sections[].items[];
+        ([.fr, .en] | all(type == "string" and length > 0))
+        and ([.wfr, .wen] | map(select(type == "string" and length > 0)) | length) > 0
+        and ((has("gfr") | not) or ((.gfr | length) > 0 and (.gen | length) > 0)))' "$LEARN_CATALOG"
+lt "apprendre : aucun titre ne porte d espace en trop ni de tiret bas" jq -e '
+    [.portals[], .sections[].items[] | .wfr, .wen | strings
+     | select(test("^ | $|  |_|[#<>\\[\\]{}|]"))] == []' "$LEARN_CATALOG"
+lt "apprendre : aucun article en double parmi les termes" jq -e '
+    [.sections[] | select(.kind == "terms") | .items[].wen | strings]
+    | length == (unique | length)' "$LEARN_CATALOG"
+lt "apprendre : les themes ont des identifiants distincts" jq -e '
+    [.sections[].id] | length == (unique | length)' "$LEARN_CATALOG"
+lt "apprendre : la date du controle est une date" jq -e '
+    .checked | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")' "$LEARN_CATALOG"
+
+# runll ARGUMENTS... : lance learn-links avec les doublures de curl et de
+# sleep. Les pauses du script sont notees, pas attendues.
+runll() {
+    RC=0
+    rm -f "$STUB/sleep.log" "$STUB/agents.log"
+    mkdir -p "$WORK/lltmp"
+    # shellcheck disable=SC2086  # $SH peut contenir deux mots, comme "busybox sh"
+    env PATH="$HERE/bin:$PATH" STUB_DIR="$STUB" STUB_FIXTURES="$FIX" TMPDIR="$WORK/lltmp" \
+        STUB_TIME="${LL_TIME:-0.050000}" STUB_RETRY_AFTER="${LL_RETRY:-}" \
+        STUB_RETRY_NAME="${LL_RETRY_NAME:-}" LEARN_CONTACT="${LL_ENV:-}" \
+        $SH "$LEARN_LINKS" "$@" > "$WORK/out" 2> "$WORK/err" || RC=$?
+    cat "$WORK/out" "$WORK/err" >> "$WORK/journal"
+    LL_TIME=''
+    LL_RETRY=''
+    LL_RETRY_NAME=''
+    LL_ENV=''
+}
+LL_TIME=''
+LL_RETRY=''
+LL_RETRY_NAME=''
+LL_ENV=''
+# Certains shells (busybox) preferent leur propre sleep a celui du PATH : les
+# controles sur les pauses sont alors sautes, et l'outil attend pour de bon.
+PAUSES=1
+# shellcheck disable=SC2086
+if [ "$(env PATH="$HERE/bin:$PATH" $SH -c 'command -v sleep' 2> /dev/null)" != "$HERE/bin/sleep" ]; then
+    PAUSES=0
+fi
+# tsleep DESCRIPTION 'N N...' : controle sur les pauses demandees, dans l'ordre.
+tsleep() {
+    if [ "$PAUSES" -eq 1 ]; then
+        t "$1" sleeps_are "$2"
+    else
+        skip "$1" "ce shell n'appelle pas le sleep du PATH"
+    fi
+}
+# no_leftover : l'outil n'a rien laisse dans son dossier temporaire.
+no_leftover() { [ -z "$(ls -A "$WORK/lltmp")" ]; }
+LL_CONTACT=astro@example.org
+# only_wiki : toutes les requetes sont parties vers Wikipedia, et nulle part
+# ailleurs. Il en faut au moins une.
+only_wiki() {
+    awk -F '\t' '{ n++; if ($2 !~ /^https:\/\/(fr|en)\.wikipedia\.org\/w\/api\.php\?/) { bad = 1 } } END { exit (n == 0 || bad) }' "$STUB/requests.log"
+}
+out_is() { [ "$(cat "$WORK/out")" = "$1" ]; }
+agent_is() { [ "$(cut -f 2 "$STUB/agents.log" | sort -u)" = "$1" ]; }
+# sleeps_are 'N N...' : les pauses demandees, dans l'ordre.
+sleeps_are() {
+    _sa=''
+    if [ -f "$STUB/sleep.log" ]; then
+        _sa=$(tr '\n' ' ' < "$STUB/sleep.log")
+    fi
+    [ "${_sa% }" = "$1" ]
+}
+
+fresh
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+t "liens : tout est bon, code 0" rc_is 0
+t "liens : le bilan compte les titres et les requetes" out_is 'bilan : 5 titre(s) en francais, 6 en anglais, 2 requete(s), 0 anomalie(s)'
+t "liens : une requete par langue" routes_are 'wiki-en wiki-fr'
+t "liens : rien ne part ailleurs que vers Wikipedia" only_wiki
+t "liens : les titres partent encodes, apostrophe et accents compris" req_has 'titles=C%C3%A9ph%C3%A9ide%7CLune%20bleue%20%28astrologie%29%7CMasse%20d%27air%20%28astronomie%29%7CParsec%7CPortail%3AAstronomie'
+t "liens : aucune redirection n est suivie" follows wiki 0
+t "liens : l agent donne le projet et le contact" agent_is 'AstroBoard-learn-links-bot/1.0.0 (https://github.com/deuza/astroboard; astro@example.org)'
+tsleep "liens : une seconde de pause entre les deux requetes" '1'
+t "liens : aucun dossier de travail ne reste" no_leftover
+forget
+runll -c https://example.org/moi -n 2 "$FIX/learn-catalog.json"
+t "liens : -n 2 decoupe en paquets de deux titres" nreq_is wiki 6
+t "liens : le bilan compte ces six requetes" out_has '6 requete(s), 0 anomalie(s)$'
+tsleep "liens : une pause avant chaque requete, sauf la premiere" '1 1 1 1 1'
+t "liens : une adresse de site sert aussi de contact" agent_is 'AstroBoard-learn-links-bot/1.0.0 (https://github.com/deuza/astroboard; https://example.org/moi)'
+forget
+LL_TIME=1.204000
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+t "liens : reponse lente, tout passe" rc_is 0
+tsleep "liens : reponse lente, cinq secondes avant la requete suivante" '5'
+forget
+runll -c "$LL_CONTACT" "$FIX/learn-anomalies.json"
+t "liens : sans consigne, le catalogue des anomalies a ses oublis" rc_is 1
+forget
+rule wiki-fr 'body wiki-fr-anomalies.json'
+runll -c "$LL_CONTACT" "$FIX/learn-anomalies.json"
+t "liens : une anomalie donne le code 1" rc_is 1
+t "liens : titre reecrit signale" out_has "^normalise	fr	parsec -> Parsec$"
+t "liens : redirection signalee avec sa cible" out_has "^redirige	fr	Carte stellaire -> Star Wars: Knights of the Old Republic$"
+t "liens : article absent signale" out_has "^absent	fr	Titre qui n${APOS}existe pas du tout xyz$"
+t "liens : titre refuse signale" out_has "^invalide	fr	A\[B$"
+t "liens : page d homonymie signalee" out_has "^homonymie	fr	Lune bleue$"
+t "liens : titre sans reponse signale" out_has "^oublie	fr	C.*ide$"
+t "liens : les titres sains ne sont pas cites" not out_has "	Parsec$\|Masse d"
+t "liens : l anglais, lui, est bon" not out_has "	en	"
+t "liens : le bilan compte six anomalies" out_has '8 titre(s) en francais, 4 en anglais, 2 requete(s), 6 anomalie(s)$'
+norules
+forget
+rule wiki-fr 'once http 429'
+LL_RETRY=7
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+t "liens : un HTTP 429 passager, tout passe" rc_is 0
+tsleep "liens : le script attend le temps demande, puis reprend" '7 1'
+t "liens : la requete refusee est refaite" out_has '3 requete(s), 0 anomalie(s)$'
+norules
+forget
+rule wiki-fr 'once http 429'
+LL_RETRY=7
+LL_RETRY_NAME='Retry-After'
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+tsleep "liens : l en-tete se lit aussi avec des majuscules" '7 1'
+norules
+forget
+rule wiki-fr 'once http 429'
+LL_RETRY='99|7'
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+tsleep "liens : de deux en-tetes Retry-After, le dernier compte" '7 1'
+norules
+forget
+rule wiki-fr 'once http 429'
+LL_RETRY=0
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+t "liens : attente annoncee nulle, tout passe" rc_is 0
+tsleep "liens : attente annoncee nulle, la pause ordinaire est gardee" '1 1'
+norules
+forget
+rule wiki-fr 'once http 429'
+LL_RETRY=08
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+t "liens : attente ecrite avec un zero de tete, tout passe" rc_is 0
+tsleep "liens : attente ecrite avec un zero de tete, huit secondes" '8 1'
+norules
+forget
+rule wiki-fr 'once http 429'
+LL_RETRY=120
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+t "liens : 120 secondes demandees, le script les attend" rc_is 0
+tsleep "liens : 120 secondes demandees, pas une de moins" '120 1'
+norules
+forget
+rule wiki-fr 'http 429'
+LL_RETRY=121
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+t "liens : 121 secondes demandees, code 2" rc_is 2
+t "liens : le message le dit" err_has 'plus de 120 secondes (HTTP 429)'
+norules
+forget
+rule wiki-fr 'http 429'
+LL_RETRY='Fri, 25 Dec 2026 12:00:00 GMT'
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+t "liens : attente donnee par une date, code 2" rc_is 2
+t "liens : le message le dit" err_has 'sans donner un nombre de secondes (HTTP 429)'
+t "liens : le script renonce sans insister" nreq_is wiki 1
+t "liens : meme apres un refus, aucun dossier de travail ne reste" no_leftover
+norules
+forget
+rule wiki-en 'once http 503'
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+t "liens : un HTTP 503 sans delai annonce, tout passe" rc_is 0
+tsleep "liens : cinq secondes d attente par defaut" '1 5'
+norules
+forget
+rule wiki-en 'http 429'
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+t "liens : Wikipedia demande toujours d attendre, code 2" rc_is 2
+t "liens : le message le dit" err_has 'apres 3 essais (HTTP 429)'
+t "liens : trois essais, pas un de plus" nreq_is wiki-en 3
+tsleep "liens : l attente s allonge d un essai a l autre" '1 5 10'
+norules
+forget
+rule wiki-fr 'http 429'
+LL_RETRY=3600
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+t "liens : attente demandee trop longue, code 2" rc_is 2
+t "liens : le message le dit" err_has 'plus de 120 secondes (HTTP 429)'
+t "liens : le script renonce sans insister" nreq_is wiki 1
+norules
+forget
+rule wiki-fr 'http 429'
+LL_RETRY=99999999999999999999
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+t "liens : attente demandee demesuree, code 2 sans debordement" rc_is 2
+t "liens : le message le dit" err_has 'plus de 120 secondes'
+norules
+forget
+rule wiki-fr 'http 500'
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+t "liens : erreur du serveur, code 2" rc_is 2
+t "liens : le message donne le code HTTP" err_has 'HTTP 500'
+t "liens : une erreur du serveur n est pas retentee" nreq_is wiki 1
+norules
+rule wiki-fr 'exit 28'
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+t "liens : delai depasse, code 2" rc_is 2
+t "liens : le message le dit" err_has 'injoignable'
+norules
+rule wiki-fr 'body wiki-erreur.json'
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+t "liens : refus de l API, code 2" rc_is 2
+t "liens : le message donne le motif du refus" err_has 'motif : badvalue)$'
+norules
+printf '{"error":{"code":"bad\\u001b[31m value; rm -rf"}}\n' > "$WORK/tordu.json"
+rule wiki-fr "body $WORK/tordu.json"
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+t "liens : motif de refus hostile, seuls ses lettres, chiffres et tirets sont montres" err_has 'motif : bad31mvaluerm-rf)$'
+norules
+printf '{"batchcomplete":true,"query":{"pages":"rien"}}\n' > "$WORK/tordu.json"
+rule wiki-fr "body $WORK/tordu.json"
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+t "liens : reponse de forme inattendue, code 2" rc_is 2
+t "liens : le message le dit" err_has 'illisible'
+norules
+printf '<html>panne</html>\n' > "$WORK/tordu.json"
+rule wiki-fr "body $WORK/tordu.json"
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+t "liens : reponse qui n est pas du JSON, code 2" rc_is 2
+t "liens : le message le dit" err_has 'illisible'
+norules
+rule wiki-fr 'body wiki-fr-morceau.json'
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json"
+t "liens : reponse en plusieurs morceaux, code 2" rc_is 2
+t "liens : le message le dit" err_has 'incomplete'
+norules
+forget
+runll -c "$LL_CONTACT" "$WORK/absent.json"
+t "liens : catalogue absent, code 2" rc_is 2
+t "liens : catalogue absent, aucune requete" nreq_is . 0
+printf '{"sections": 3}\n' > "$WORK/faux.json"
+runll -c "$LL_CONTACT" "$WORK/faux.json"
+t "liens : catalogue invalide, code 2" rc_is 2
+runll -c "$LL_CONTACT" -n 51 "$FIX/learn-catalog.json"
+t "liens : plus de 50 titres par requete, refuse" rc_is 2
+runll -c "$LL_CONTACT" -n 0 "$FIX/learn-catalog.json"
+t "liens : zero titre par requete, refuse" rc_is 2
+runll -c "$LL_CONTACT" -n 08 "$FIX/learn-catalog.json"
+t "liens : nombre de titres avec un zero de tete, refuse" rc_is 2
+t "liens : le message rappelle les bornes" err_has 'nombre de 1 a 50'
+printf '{"sections": []}\n' > "$WORK/vide.json"
+runll -c "$LL_CONTACT" "$WORK/vide.json"
+t "liens : catalogue sans aucun titre, code 2" rc_is 2
+t "liens : le message le dit" err_has 'sans aucun titre'
+printf '{"sections": [{"items": [{"wfr": "Ligne1\\nLigne2", "wen": "Parsec"}]}]}\n' > "$WORK/saut.json"
+runll -c "$LL_CONTACT" "$WORK/saut.json"
+t "liens : titre avec un saut de ligne, code 2" rc_is 2
+t "liens : le message le dit" err_has 'caractere de controle'
+runll -c "$LL_CONTACT" "$FIX/learn-catalog.json" "$FIX/learn-catalog.json"
+t "liens : deux catalogues, l usage est rappele" err_has '^usage : learn-links -c CONTACT'
+t "liens : deux catalogues, code 2" rc_is 2
+runll "$FIX/learn-catalog.json"
+t "liens : sans contact, refuse" rc_is 2
+t "liens : le message demande un contact" err_has 'moyen de vous joindre'
+runll -c 'moi' "$FIX/learn-catalog.json"
+t "liens : contact qui n est ni un courriel ni un site, refuse" rc_is 2
+runll -c 'a@b.c (x)' "$FIX/learn-catalog.json"
+t "liens : contact avec espace et parentheses, refuse" rc_is 2
+for _bad in 'a@b.c(x)' 'a@b.c;x' 'a@b.c"x' 'a@b.c\x' 'jos\303\251@example.org'; do
+    # shellcheck disable=SC2059  # le motif porte des octets ecrits en octal
+    runll -c "$(printf "$_bad")" "$FIX/learn-catalog.json"
+    t "liens : contact refuse pour un caractere interdit ($(printf '%s' "$_bad" | tr -cd 'a-z@.();"'))" rc_is 2
+done
+t "liens : le message dit ce qu un contact ne peut pas porter" err_has 'ASCII seulement'
+runll -c 'contact@example.org
+ligne' "$FIX/learn-catalog.json"
+t "liens : contact avec un saut de ligne, refuse" rc_is 2
+runll -c "$LL_CONTACT"
+t "liens : sans catalogue, l usage est rappele" err_has '^usage : learn-links -c CONTACT'
+t "liens : tous ces refus sans aucune requete" nreq_is . 0
+LL_ENV=env@example.org
+runll "$FIX/learn-catalog.json"
+t "liens : le contact se donne aussi par LEARN_CONTACT" rc_is 0
+t "liens : il part alors dans l agent" agent_is 'AstroBoard-learn-links-bot/1.0.0 (https://github.com/deuza/astroboard; env@example.org)'
+forget
+jq '.sections[0].items += [.sections[0].items[0], {"fr": "x", "en": "x", "wfr": "", "wen": 12}]' \
+    "$FIX/learn-catalog.json" > "$WORK/double.json"
+runll -c "$LL_CONTACT" "$WORK/double.json"
+t "liens : titres en double ou vides, comptes une fois ou pas du tout" out_is 'bilan : 5 titre(s) en francais, 6 en anglais, 2 requete(s), 0 anomalie(s)'
+
+forget
+t "journal et sorties de tous ces tests : aucune cle" secret_free "$WORK/journal"
 
 # =============================================================================
 
