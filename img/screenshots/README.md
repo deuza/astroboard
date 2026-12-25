@@ -11,6 +11,9 @@ prepared from public orbit data. The picture of the day is the one of November
 The other pictures and the data are credited in
 [CREDITS.md](../../CREDITS.md).
 
+The two pictures of the front page are here too:
+[hero.png](en/hero.png) and [phones.png](en/phones.png).
+
 ## On a computer
 
 ### Tonight

@@ -1,11 +1,11 @@
 // =============================================================================
 // Astro Board - rubrique "Ciel"
 //
-//   - visuel 2 : la carte du ciel entier a l'instant choisi (zenith au centre,
+//   - la carte du ciel entier a l'instant choisi (zenith au centre,
 //     nord en haut, est a gauche comme en levant les yeux) : etoiles,
 //     constellations, planetes, Lune, cibles de l'instrument choisi, cercle de
 //     hauteur minimale, partie visible des passages de satellites
-//   - visuel 3 : la hauteur des astres heure par heure, du coucher au lever
+//   - la hauteur des astres heure par heure, du coucher au lever
 //     du Soleil
 //   - les cibles, instrument par instrument, pour toute la nuit ou pour l'heure
 //     choisie : le materiel vient de la conf du site ; sans aucun instrument,
@@ -25,8 +25,8 @@
 
 /* global Astronomy */
 
-import { expandButton, openLightbox, zoomable } from './lightbox.js?v=1.0.0-12';
-import * as sat from './sat.js?v=1.0.0-12';
+import { expandButton, openLightbox, zoomable } from './lightbox.js?v=1.0.0-13';
+import * as sat from './sat.js?v=1.0.0-13';
 
 export const css = 'css/tab-sky.css';
 
@@ -1344,7 +1344,7 @@ export async function render(root, ctx) {
             instrumentSelect('sk-instrument'));
     }
 
-    // --- Visuel 2 : la carte -------------------------------------------------
+    // --- La carte ------------------------------------------------------------
 
     /** Positions des astres du Systeme solaire a un instant. */
     function bodiesAt(date) {
@@ -1985,7 +1985,7 @@ export async function render(root, ctx) {
         return h('ul', { class: 'legend sk-legend' }, list);
     }
 
-    // --- Visuel 3 : les courbes de hauteur -------------------------------------
+    // --- Les courbes de hauteur ------------------------------------------------
 
     /** Astres a tracer : Lune, planetes a la portee de l'instrument, cibles. */
     function curveItems() {

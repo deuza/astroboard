@@ -1,8 +1,8 @@
 /*!
  * satellite.js 7.2.0 - https://github.com/shashwatak/satellite-js
  * Extrait regroupe avec esbuild 0.28.2 pour le projet Astro Board : twoline2satrec,
- * propagate, gstime, eciToGeodetic, eciToEcf, geodeticToEcf, ecfToLookAngles,
- * degreesLat, degreesLong, sunPos, shadowFraction. Module WASM non embarque.
+ * propagate, gstime, eciToGeodetic, eciToEcf, ecfToLookAngles, degreesLat,
+ * degreesLong, sunPos, shadowFraction. Module WASM non embarque.
  *
  * MIT License
  *

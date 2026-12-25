@@ -75,7 +75,7 @@ side of the Atlantic.
 
 ### Flagstaff
 
-Lowell Observatory, on Mars Hill, about a mile west of the center of
+Lowell Observatory, on Mars Hill, about 1.5 km west of the center of
 Flagstaff, Arizona, United States. A town of 77,000 people that has kept its
 outdoor lighting in check since 1958 and became the first "International
 Dark-Sky City" in 2001: the average sky, the one many observers really have.
@@ -204,7 +204,7 @@ The values that have a source were read on the pages below on December 25,
   city, with no particular source.
 - **Flagstaff**, sky brightness at Lowell Observatory (20.24 mag/arcsec², from
   the Light Pollution Atlas 2024 of David Lorenz), position of that reading and
-  elevation of the observatory (7,250 ft):
+  elevation of the observatory (7,250 ft, or 2,210 m):
   <https://skiesandscopes.com/dark-sky-locations/flagstaff/>. Class 4 of the
   town, and the limits of the classes in mag/arcsec²:
   <https://go-astronomy.com/observatory.php?ID=114>. Population in 2020,

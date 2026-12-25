@@ -43,7 +43,7 @@ export function nowSec() {
 // --- Lecture -----------------------------------------------------------------
 
 /** Lit un fichier JSON du serveur, sans passer par le cache du navigateur. */
-export async function fetchJson(path) {
+async function fetchJson(path) {
     const response = await fetch(path, { cache: 'no-store' });
     if (!response.ok) {
         throw new Error(`${path} : HTTP ${response.status}`);
@@ -169,11 +169,6 @@ export class Store {
             })).then((list) => list.filter(Boolean)));
         }
         return this.cache.get(key);
-    }
-
-    /** Oublie les donnees deja lues : la prochaine demande les relira. */
-    invalidate() {
-        this.cache.clear();
     }
 
     scopeOf(name) {

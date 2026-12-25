@@ -220,9 +220,8 @@ export function firstOfMonth(text) {
 }
 
 /**
- * Composantes d'une date dans un fuseau : { year, month, day, hour, minute,
- * weekday }, weekday allant de 0 (dimanche) a 6. Sert aux regroupements par
- * jour local du site.
+ * Composantes d'une date dans un fuseau : { year, month, day, hour, minute }.
+ * Sert aux regroupements par jour local du site.
  */
 export function partsInZone(when, tz) {
     const date = toDate(when);
@@ -231,14 +230,12 @@ export function partsInZone(when, tz) {
         cache.set(id, new Intl.DateTimeFormat('en-US', {
             timeZone: zoneKnown(tz) ? tz : 'UTC',
             year: 'numeric', month: 'numeric', day: 'numeric',
-            hour: 'numeric', minute: 'numeric', weekday: 'short', hourCycle: 'h23'
+            hour: 'numeric', minute: 'numeric', hourCycle: 'h23'
         }));
     }
     const out = {};
     for (const part of cache.get(id).formatToParts(date)) {
-        if (part.type === 'weekday') {
-            out.weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(part.value);
-        } else if (part.type !== 'literal') {
+        if (part.type !== 'literal') {
             out[part.type] = Number(part.value);
         }
     }
@@ -424,11 +421,6 @@ export const fmt = {
     /** Jour court : "mer. 23 dec." ou "Wed, Dec 23". */
     day(when, tz) {
         return formatDate('day', when, tz, { weekday: 'short', day: 'numeric', month: 'short' });
-    },
-
-    /** Jour de la semaine seul. */
-    weekday(when, tz) {
-        return formatDate('weekday', when, tz, { weekday: 'long' });
     },
 
     /** Date complete avec l'annee. */

@@ -12,7 +12,7 @@ voyez [TECHNICAL.fr.md](TECHNICAL.fr.md). Présentation générale :
 1. [Ce qu'il vous faut](#1-ce-quil-vous-faut)
 2. [Installation pas à pas](#2-installation-pas-à-pas)
 3. [Régler vos lieux](#3-régler-vos-lieux)
-4. [Durcir Apache (facultatif)](#4-durcir-apache-facultatif)
+4. [Durcir le serveur web (facultatif)](#4-durcir-le-serveur-web-facultatif)
 5. [Mise à jour](#5-mise-à-jour)
 6. [Désinstallation](#6-désinstallation)
 
@@ -49,7 +49,7 @@ attendue : si la vôtre diffère, arrêtez-vous et voyez le
 [dépannage](TECHNICAL.fr.md#6-dépannage).
 
 Votre serveur est joignable depuis Internet ? Demandez un mot de passe
-([partie 4](#4-durcir-apache-facultatif)) avant l'étape 2.5.
+([partie 4](#4-durcir-le-serveur-web-facultatif)) avant l'étape 2.5.
 
 ### 2.1 Cloner le dépôt
 
@@ -545,7 +545,7 @@ Trois réglages de `astro.conf` :
   sinon. `fr` ou `en` imposent la langue. Le bouton de bascule reste
   disponible dans tous les cas, et chaque navigateur retient le choix fait.
 
-## 4. Durcir Apache (facultatif)
+## 4. Durcir le serveur web (facultatif)
 
 La page fonctionne sans cette partie, qui s'adresse aux serveurs joignables
 depuis Internet. Un extrait Apache, `setup/apache-astro.conf.example`, envoie les
@@ -737,11 +737,13 @@ site par défaut, sous Debian, sert lui aussi `/var/www/html`. À la place des
 page son nom d'hôte, les mêmes en-têtes, les mêmes interdictions, le cache et la
 compression. Le nom doit déjà désigner votre serveur dans le DNS.
 
-**Retirez d'abord le site par défaut de nginx.** Les règles du fichier ne valent
-que pour le nom d'hôte de la page. Le site par défaut, lui, sert tout
-`/var/www/html` à qui demande l'adresse du serveur : la page et ses données
-resteraient lisibles par là, sans mot de passe ni en-tête. Si vous avez besoin
-de ce site, installez plutôt la page hors de `/var/www/html`.
+**Retirez d'abord le site par défaut de nginx.** Tant qu'il est là, les règles
+du fichier ne valent que pour le nom d'hôte de la page, et le site par défaut
+sert tout `/var/www/html` à qui demande l'adresse du serveur : la page et ses
+données resteraient lisibles par là, sous `/astro/`, sans mot de passe ni
+en-tête. Une fois ce site retiré, le fichier répond à toutes les demandes, par
+le nom comme par l'adresse, avec les mêmes règles. Si vous avez besoin du site
+par défaut, installez plutôt la page hors de `/var/www/html`.
 
 ```sh
 rm /etc/nginx/sites-enabled/default
@@ -766,9 +768,11 @@ curl -s -o /dev/null -w '%{http_code}\n' http://NOM-D-HOTE/
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1/astro/data/app.json
 ```
 
-Sortie attendue. Le `404` final montre que la page ne se lit plus sous
-l'adresse du serveur ; un `200` voudrait dire que le site par défaut la sert
-encore.
+Sortie attendue. Le `404` final montre que plus rien ne sert `/var/www/html` :
+l'ancien chemin de la page, `/astro/` sous l'adresse du serveur, n'existe plus ;
+un `200` voudrait dire que le site par défaut la sert encore. Sous cette
+adresse, la page répond désormais à la racine, `/`, avec les mêmes en-têtes et,
+plus bas, le même mot de passe.
 
 ```text
 nginx: the configuration file /etc/nginx/nginx.conf syntax is ok

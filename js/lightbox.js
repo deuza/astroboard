@@ -18,8 +18,8 @@
 //   roundButton()   un bouton rond quelconque, au meme dessin que la croix
 // =============================================================================
 
-import { h, s, fill } from './dom.js?v=1.0.0-12';
-import { t } from './i18n.js?v=1.0.0-12';
+import { h, s, fill } from './dom.js?v=1.0.0-13';
+import { t } from './i18n.js?v=1.0.0-13';
 
 let opened = null;
 // Instant de la derniere fermeture d'une fenetre.
@@ -325,7 +325,7 @@ function copyOf(source) {
  *            les "every" millisecondes d'apres model(), et garde son dernier
  *            etat quand model() rend null
  */
-export function openCopy(source, {
+function openCopy(source, {
     label, caption = null, opener = null, dark = false, model = null, every = 0, onClose = null
 }) {
     let real = source.getBoundingClientRect();

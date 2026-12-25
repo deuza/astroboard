@@ -2,9 +2,9 @@
 // Astro Board - rubrique "Satellites"
 //
 //   - le prochain passage visible, avec son compte a rebours
-//   - visuel 7 : les passages visibles des dix prochains jours, d'abord en
+//   - les passages visibles des dix prochains jours, d'abord en
 //     frise (une ligne par jour, matin et soir), puis en detail
-//   - visuel 8 : la carte du monde avec la trace au sol des satellites suivis,
+//   - la carte du monde avec la trace au sol des satellites suivis,
 //     tenue a jour toutes les cinq secondes
 //
 // Le tableau des passages vient de N2YO et n'est jamais recalcule ici. Les
@@ -34,8 +34,8 @@
 // defaut, la page donne les deux directions connues qui l'encadrent.
 // =============================================================================
 
-import { zoomable } from './lightbox.js?v=1.0.0-12';
-import * as sat from './sat.js?v=1.0.0-12';
+import { zoomable } from './lightbox.js?v=1.0.0-13';
+import * as sat from './sat.js?v=1.0.0-13';
 
 export const css = 'css/tab-sats.css';
 
@@ -567,7 +567,7 @@ function nextCard(ctx, feed, list, orbits) {
         track ? h('p', { class: 'note' }, t('sa.plotHelp')) : null);
 }
 
-// --- Visuel 7 : frise des dix jours ----------------------------------------------
+// --- Frise des dix jours ---------------------------------------------------------
 
 /** Cle "annee-mois-jour" d'un instant dans le fuseau du site. */
 function dayKey(ctx, when) {
@@ -732,7 +732,7 @@ function detailsCard(ctx, feed, list, orbits) {
         h('p', { class: 'note' }, t('sa.passNote')));
 }
 
-// --- Visuel 8 : carte du monde ---------------------------------------------------
+// --- Carte du monde --------------------------------------------------------------
 // Projection equirectangulaire : un degre vaut une unite du dessin. Les terres
 // sont dessinees une fois ; toutes les cinq secondes, seuls les traces, les
 // cercles de visibilite, la zone de nuit, les reperes et les valeurs changent.

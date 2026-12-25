@@ -208,7 +208,7 @@ Les valeurs qui ont une source ont été lues sur les pages ci-dessous le
   ville, sans source particulière.
 - **Flagstaff**, fond de ciel à l'observatoire Lowell (20,24 mag/arcsec²,
   d'après le Light Pollution Atlas 2024 de David Lorenz), position de cette
-  lecture et altitude de l'observatoire (7 250 pieds) :
+  lecture et altitude de l'observatoire (7 250 pieds, soit 2 210 m) :
   <https://skiesandscopes.com/dark-sky-locations/flagstaff/>. Classe 4 de la
   ville, et limites des classes en mag/arcsec² :
   <https://go-astronomy.com/observatory.php?ID=114>. Population en 2020,

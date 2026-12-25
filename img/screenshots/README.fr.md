@@ -12,6 +12,9 @@ A. Pagan (STScI).
 Les autres images et les données sont créditées dans
 [CREDITS.md](../../CREDITS.md).
 
+Les deux images de la page d'accueil sont ici aussi :
+[hero.png](fr/hero.png) et [phones.png](fr/phones.png).
+
 ## Sur ordinateur
 
 ### Ce soir

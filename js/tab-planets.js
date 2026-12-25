@@ -5,9 +5,9 @@
 //     coucher, constellation, elongation, et un verdict pour cette nuit
 //   - les planetes a la meme echelle, avec leur taille apparente et leur phase
 //   - Mars : sa taille au fil des mois, sa boucle parmi les etoiles, sa saison
-//   - visuel 5 : Jupiter et ses quatre lunes, puis l'ouverture des anneaux de
+//   - Jupiter et ses quatre lunes, puis l'ouverture des anneaux de
 //     Saturne
-//   - visuel 6 : le Systeme solaire vu de dessus
+//   - le Systeme solaire vu de dessus
 //   - Jupiter et le Systeme solaire se montrent aussi en 3D (js/orrery.js)
 //
 // Toutes les positions viennent d'Astronomy Engine. Ce module n'ajoute que la
@@ -16,12 +16,12 @@
 
 /* global Astronomy */
 
-import * as mars from './mars.js?v=1.0.0-12';
-import { dateAfter, jupiterSystem, orbitRadius, solarSystem } from './orrery.js?v=1.0.0-12';
-import { roverCard } from './rover.js?v=1.0.0-12';
-import { eased, makeScene } from './scene3d.js?v=1.0.0-12';
-import { firstOfMonth } from './i18n.js?v=1.0.0-12';
-import { zoomable } from './lightbox.js?v=1.0.0-12';
+import * as mars from './mars.js?v=1.0.0-13';
+import { dateAfter, jupiterSystem, orbitRadius, solarSystem } from './orrery.js?v=1.0.0-13';
+import { roverCard } from './rover.js?v=1.0.0-13';
+import { eased, makeScene } from './scene3d.js?v=1.0.0-13';
+import { firstOfMonth } from './i18n.js?v=1.0.0-13';
+import { zoomable } from './lightbox.js?v=1.0.0-13';
 
 export const css = 'css/tab-planets.css';
 
@@ -1356,7 +1356,7 @@ function marsCard(ctx, row, stars, later, constellations) {
         tonightLine(ctx, row));
 }
 
-// --- Visuel 5a : Jupiter et ses lunes ------------------------------------------
+// --- Jupiter et ses lunes ------------------------------------------------------
 
 /**
  * Jupiter et ses lunes sur le plan du ciel, a un instant, en rayons de
@@ -1662,7 +1662,7 @@ function tonightLine(ctx, row) {
         row.verdict.detail ? h('span', { class: 'note' }, row.verdict.detail) : null);
 }
 
-// --- Visuel 5b : anneaux de Saturne --------------------------------------------
+// --- Anneaux de Saturne --------------------------------------------------------
 
 /** Trace d'une couronne elliptique : deux ellipses, remplies en "pair-impair". */
 function ringPath(ctx, cx, cy, outer, inner, ratio) {
@@ -1722,7 +1722,7 @@ function saturnCard(ctx, saturn) {
         tonightLine(ctx, saturn));
 }
 
-// --- Visuel 6 : Systeme solaire vu de dessus -----------------------------------
+// --- Systeme solaire vu de dessus ----------------------------------------------
 
 function systemDrawing(ctx, date, bodies) {
     const { t, s, px, fmt, tz } = ctx;

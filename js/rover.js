@@ -8,7 +8,7 @@
 // Les textes sont dans js/tab-planets.js, les styles dans css/tab-planets.css.
 // =============================================================================
 
-import { openPhotos, photoButton } from './lightbox.js?v=1.0.0-12';
+import { openPhotos, photoButton } from './lightbox.js?v=1.0.0-13';
 
 // Photo choisie, gardee d'un affichage a l'autre.
 let chosen = null;

@@ -5,3 +5,7 @@
 # Les captures d'ecran illustrent la documentation : elles restent dans le
 # depot, mais n'alourdissent pas les archives destinees a un serveur web.
 /img/screenshots export-ignore
+
+# Ce petit fichier guide le lecteur du depot : il n'a pas sa place sur un
+# serveur web.
+/catalog/README.md export-ignore

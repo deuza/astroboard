@@ -1,12 +1,12 @@
 // =============================================================================
 // Astro Board - rubrique "Espace"
 //
-//   - visuel 11 : l'ovale des aurores sur une carte polaire, avec la position
+//   - l'ovale des aurores sur une carte polaire, avec la position
 //     du site
 //   - l'indice Kp, observe puis prevu, par tranches de trois heures
-//   - visuel 12 : les geocroiseurs de la semaine, places a l'echelle des
+//   - les geocroiseurs de la semaine, places a l'echelle des
 //     distances Terre-Lune
-//   - visuel 13 : le Soleil du jour
+//   - le Soleil du jour
 //   - la Terre entiere vue de l'espace, en photos ou en 3D, avec les sites
 //     (js/earth.js)
 //
@@ -16,8 +16,8 @@
 // estimation.
 // =============================================================================
 
-import { earthCard, restEarth } from './earth.js?v=1.0.0-12';
-import { openPhotos, photoButton, zoomable } from './lightbox.js?v=1.0.0-12';
+import { earthCard, restEarth } from './earth.js?v=1.0.0-13';
+import { openPhotos, photoButton, zoomable } from './lightbox.js?v=1.0.0-13';
 
 export const css = 'css/tab-space.css';
 
@@ -257,7 +257,7 @@ function siteMark(ctx, x, y) {
         s('path', { d: 'M0 -9 V-5 M0 5 V9 M-9 0 H-5 M5 0 H9' }));
 }
 
-// --- Visuel 11 : ovale des aurores -----------------------------------------------
+// --- Ovale des aurores -----------------------------------------------------------
 
 /** Cap initial, en degres, du grand cercle allant d'un point a un autre. */
 function bearing(lat1, lon1, lat2, lon2) {
@@ -631,7 +631,7 @@ function kpCard(ctx, feed) {
         h('p', { class: 'note' }, t('sp.kpWhat'))), feed);
 }
 
-// --- Visuel 12 : geocroiseurs ----------------------------------------------------
+// --- Geocroiseurs ----------------------------------------------------------------
 
 function neoSizeClass(object) {
     const known = (value) => typeof value === 'number' && Number.isFinite(value);
@@ -830,7 +830,7 @@ function neoCard(ctx, feed) {
         h('p', { class: 'note' }, t('sp.neoVNote'))), feed);
 }
 
-// --- Visuel 13 : Soleil du jour --------------------------------------------------
+// --- Soleil du jour --------------------------------------------------------------
 
 function sunCard(ctx, feed) {
     const { t, h, card, badge } = ctx;

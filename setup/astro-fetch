@@ -114,8 +114,9 @@
 #     les cles et la position. Ne publiez jamais une telle trace.
 #
 # Dependances
-#   sh POSIX, curl, jq, flock et logger (util-linux), awk, sed, tr, od, wc,
-#   date. Sous Debian : apt install curl jq
+#   sh POSIX, curl, jq, flock et logger (util-linux), awk, sed, et, de
+#   coreutils, tr, od, wc, date, id, mktemp, tail, cksum, cut. Sous Debian :
+#   apt install curl jq
 # =============================================================================
 
 # Les fonctions src_* sont appelees par leur nom construit ("src_$source") :
@@ -375,6 +376,7 @@ msg_text() {
         network) printf 'reseau injoignable' ;;
         tls) printf 'erreur TLS' ;;
         too_big) printf 'reponse trop volumineuse' ;;
+        bad_request) printf 'requete refusee' ;;
         bad_json) printf 'JSON invalide' ;;
         bad_format) printf 'format inattendu' ;;
         bad_image) printf 'image invalide' ;;
@@ -3005,6 +3007,8 @@ cmd_status() {
 # Programme principal
 # -----------------------------------------------------------------------------
 
+# Arguments tels qu'ils ont ete tapes : le refus sous root les redonne en exemple.
+ARGS_TYPED=$*
 while getopts c:s:vhV _opt; do
     case $_opt in
         c)
@@ -3056,7 +3060,7 @@ done
 # Pas de reseau ni d'analyse de reponses sous root : les fichiers de data/
 # appartiennent a l'utilisateur du serveur web.
 if [ "$(id -u)" -eq 0 ]; then
-    die "ne se lance pas sous root. Exemple : runuser -u www-data -- $PROG $*"
+    die "ne se lance pas sous root. Exemple : runuser -u www-data -- $PROG $ARGS_TYPED"
 fi
 
 # Conf de l'application. Celle du chemin par defaut est facultative : sans

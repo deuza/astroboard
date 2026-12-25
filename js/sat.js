@@ -14,7 +14,7 @@
 import {
     twoline2satrec, propagate, gstime, eciToGeodetic, eciToEcf, ecfToLookAngles,
     degreesLat, degreesLong, sunPos, shadowFraction
-} from '../lib/satellite.min.js';
+} from '../lib/satellite.min.js?v=1.0.0-13';
 
 const RAD = Math.PI / 180;
 // Rayon de la Terre a l'equateur.
@@ -214,18 +214,17 @@ export function ceilingFrom(sat, place) {
  * orbite trop ancienne, ou une manoeuvre du satellite depuis sa publication,
  * fait echouer ce controle : mieux vaut alors ne pas dessiner de trajectoire.
  *   pass   un passage de passes.json ({ max, max_el, ... })
- * Rend { ok, delta } ou delta est l'ecart en degres (null si incalculable).
+ * Rend { ok } : vrai si l'ecart ne depasse pas cinq degres.
  */
-export function agrees(sat, place, pass, tolerance) {
+export function agrees(sat, place, pass) {
     if (!pass || typeof pass.max !== 'number' || typeof pass.max_el !== 'number') {
-        return { ok: false, delta: null };
+        return { ok: false };
     }
     const state = stateAt(sat, new Date(pass.max * 1000));
     if (!state) {
-        return { ok: false, delta: null };
+        return { ok: false };
     }
-    const delta = Math.abs(lookFrom(state, place).alt - pass.max_el);
-    return { ok: delta <= (tolerance || 5), delta };
+    return { ok: Math.abs(lookFrom(state, place).alt - pass.max_el) <= 5 };
 }
 
 /**

@@ -10,19 +10,21 @@
 #
 # Installation, sous root :
 #   install -m 644 -o root -g root nginx-astro.conf.example /etc/nginx/conf.d/astro.conf
-#   sed -i 's/astro\.example\.org/VOTRE-NOM/g' /etc/nginx/conf.d/astro.conf
+#   sed -i 's/astro\.example\.org/NOM-D-HOTE/g' /etc/nginx/conf.d/astro.conf
 #   nginx -t                       # doit finir par : test is successful
 #   systemctl reload nginx
 #
 # Le nom d'hote doit deja designer ce serveur dans le DNS. Si votre page n'est
 # pas dans /var/www/html/astro, remplacez ce chemin partout dans ce fichier.
 #
-# ATTENTION : les regles de ce fichier ne valent que pour ce nom d'hote. Le
-# site par defaut de nginx sert tout /var/www/html, donc aussi la page et ses
-# donnees, sans mot de passe ni en-tete, a qui demande l'adresse du serveur.
-# Retirez-le :
+# ATTENTION : tant que le site par defaut de nginx est la, les regles de ce
+# fichier ne valent que pour ce nom d'hote, et le site par defaut sert tout
+# /var/www/html, donc aussi la page et ses donnees, sans mot de passe ni
+# en-tete, a qui demande l'adresse du serveur. Retirez-le :
 #   rm /etc/nginx/sites-enabled/default
-# ou, si vous en avez besoin, installez la page hors de /var/www/html.
+# ou, si vous en avez besoin, installez la page hors de /var/www/html. Une fois
+# ce site retire, ce fichier repond a toutes les demandes, par le nom comme par
+# l'adresse, avec les memes regles.
 # =============================================================================
 
 # Les donnees changent toutes les quelques minutes, et la page, ses scripts,

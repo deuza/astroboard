@@ -15,7 +15,7 @@ below are quoted as the script prints them, with a glossary in
 1. [What you need](#1-what-you-need)
 2. [Step-by-step installation](#2-step-by-step-installation)
 3. [Setting up your sites](#3-setting-up-your-sites)
-4. [Hardening Apache (optional)](#4-hardening-apache-optional)
+4. [Hardening the web server (optional)](#4-hardening-the-web-server-optional)
 5. [Updating](#5-updating)
 6. [Uninstalling](#6-uninstalling)
 
@@ -51,8 +51,8 @@ without any error, and its block disappears from the page. See
 Run every command as root. Each step gives the expected output: if yours
 differs, stop and see [Troubleshooting](TECHNICAL.md#6-troubleshooting).
 
-Is your server reachable from the Internet? Ask for a password
-([part 4](#4-hardening-apache-optional)) before step 2.5.
+Is your server reachable from the Internet? Require a password
+([part 4](#4-hardening-the-web-server-optional)) before step 2.5.
 
 ### 2.1 Clone the repository
 
@@ -564,13 +564,13 @@ Three settings of `astro.conf`:
   `fr` or `en` force the language. The toggle button is always available, and
   each browser remembers the choice made.
 
-## 4. Hardening Apache (optional)
+## 4. Hardening the web server (optional)
 
 The page works without this part, which is meant for servers reachable from the
 Internet. An Apache snippet, `setup/apache-astro.conf.example`, sends the
 security headers (`Content-Security-Policy`, `Permissions-Policy` and a few
 others), forbids directory listings, sets the cache and the compression, and can
-ask for a password. **Until step 4.2 is done, it asks for none**: the page and
+require a password. **Until step 4.2 is done, it requires none**: the page and
 `data/` are served to anyone who can reach the server.
 
 Step 4.4 gives the page a host name of its own and a certificate. With nginx
@@ -600,7 +600,7 @@ harmless):
 Syntax OK
 ```
 
-### 4.2 Ask for a password
+### 4.2 Require a password
 
 Create the account first, `NAME` being the login of your choice. The first
 command asks for the password twice, then answers
@@ -681,8 +681,9 @@ sed -i 's/astro\.example\.org/HOST-NAME/' /etc/apache2/sites-available/astroboar
 ```
 
 These commands print nothing. If your page is not in `/var/www/html/astro`,
-tell both Apache files now. Here for `/var/www/astroboard`, the directory given
-to `WEB_DIR` in `astro.conf`; this command prints nothing either:
+change that path in both Apache files now. Here for `/var/www/astroboard`, the
+directory given to `WEB_DIR` in `astro.conf`; this command prints nothing
+either:
 
 ```sh
 sed -i 's#/var/www/html/astro#/var/www/astroboard#g' /etc/apache2/conf-available/astro.conf /etc/apache2/sites-available/astroboard.conf
@@ -715,7 +716,7 @@ certbot --apache -d HOST-NAME
 It asks a few questions the first time, and prints
 `Congratulations! You have successfully enabled HTTPS on https://HOST-NAME`.
 
-Then do step [4.2](#42-ask-for-a-password), variant B, and check:
+Then do step [4.2](#42-require-a-password), variant B, and check:
 
 ```sh
 apache2ctl configtest && systemctl reload apache2
@@ -752,11 +753,13 @@ single file, `setup/nginx-astro.conf.example`, gives the page its host name, the
 same headers, the same denials, the cache rules and the compression. The name
 must already point to your server in the DNS.
 
-**Remove the default site of nginx first.** The rules of the file only apply to
-the host name of the page. The default site serves all of `/var/www/html` to
-whoever asks for the address of the server: the page and its data would still
-be readable that way, with no password and no header. If you need that site,
-install the page outside `/var/www/html` instead.
+**Remove the default site of nginx first.** As long as it is there, the rules
+of the file only apply to the host name of the page, and the default site
+serves all of `/var/www/html` to whoever asks for the address of the server:
+the page and its data would still be readable that way, under `/astro/`, with
+no password and no header. Once that site is removed, the file answers every
+request, by name or by address, with the same rules. If you need the default
+site, install the page outside `/var/www/html` instead.
 
 ```sh
 rm /etc/nginx/sites-enabled/default
@@ -765,7 +768,8 @@ sed -i 's/astro\.example\.org/HOST-NAME/g' /etc/nginx/conf.d/astro.conf
 ```
 
 These commands print nothing. If your page is not in `/var/www/html/astro`,
-tell the file, and give that same directory to `certbot` further down. Here for
+change that path in the file, and give the same directory to `certbot` further
+down. Here for
 `/var/www/astroboard`; this command prints nothing either:
 
 ```sh
@@ -780,9 +784,11 @@ curl -s -o /dev/null -w '%{http_code}\n' http://HOST-NAME/
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1/astro/data/app.json
 ```
 
-Expected output. The final `404` shows that the page can no longer be read at
-the address of the server; a `200` would mean the default site still serves
-it.
+Expected output. The final `404` shows that nothing serves `/var/www/html` any
+more: the old path of the page, `/astro/` at the address of the server, is
+gone; a `200` would mean the default site still serves it. At that address,
+the page now answers at the root, `/`, with the same headers and, further
+down, the same password.
 
 ```text
 nginx: the configuration file /etc/nginx/nginx.conf syntax is ok

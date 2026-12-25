@@ -7,7 +7,7 @@
 #
 # Installation, sous root :
 #   install -m 644 -o root -g root apache-vhost.conf.example /etc/apache2/sites-available/astroboard.conf
-#   sed -i 's/astro\.example\.org/VOTRE-NOM/' /etc/apache2/sites-available/astroboard.conf
+#   sed -i 's/astro\.example\.org/NOM-D-HOTE/' /etc/apache2/sites-available/astroboard.conf
 #   a2ensite astroboard
 #   apache2ctl configtest          # doit repondre : Syntax OK
 #   systemctl reload apache2

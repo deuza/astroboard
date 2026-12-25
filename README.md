@@ -39,7 +39,7 @@ Version française : [README.fr.md](README.fr.md).
 - **APOD**: NASA's astronomy picture of the day.
 - **Calendar**: eclipses, meteor showers, close approaches of the planets.
 - **Location**: light pollution, equipment, and the state of every data source.
-- **Learn**: about a thousand words of the sky and of space, from the parsec
+- **Learn**: about a thousand astronomy and space terms, from the parsec
   to the Apollo missions, each with its Wikipedia article, in English and in
   French.
 

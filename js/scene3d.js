@@ -17,9 +17,9 @@
 // (option "beat").
 // =============================================================================
 
-import { h } from './dom.js?v=1.0.0-12';
-import { t } from './i18n.js?v=1.0.0-12';
-import { expandButton, openLightbox, roundButton } from './lightbox.js?v=1.0.0-12';
+import { h } from './dom.js?v=1.0.0-13';
+import { t } from './i18n.js?v=1.0.0-13';
+import { expandButton, openLightbox, roundButton } from './lightbox.js?v=1.0.0-13';
 
 const RAD = Math.PI / 180;
 

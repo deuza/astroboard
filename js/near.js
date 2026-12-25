@@ -14,7 +14,7 @@
 
 /* global Astronomy */
 
-import { PLANETS } from './sky.js?v=1.0.0-12';
+import { PLANETS } from './sky.js?v=1.0.0-13';
 
 const HOUR_MS = 3600000;
 const DAY_MS = 86400000;

@@ -14,13 +14,13 @@
 // s'y ajouter : un ciel couvert ne peut pas obtenir une bonne note.
 // =============================================================================
 
-import { sunAltitude, horizontal } from './sky.js?v=1.0.0-12';
+import { sunAltitude, horizontal } from './sky.js?v=1.0.0-13';
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
 
 /** Note d'une heure a partir des valeurs de prevision (unites des fichiers). */
-export function hourScore(v) {
+function hourScore(v) {
     if (!isNum(v.cloud)) {
         return null;
     }
@@ -122,7 +122,7 @@ const FT_TO_M = 0.3048;
  */
 export function airportName(m) {
     const name = typeof m.name === 'string' ? m.name.split(',')[0].replace(/ (Fld|Arpt)$/, '').trim() : '';
-    return name || String(m.id);
+    return name || (m.id === undefined || m.id === null ? '' : String(m.id));
 }
 
 /**

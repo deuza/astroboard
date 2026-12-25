@@ -19,28 +19,28 @@
 
 /* global Astronomy */
 
-// "?v=1.0.0-12" est un jeton de cache, pas la version : index.html et tous les
-// imports de js/ portent le meme, et il change a chaque livraison. Un
+// "?v=1.0.0-13" est un jeton de cache, pas la version : tout ce que charge
+// index.html (feuille de style, icone, scripts, bibliotheques de lib/) et tous
+// les imports de js/ portent le meme, et il change a chaque livraison. Un
 // navigateur qui recharge la page prend ainsi d'un bloc les fichiers de la
-// livraison, au lieu de meler a des modules neufs d'anciens modules gardes en
-// memoire. Les bibliotheques de lib/ s'en passent : elles ne changent pas d'une
-// livraison a l'autre.
-import { h, s, clear, fill, svgRoot, pathFrom, px, keepFocus } from './dom.js?v=1.0.0-12';
+// livraison, au lieu de meler a des modules neufs d'anciens fichiers gardes en
+// memoire.
+import { h, s, clear, fill, svgRoot, pathFrom, px, keepFocus } from './dom.js?v=1.0.0-13';
 import {
     t, fmt, register, has, chooseLang, getLang, setLang, onLangChange,
     storeGet, storeSet, imperial, partsInZone, zoneKnown
-} from './i18n.js?v=1.0.0-12';
-import { closeLightbox } from './lightbox.js?v=1.0.0-12';
-import { Store, initClock, now, nowSec, isStale } from './store.js?v=1.0.0-12';
-import * as sky from './sky.js?v=1.0.0-12';
-import * as quality from './quality.js?v=1.0.0-12';
+} from './i18n.js?v=1.0.0-13';
+import { closeLightbox } from './lightbox.js?v=1.0.0-13';
+import { Store, initClock, now, nowSec, isStale } from './store.js?v=1.0.0-13';
+import * as sky from './sky.js?v=1.0.0-13';
+import * as quality from './quality.js?v=1.0.0-13';
 
 // Version de l'application. Git remplace ce texte par l'etiquette de la version
 // quand il fabrique une archive : "git archive", ou celles que GitHub propose
 // (voyez .gitattributes). Dans un clone, ou tant qu'aucune etiquette n'existe,
 // il n'y a pas de numero : la page n'en invente pas.
 const RELEASE = '$Format:%(describe:tags=true)$';
-export const VERSION = RELEASE.startsWith('$') ? '' : RELEASE.replace(/^v/, '');
+const VERSION = RELEASE.startsWith('$') ? '' : RELEASE.replace(/^v/, '');
 
 // Jeton de cache recu d'index.html : il sert aux fichiers charges plus tard.
 const ASSETS = encodeURIComponent(new URL(import.meta.url).searchParams.get('v') || '0');
@@ -325,7 +325,7 @@ function makeContext(renderId) {
         places: () => store.places(),
         outLink,
         /** Nom d'usage d'un satellite : "ISS" plutot que "SPACE STATION". */
-        satName: (id, name) => SAT_NAMES[Number(id)] || name || String(id),
+        satName: (id, name) => SAT_NAMES[Number(id)] || name || (id === undefined || id === null ? '' : String(id)),
         /** Lance fn toutes les ms millisecondes jusqu'au prochain affichage. */
         every(ms, fn) {
             // Un affichage deja remplace par un autre ne lance plus rien.
@@ -352,8 +352,7 @@ function makeContext(renderId) {
             }
             return state.nights;
         },
-        rerender: () => renderTab(),
-        openTab: (id) => openTab(id)
+        rerender: () => renderTab()
     };
 }
 

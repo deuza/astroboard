@@ -25,7 +25,6 @@
     --fair: #e8b84f;
     --poor: #ef6f6c;
     --unknown: #8793a8;
-    --sky-day: #3b6ea8;
     --sky-civil: #2a4a7a;
     --sky-naut: #1b2f55;
     --sky-astro: #111d38;
@@ -56,7 +55,6 @@ html.night {
     --fair: #e00000;
     --poor: #cc0000;
     --unknown: #a00000;
-    --sky-day: #520000;
     --sky-civil: #3a0000;
     --sky-naut: #260000;
     --sky-astro: #150000;

@@ -46,7 +46,7 @@ No version has been released yet: all of the following will make 1.0.0.
   hides a planet.
 - Moon: 35 places on the disk (seas, craters, mountains, landing sites), each
   with a short text. Three buttons show or hide them.
-- A Learn tab: about a thousand words of the sky and of space, in 29 topics.
+- A Learn tab: about a thousand astronomy and space terms, in 29 topics.
   Each links to its Wikipedia article in the language of the page;
   all but the list of the 88 constellations have a line of explanation. A
   search box finds a word; buttons keep the words of one tab.
@@ -65,7 +65,7 @@ No version has been released yet: all of the following will make 1.0.0.
 - Documentation: screenshots of every tab.
 - Printing and Windows high-contrast mode: the page stays readable, with dark
   text on paper and drawings that keep their colors.
-- 3D views: their keys (arrows, + and -, Home) are now told next to the mouse
+- 3D views: their keys (arrows, + and -, Home) are now listed next to the mouse
   and touch gestures.
 - This changelog.
 

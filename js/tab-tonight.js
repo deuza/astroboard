@@ -2,7 +2,7 @@
 // Astro Board - rubrique "Ce soir"
 //
 //   - la nuit en cours ou a venir : deux verdicts, meilleur creneau, horaires
-//   - visuel 1 : la frise defilante des sept prochaines nuits, avec coucher et
+//   - la frise defilante des sept prochaines nuits, avec coucher et
 //     lever du Soleil, crepuscules, note heure par heure, nuages et Lune
 //   - la qualite du ciel du moment : nuages, seeing, transparence, buee, Lune
 //   - les mesures en direct, chacune avec sa station, sa distance et son age
@@ -10,7 +10,7 @@
 // Tout ce qui vient d'une prevision est une estimation, et la page le dit.
 // =============================================================================
 
-import { zoomable } from './lightbox.js?v=1.0.0-12';
+import { zoomable } from './lightbox.js?v=1.0.0-13';
 
 export const css = 'css/tab-tonight.css';
 
@@ -109,10 +109,6 @@ export const strings = {
         'tn.airport': 'Aéroport',
         'tn.liveNone': 'Aucune mesure au sol pour ce site : les valeurs ci-dessous sont des prévisions.',
         'tn.liveForecast': 'Prévision pour l’heure en cours',
-        'tn.cover.CAVOK': 'CAVOK',
-        'tn.cover.CLR': 'aucun nuage détecté',
-        'tn.cover.SKC': 'ciel dégagé signalé',
-        'tn.cover.NSC': 'pas de nuage significatif',
         'tn.cover.FEW': 'quelques nuages',
         'tn.cover.SCT': 'nuages épars',
         'tn.cover.BKN': 'ciel très nuageux',
@@ -213,10 +209,6 @@ export const strings = {
         'tn.airport': 'Airport',
         'tn.liveNone': 'No ground measurement for this site: the values below are forecasts.',
         'tn.liveForecast': 'Forecast for the current hour',
-        'tn.cover.CAVOK': 'CAVOK',
-        'tn.cover.CLR': 'no clouds detected',
-        'tn.cover.SKC': 'clear sky reported',
-        'tn.cover.NSC': 'no significant clouds',
         'tn.cover.FEW': 'few clouds',
         'tn.cover.SCT': 'scattered clouds',
         'tn.cover.BKN': 'broken clouds',
@@ -367,7 +359,7 @@ function tonightCard(ctx, night, report, forecast, seeing) {
         kv(t('tn.moon'), moonLine(ctx, night)));
 }
 
-// --- Visuel 1 : la frise des nuits -------------------------------------------
+// --- La frise des nuits ------------------------------------------------------
 
 /** Decoupe la nuit en bandes de crepuscule, par pas de dix minutes. */
 function twilightBands(ctx, night) {

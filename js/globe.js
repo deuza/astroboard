@@ -20,7 +20,7 @@
 // rayon terrestre : les satellites les plus proches y tiennent, a l'echelle.
 // =============================================================================
 
-import * as sat from './sat.js?v=1.0.0-12';
+import * as sat from './sat.js?v=1.0.0-13';
 
 const RAD = Math.PI / 180;
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
@@ -71,7 +71,7 @@ function pixelsOf(ctx, image, width, height) {
 const eastward = (a, b) => ((((b - a) % 360) + 360) % 360) || 360;
 
 /** Photos a assembler, d'ouest en est, sans celles qui feraient double emploi. */
-export function pickFrames(frames) {
+function pickFrames(frames) {
     const ring = [...frames].sort((a, b) => a.lon - b.lon);
     for (let i = 0; i < ring.length && ring.length > 1;) {
         const before = ring[(i + ring.length - 1) % ring.length];

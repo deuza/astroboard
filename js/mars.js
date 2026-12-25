@@ -9,7 +9,7 @@
 
 /* global Astronomy */
 
-import { apparentDiameter } from './sky.js?v=1.0.0-12';
+import { apparentDiameter } from './sky.js?v=1.0.0-13';
 
 const DAY_MS = 86400000;
 const RAD = Math.PI / 180;
@@ -157,7 +157,7 @@ export function place(body, date, observer) {
  * Longitude du Soleil vu de Mars, en degres. Elle vaut 0 a l'equinoxe de
  * printemps de son hemisphere nord, 90 au solstice d'ete, et ainsi de suite.
  */
-export function solarLongitude(date) {
+function solarLongitude(date) {
     const time = Astronomy.MakeTime(date);
     const state = Astronomy.HelioState('Mars', time);
     const from = [state.x, state.y, state.z];

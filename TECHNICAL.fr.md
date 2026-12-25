@@ -26,7 +26,7 @@ la page fait tous les calculs d'astronomie dans le navigateur.
 ```text
 services publics --HTTPS--> astro-fetch (cron, www-data) --> data/ --> page --> navigateur
                             lit astro.conf, les fichiers
-                            de site et les clés,
+                            de lieu et les clés,
                             hors de la racine servie
 ```
 
@@ -198,6 +198,10 @@ tout tient dans une dizaine de mégaoctets.
 `status` renvoie toujours `0`, quel que soit l'état des sources : pour être
 alerté d'une panne, testez le code de retour de `auto` ou lisez
 `data/status.json`.
+
+Les deux minutes d'attente d'une commande lancée à la main se règlent par la
+variable d'environnement `ASTRO_LOCK_WAIT`, en secondes (avec
+`ASTRO_LOCK_WAIT=0`, elle n'attend pas).
 
 ### 4.4 Règles tenues par le script
 
@@ -597,8 +601,9 @@ telle trace.
 - Le navigateur ne contacte que votre serveur. La page porte une politique de
   sécurité (CSP) qui interdit toute autre destination. L'extrait Apache et
   l'exemple nginx la répètent dans un en-tête, à côté de `Permissions-Policy` et
-  de quelques autres ([guide](INSTALLATION.fr.md#4-durcir-apache-facultatif)) :
-  modifiez les trois ensemble. Les essais hors ligne contrôlent que les deux
+  de quelques autres
+  ([guide](INSTALLATION.fr.md#4-durcir-le-serveur-web-facultatif)) : modifiez
+  les trois ensemble. Les essais hors ligne contrôlent que les deux
   fichiers envoient les mêmes en-têtes.
 - Les liens vers Wikipédia (onglet Apprendre) et vers la NASA (onglet APOD) ne
   partent que si le visiteur les suit. Le site d'arrivée voit alors son adresse
@@ -670,12 +675,14 @@ Contrôles utilisés avant livraison :
 sh setup/tests/run-tests.sh
 shellcheck setup/astro-fetch setup/tools/learn-links setup/tests/run-tests.sh
 eslint --config setup/tools/eslint.config.mjs js setup/tools
+mdl -s setup/tools/mdl-style.rb *.md catalog/README.md img/screenshots/*.md
 node setup/tools/build-catalogs.mjs --celestial DOSSIER --world DOSSIER
 ```
 
 La première finit par `# 595 controles, 0 echec(s)` ; lancez-la sous un
-utilisateur ordinaire, elle refuse root. `shellcheck` et `eslint` n'affichent
-rien. La dernière est montrée en [9.3](#93-refaire-les-catalogues).
+utilisateur ordinaire, elle refuse root. `shellcheck`, `eslint` et `mdl` (le
+contrôle du Markdown) n'affichent rien. La dernière est montrée en
+[9.3](#93-refaire-les-catalogues).
 
 - La page a un paramètre d'essai : `?now=2026-12-24T21:00:00Z` fige le départ
   de son horloge à cet instant.
@@ -699,12 +706,13 @@ commits plus tard "1.0.0-3-g" suivi du début de l'empreinte. Sans étiquette, o
 dans un simple clone, la page n'affiche aucun numéro. Celle du script se change
 à la main, dans `setup/astro-fetch` (`VERSION`).
 
-Après une modification dans `js/`, `css/` ou `catalog/`, changez le jeton de
-cache que portent `index.html` et les imports. Sans cela, un navigateur peut
-garder d'anciens fichiers pendant des heures, même après Ctrl+F5 :
+Après une modification dans `js/`, `css/`, `catalog/` ou `lib/`, ou de
+l'icône, changez le jeton de cache que portent `index.html` et les imports.
+Sans cela, un navigateur peut garder d'anciens fichiers pendant des heures,
+même après Ctrl+F5 :
 
 ```sh
-sed -i 's/?v=1\.0\.0-12/?v=1.0.0-13/g' index.html js/*.js
+sed -i 's/?v=1\.0\.0-13/?v=1.0.0-14/g' index.html js/*.js
 ```
 
 Cette commande n'affiche rien.
@@ -850,12 +858,12 @@ identiques. `showers.json`, `moon.json` et `learn.json` se modifient à la main.
 
 ### 9.4 Autres fichiers préparés
 
-- `lib/satellite.min.js` : onze fonctions de satellite.js, regroupées avec
+- `lib/satellite.min.js` : dix fonctions de satellite.js, regroupées avec
   esbuild 0.28.2, sans le module WebAssembly. La commande figure dans
   `setup/tools/satellite-entry.mjs`. SHA-256 :
 
   ```text
-  f78b8ea277fb17dbbb8a5643e887d5d440499679758d0f0060a65c1482a49fb0
+  27f4dadff5f21da8dc138354d265d79060be24f790c0655e23f0ebe2b8ca2cd3
   ```
 
 - `img/moon.jpg` : la Lune entière, 1024 x 512 pixels, en projection cylindrique
@@ -902,6 +910,10 @@ en temps, contrôlez les titres depuis un clone du dépôt. Il faut `curl` et
 ```sh
 sh setup/tools/learn-links -c vous@example.org catalog/learn.json
 ```
+
+`-c` donne le contact que Wikipédia demande à tout programme qui l'interroge ;
+la variable d'environnement `LEARN_CONTACT` fait de même. `-n` fixe le nombre
+de titres par requête, de 1 à 50 (50 par défaut).
 
 Sortie attendue (une minute environ) :
 

@@ -10,6 +10,13 @@ credit the data, images and software that the dashboard uses.
 The terms summarized here were read on the official pages between
 December 23 and 25, 2026. They can change: the linked pages are the reference.
 
+1. [If your page is open to the public](#if-your-page-is-open-to-the-public)
+2. [Data fetched by astro-fetch](#data-fetched-by-astro-fetch)
+3. [Software and data shipped with the page](#software-and-data-shipped-with-the-page)
+4. [Methods and reference values](#methods-and-reference-values)
+5. [Logos](#logos)
+6. [License of the project](#license-of-the-project)
+
 ## If your page is open to the public
 
 Apart from the picture of the day, the page does not say where its data comes
@@ -160,6 +167,15 @@ key), the terms and the credit asked for.
   forbidden. See <https://www.n2yo.com/api/>.
 - Credit: none required.
 
+### NASA content in general
+
+NASA asks to be acknowledged as the source of its material, and forbids any
+suggestion that it endorses a product or a site. Its insignia, logotype and
+seal are protected and may not be used without explicit permission. See
+<https://www.nasa.gov/nasa-brand-center/images-and-media/> (use of its
+material) and <https://www.nasa.gov/nasa-brand-center/brand-guidelines/>
+(insignia, logotype and seal).
+
 ### NASA NeoWs
 
 - Feeds: near-Earth objects of the coming week.
@@ -249,15 +265,6 @@ key), the terms and the credit asked for.
 - Credit: "EUMETSAT Meteosat product 2026" (use the current year; start
   with "Contains modified" if the image is altered).
 
-### NASA content in general
-
-NASA asks to be acknowledged as the source of its material, and forbids any
-suggestion that it endorses a product or a site. Its insignia, logotype and
-seal are protected and may not be used without explicit permission. See
-<https://www.nasa.gov/nasa-brand-center/images-and-media/> (use of its
-material) and <https://www.nasa.gov/nasa-brand-center/brand-guidelines/>
-(insignia, logotype and seal).
-
 ## Software and data shipped with the page
 
 | Item | File | Origin | License |
@@ -343,7 +350,7 @@ compressed responses).
 - All astronomical computations (rise and set, phases, eclipses, positions)
   are done by Astronomy Engine.
 
-## Names and logos
+## Logos
 
 The project contains no logo of any organization and draws none.
 

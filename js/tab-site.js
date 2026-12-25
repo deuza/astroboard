@@ -1,7 +1,7 @@
 // =============================================================================
 // Astro Board - rubrique "Site"
 //
-//   - visuel 15 : les lumieres nocturnes autour du lieu, avec le fond de ciel
+//   - les lumieres nocturnes autour du lieu, avec le fond de ciel
 //     de la conf (SQM, Bortle) et la magnitude limite a l'oeil nu
 //   - ce que montrent sous ce ciel les instruments de la conf du site
 //   - la fiche du lieu : position publiee, altitude, fuseau, reglages
@@ -11,7 +11,7 @@
 // des mesures : la page le dit.
 // =============================================================================
 
-import { zoomable } from './lightbox.js?v=1.0.0-12';
+import { zoomable } from './lightbox.js?v=1.0.0-13';
 
 export const css = 'css/tab-site.css';
 
@@ -381,7 +381,7 @@ function utcOffset(ctx, when) {
     return `UTC${sign}${Math.floor(abs / 60)}${rest ? `:${String(rest).padStart(2, '0')}` : ''}`;
 }
 
-// --- Visuel 15 : lumieres nocturnes et fond de ciel --------------------------
+// --- Lumieres nocturnes et fond de ciel --------------------------------------
 
 /** Cadre de l'image des lumieres nocturnes, avec le repere du site. */
 function lightsFrame(ctx, feed) {
@@ -392,6 +392,12 @@ function lightsFrame(ctx, feed) {
         style: { 'aspect-ratio': `${data.width || 4} / ${data.height || 3}` }
     });
     const alt = t('si.lightsAlt', { site: ctx.place.name });
+    // Sans nom de fichier, aucune image a demander : le meme message que pour
+    // une image illisible.
+    if (typeof data.file !== 'string') {
+        ctx.fill(frame, h('p', { class: 'empty si-frame-msg' }, t('si.imgError')));
+        return frame;
+    }
     // Le cadre s'ouvre en plein ecran, avec le repere du site.
     const shown = zoomable(frame, 'si-lights', {
         label: alt, title: t('si.lightsFull'), note: t('si.lightsRead'), photo: true
@@ -439,7 +445,7 @@ function observingOf(ctx) {
 }
 
 /**
- * Un seul bloc pour le visuel 15 : l'image des lumieres vues de l'espace,
+ * Un seul bloc pour les lumieres nocturnes : l'image vue de l'espace,
  * puis ce que la conf dit du fond de ciel et ce qu'on en deduit pour l'oeil.
  */
 function skyCard(ctx, feed) {

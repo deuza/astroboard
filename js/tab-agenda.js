@@ -1,7 +1,7 @@
 // =============================================================================
 // Astro Board - rubrique "Agenda"
 //
-//   - visuel 14 : les prochaines eclipses de Soleil et de Lune visibles du
+//   - les prochaines eclipses de Soleil et de Lune visibles du
 //     lieu, chacune avec le dessin du disque au maximum, ses horaires et la
 //     hauteur de l'astre ;
 //   - l'agenda des douze prochains mois, filtrable par categorie : phases de
@@ -20,10 +20,10 @@
 // jour, puis gardees en memoire (voir compute).
 // =============================================================================
 
-import { firstOfMonth } from './i18n.js?v=1.0.0-12';
-import { zoomable } from './lightbox.js?v=1.0.0-12';
-import { BRIGHT_MAG, closeApproaches } from './near.js?v=1.0.0-12';
-import { moonQuarterTime } from './sky.js?v=1.0.0-12';
+import { firstOfMonth } from './i18n.js?v=1.0.0-13';
+import { zoomable } from './lightbox.js?v=1.0.0-13';
+import { BRIGHT_MAG, closeApproaches } from './near.js?v=1.0.0-13';
+import { moonQuarterTime } from './sky.js?v=1.0.0-13';
 
 export const css = 'css/tab-agenda.css';
 

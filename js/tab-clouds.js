@@ -1,9 +1,9 @@
 // =============================================================================
 // Astro Board - rubrique "Nuages"
 //
-//   - visuel 9 : l'image satellite recente autour du lieu, infrarouge ou
+//   - l'image satellite recente autour du lieu, infrarouge ou
 //     couleurs, avec les cotes et le repere du site
-//   - visuel 10 : la prevision de couverture nuageuse sur une grille de points
+//   - la prevision de couverture nuageuse sur une grille de points
 //     autour du lieu, heure par heure et etage par etage
 //   - le rappel du METAR : nuages bas observes, visibilite
 //
@@ -12,7 +12,7 @@
 // brouillard et la visibilite.
 // =============================================================================
 
-import { zoomable } from './lightbox.js?v=1.0.0-12';
+import { zoomable } from './lightbox.js?v=1.0.0-13';
 
 export const css = 'css/tab-clouds.css';
 
@@ -247,18 +247,17 @@ function sitePin(ctx, bbox) {
  * cle (attribut data-key) permet de lui rendre le focus du clavier quand la
  * rubrique est redessinee.
  */
-function toggleButton(ctx, key, label, pressed, onClick, title) {
+function toggleButton(ctx, key, label, pressed, onClick) {
     return ctx.h('button', {
         type: 'button',
         class: 'cl-btn',
         data: { key },
         'aria-pressed': pressed ? 'true' : 'false',
-        title: title || null,
         on: { click: onClick }
     }, label);
 }
 
-// --- Visuel 9 : l'image satellite --------------------------------------------
+// --- L'image satellite -------------------------------------------------------
 
 function imageCard(ctx, feed) {
     const { t, h, fmt, tz, card } = ctx;
@@ -355,7 +354,7 @@ function imageCard(ctx, feed) {
         h('p', { class: 'note' }, t('cl.extent', { w: fmt.dist(size.width), h: fmt.dist(size.height) })));
 }
 
-// --- Visuel 10 : la prevision sur la grille ----------------------------------
+// --- La prevision sur la grille ----------------------------------------------
 
 /** Verifie qu'un fichier grid.json a bien la forme attendue. */
 function gridIsUsable(grid) {

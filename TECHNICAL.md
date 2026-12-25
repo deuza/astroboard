@@ -199,6 +199,9 @@ it fits in some ten megabytes.
 `status` always returns `0`, whatever the state of the sources: to be alerted
 of a failure, test the exit code of `auto` or read `data/status.json`.
 
+The two-minute wait of a manual command is set by the environment variable
+`ASTRO_LOCK_WAIT`, in seconds (with `ASTRO_LOCK_WAIT=0`, it does not wait).
+
 ### 4.4 Rules the script keeps
 
 - atomic writes: temporary file, then `mv` into `data/`;
@@ -553,27 +556,27 @@ recovery `paris/metar : retabli`.
 
 | Symptom | Likely cause | What to do |
 | --- | --- | --- |
-| `astro-fetch: ne se lance pas sous root` | Run as root | Prefix with `runuser -u www-data --` |
+| `astro-fetch: ne se lance pas sous root` (does not run as root) | Run as root | Prefix with `runuser -u www-data --` |
 | `conf: 10-home.conf : ligne 12 : cle inconnue "..."` (unknown key) | Typo, or a setting dropped from the project ([changelog](CHANGELOG.md)) | Fix or delete the line given, run `check` again |
-| `site inconnu : X (sites connus : ...)` | Wrong identifier after `-s` | Use an identifier from the list |
-| `ECHEC    HTTP 429` | The service is rate limiting (shared address, burst) | Nothing: automatic retry in fifteen minutes |
-| `ECHEC    delai depasse` or `reseau` | Service slow or unreachable | Same. If it lasts, try `curl -I https://api.open-meteo.com` |
+| `site inconnu : X (sites connus : ...)` (unknown site, known sites) | Wrong identifier after `-s` | Use an identifier from the list |
+| `ECHEC    HTTP 429` (`ECHEC`: failure) | The service is rate limiting (shared address, burst) | Nothing: automatic retry in fifteen minutes |
+| `ECHEC    delai depasse` or `reseau` (timed out, network) | Service slow or unreachable | Same. If it lasts, try `curl -I https://api.open-meteo.com` |
 | `ECHEC    HTTP 401` or `403` on `neo` or `meteofrance` | Key wrong or expired | Check the key file, see [its expiry](INSTALLATION.md#36-expiry-of-the-météo-france-key) |
-| `ECHEC    erreur signalee par le service` on `tle` or `passes` | N2YO turned the request down, most often a wrong key | Check `space.key` |
+| `ECHEC    erreur signalee par le service` (error reported by the service) on `tle` or `passes` | N2YO turned the request down, most often a wrong key | Check `space.key` |
 | `ECHEC    image invalide`, `reponse vide` or `format inattendu` (invalid image, empty reply, unexpected format) | The service sent something else than expected | Nothing: automatic retry. If it lasts for days, the service has probably changed |
 | `ok       partiel` (partial) | A part was missing (a photo, a station, an image) | Nothing: it is requested again next time |
-| `eteinte  cle absente` | Key file missing or unreadable by `www-data` | Create it, mode `640`, group `www-data` |
-| `ECHEC    cle mal formee` | The key file holds something else than the key, quotes for instance | Leave only the key in it, on one line |
-| `eteinte  aucune station Meteo-France pour ce site` | No `MF_STATION_...` key set | Nothing outside France; otherwise see [the guide](INSTALLATION.md#37-finding-your-identifiers) |
-| `eteinte  aucun aerodrome METAR pour ce site` | `METAR_ID` empty | Set it, or leave the source off |
-| `INSTRUMENT, forme attendue : ...` | Equipment line badly written | Fix the line given, see [the guide](INSTALLATION.md#38-describing-your-equipment) |
+| `eteinte  cle absente` (off, key missing) | Key file missing or unreadable by `www-data` | Create it, mode `640`, group `www-data` |
+| `ECHEC    cle mal formee` (malformed key) | The key file holds something else than the key, quotes for instance | Leave only the key in it, on one line |
+| `eteinte  aucune station Meteo-France pour ce site` (off, no Météo-France station for this site) | No `MF_STATION_...` key set | Nothing outside France; otherwise see [the guide](INSTALLATION.md#37-finding-your-identifiers) |
+| `eteinte  aucun aerodrome METAR pour ce site` (off, no METAR airfield for this site) | `METAR_ID` empty | Set it, or leave the source off |
+| `INSTRUMENT, forme attendue : ...` (expected form) | Equipment line badly written | Fix the line given, see [the guide](INSTALLATION.md#38-describing-your-equipment) |
 | The page says the data cannot be found | `data/app.json` is missing | Run `astro-fetch -v all`, check the permissions of `data/` |
 | `site X : dossier de donnees non inscriptible` (site directory not writable) | Permissions changed in `data/sites/` | `chown -R www-data:www-data /var/www/html/astro/data` |
 | `ECHEC    collecte interrompue` (collection interrupted) in `status` | Run stopped in the middle of a request (server shutdown) | Nothing: automatic retry in a quarter of an hour |
 | A value is flagged "stale" | The last successful collection is too old | `astro-fetch status`, then the journal |
 | The button of a new site does not show up | File name not ending in `.conf` (ignored without a message), or collection not run yet | `check` lists the sites it recognizes; run `auto` |
-| `verrou occupe` (exit code 3) | Another collection is in progress | The command has already waited two minutes: run it again a little later |
-| `une collecte est deja en cours` after `auto` | Cron was at work at that moment | Run the command again a minute later |
+| `verrou occupe` (lock busy, exit code 3) | Another collection is in progress | The command has already waited two minutes: run it again a little later |
+| `une collecte est deja en cours` (a collection is already running) after `auto` | Cron was at work at that moment | Run the command again a minute later |
 | Nothing updates | Cron inactive or file ignored | `systemctl status cron`; the name in `/etc/cron.d` must not contain a dot |
 
 Before asking for help, gather the output of `check`, that of `status` and
@@ -588,7 +591,7 @@ trace.
 - The browser only talks to your server. The page carries a content security
   policy (CSP) that forbids any other destination. The Apache snippet and the
   nginx example repeat it as a header, next to `Permissions-Policy` and a few
-  others ([guide](INSTALLATION.md#4-hardening-apache-optional)): change all
+  others ([guide](INSTALLATION.md#4-hardening-the-web-server-optional)): change all
   three together. The offline tests check that the two files send the same
   headers.
 - The links to Wikipedia (Learn tab) and to NASA (APOD tab) only leave when
@@ -612,8 +615,8 @@ trace.
   [the guide](INSTALLATION.md#34-blurring-the-position).
 - No external data is ever injected into the page as HTML.
 - When several sites are published, every visitor sees all of them. If that
-  matters to you, ask for a password
-  ([guide](INSTALLATION.md#42-ask-for-a-password)) or blur the positions.
+  matters to you, require a password
+  ([guide](INSTALLATION.md#42-require-a-password)) or blur the positions.
 - Apart from the picture of the day, the page names none of its data sources.
   If it is open to the public, some of them ask for a visible credit: these
   credits are ready in `index.html`, inside two comments, and
@@ -659,12 +662,13 @@ Checks used before release:
 sh setup/tests/run-tests.sh
 shellcheck setup/astro-fetch setup/tools/learn-links setup/tests/run-tests.sh
 eslint --config setup/tools/eslint.config.mjs js setup/tools
+mdl -s setup/tools/mdl-style.rb *.md catalog/README.md img/screenshots/*.md
 node setup/tools/build-catalogs.mjs --celestial DIR --world DIR
 ```
 
 The first one ends with `# 595 controles, 0 echec(s)`; run it as an ordinary
-user, it refuses root. `shellcheck` and `eslint` print nothing. The last one is
-shown in [9.3](#93-rebuilding-the-catalogs).
+user, it refuses root. `shellcheck`, `eslint` and `mdl` (the Markdown check)
+print nothing. The last one is shown in [9.3](#93-rebuilding-the-catalogs).
 
 - The page has a test parameter: `?now=2026-12-24T21:00:00Z` starts its clock
   at that instant.
@@ -688,12 +692,12 @@ commits later "1.0.0-3-g" followed by the start of the commit hash. With no tag,
 or in a plain clone, the page shows no number. The version of the script is
 changed by hand, in `setup/astro-fetch` (`VERSION`).
 
-After changing anything in `js/`, `css/` or `catalog/`, change the cache token
-carried by `index.html` and by the imports. Without it, a browser can keep old
-files for hours, even after Ctrl+F5:
+After changing anything in `js/`, `css/`, `catalog/` or `lib/`, or the icon,
+change the cache token carried by `index.html` and by the imports. Without it,
+a browser can keep old files for hours, even after Ctrl+F5:
 
 ```sh
-sed -i 's/?v=1\.0\.0-12/?v=1.0.0-13/g' index.html js/*.js
+sed -i 's/?v=1\.0\.0-13/?v=1.0.0-14/g' index.html js/*.js
 ```
 
 This command prints nothing.
@@ -831,12 +835,12 @@ The script rewrites `stars.json`, `constellations.json`, `dsos.json` and
 
 ### 9.4 Other prepared files
 
-- `lib/satellite.min.js`: eleven functions of satellite.js, bundled with esbuild
+- `lib/satellite.min.js`: ten functions of satellite.js, bundled with esbuild
   0.28.2, without the WebAssembly module. The command is in
   `setup/tools/satellite-entry.mjs`. SHA-256:
 
   ```text
-  f78b8ea277fb17dbbb8a5643e887d5d440499679758d0f0060a65c1482a49fb0
+  27f4dadff5f21da8dc138354d265d79060be24f790c0655e23f0ebe2b8ca2cd3
   ```
 
 - `img/moon.jpg`: the whole Moon, 1024 x 512 pixels, in simple cylindrical
@@ -881,6 +885,10 @@ check the titles from a clone of the repository. You need `curl` and `jq`:
 ```sh
 sh setup/tools/learn-links -c you@example.org catalog/learn.json
 ```
+
+`-c` gives the contact that Wikipedia asks of any program that queries it; the
+environment variable `LEARN_CONTACT` does the same. `-n` sets the number of
+titles per request, from 1 to 50 (50 by default).
 
 Expected output (about one minute):
 

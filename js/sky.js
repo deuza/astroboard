@@ -284,14 +284,6 @@ export function nextNights(observer, from, count) {
     return nights;
 }
 
-/** Ecart angulaire en degres entre deux directions (hauteur, azimut). */
-export function separation(a, b) {
-    const rad = Math.PI / 180;
-    const cos = Math.sin(a.alt * rad) * Math.sin(b.alt * rad) +
-        Math.cos(a.alt * rad) * Math.cos(b.alt * rad) * Math.cos((a.az - b.az) * rad);
-    return Math.acos(Math.max(-1, Math.min(1, cos))) / rad;
-}
-
 /** Distance au sol en metres entre deux points (latitude, longitude). */
 export function groundDistance(lat1, lon1, lat2, lon2) {
     const rad = Math.PI / 180;
@@ -318,7 +310,7 @@ export function nakedEyeLimit(sqm, pupil) {
  * Magnitude limite d'un instrument de grossissement G et de diametre D en mm,
  * a partir de la magnitude limite a l'oeil nu et de la pupille.
  */
-export function instrumentLimit(nakedEye, magnification, diameter, pupil) {
+function instrumentLimit(nakedEye, magnification, diameter, pupil) {
     const exit = Math.min(diameter / magnification, pupil);
     return nakedEye + 5 * Math.log10((magnification * exit) / pupil);
 }
