@@ -6,6 +6,8 @@ What changes in Astro Board from one version to the next, in the format of
 
 ## [Unreleased]
 
+- Correction to the dedication line
+
 ## [1.0.0] - 2026-12-25
 
 First release.
