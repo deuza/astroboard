@@ -15,19 +15,42 @@ December 23 and 25, 2026. They can change: the linked pages are the reference.
 Apart from the picture of the day, the page does not say where its data comes
 from: for a private installation, behind a password, this file is enough. On a
 page open to the public, several sources ask for a credit that visitors can see.
-This block gives them all, at the bottom of every tab. Paste it in `index.html`,
-right after `</footer>`, with the current year, and again after each update:
 
-```html
-<div class="foot" lang="en"><p>Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Contains modified Copernicus Atmosphere Monitoring Service information 2026; neither the European Commission nor ECMWF is responsible for any use made of it. Elevation produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Source : Météo-France. EUMETSAT Meteosat product 2026. Near-Earth objects: NASA/JPL. Images: courtesy of NASA/SDO and the AIA, EVE, and HMI science teams; NASA EPIC Team; NASA/JPL-Caltech/ASU; NASA's Scientific Visualization Studio; NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS); Suomi NPP / VIIRS via NASA Earth Observatory; GeoColor by NOAA/NESDIS/STAR.</p></div>
+These credits are ready in `index.html`, right after `</footer>`, but switched
+off: each of the two blocks sits inside a comment. To show the first one, which
+gives all the credits at the bottom of every tab, delete the two lines that
+frame it, `<!-- CREDITS-DEBUT` and `CREDITS-FIN -->`, or let this command do
+it:
+
+```sh
+sed -i '/^<!-- CREDITS-DEBUT$/d; /^CREDITS-FIN -->$/d' /var/www/html/astro/index.html
+grep -c 'CREDITS-' /var/www/html/astro/index.html
 ```
+
+Expected output, the one line left being the explanation above the blocks:
+
+```text
+1
+```
+
+Reload the page (F5): the credits are under the footer, and the page keeps
+their year current by itself. An update replaces `index.html`: switch the
+credits on again after each one.
 
 Three cases need more:
 
-- Open-Meteo asks for its link next to the data itself, not only at the bottom of
-  the page.
-- If a site file gives an `SQM` or a `BORTLE` read on lightpollutionmap.info, add
-  "Sky brightness: Jurij Stare, www.lightpollutionmap.info".
+- Open-Meteo asks for its link next to any place where its data is displayed,
+  and says no more about it. The block puts that link under every tab, not
+  inside the weather cards.
+- If a site file gives an `SQM` or a `BORTLE` read on lightpollutionmap.info,
+  switch on the second block as well, "Sky brightness: Jurij Stare,
+  www.lightpollutionmap.info":
+
+  ```sh
+  sed -i '/^<!-- LPM-DEBUT$/d; /^LPM-FIN -->$/d' /var/www/html/astro/index.html
+  ```
+
+  This command prints nothing.
 - The picture of the day often needs the permission of its author: see
   [NASA APOD](#nasa-apod).
 
@@ -296,6 +319,10 @@ compressed responses).
   "The new world atlas of artificial night sky brightness", Science
   Advances 2(6), e1600377; its dataset is under CC BY-NC 4.0:
   <https://doi.org/10.5880/GFZ.1.4.2016.001>.
+- Sky background of the five example sites: none was read on that map. Two are
+  published figures, for Flagstaff and Paranal, and three are orders of
+  magnitude; [EXAMPLES.md](EXAMPLES.md#5-where-the-values-come-from) gives the
+  sources.
 - Radii of the planets, for their apparent size: report of the IAU working
   group on cartographic coordinates and rotational elements (Archinal and
   others, 2018), as listed by NASA:

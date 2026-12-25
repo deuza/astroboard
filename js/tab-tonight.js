@@ -10,7 +10,7 @@
 // Tout ce qui vient d'une prevision est une estimation, et la page le dit.
 // =============================================================================
 
-import { zoomable } from './lightbox.js?v=1.0.0-10';
+import { zoomable } from './lightbox.js?v=1.0.0-11';
 
 export const css = 'css/tab-tonight.css';
 

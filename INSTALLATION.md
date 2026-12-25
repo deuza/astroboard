@@ -67,14 +67,14 @@ LC_ALL=C ls | xargs
 Expected output of the last command:
 
 ```text
-CHANGELOG.md CREDITS.md INSTALLATION.fr.md INSTALLATION.md LICENSE README.fr.md README.md TECHNICAL.fr.md TECHNICAL.md catalog css img index.html js lib setup
+CHANGELOG.md CREDITS.md EXAMPLES.fr.md EXAMPLES.md INSTALLATION.fr.md INSTALLATION.md LICENSE README.fr.md README.md TECHNICAL.fr.md TECHNICAL.md catalog css img index.html js lib setup
 ```
 
 The commands of part 2 are all run from this directory.
 
 ### 2.2 Run the offline tests
 
-The collection script and the link checker of the Learn tab ship with 586
+The collection script and the link checker of the Learn tab ship with 592
 checks that run with no network and no key, against fake services. They only
 write to a temporary directory.
 
@@ -85,9 +85,9 @@ runuser -u www-data -- sh setup/tests/run-tests.sh | tail -n 3
 Expected output (one to two minutes):
 
 ```text
-ok 585 - liens : titres en double ou vides, comptes une fois ou pas du tout
-ok 586 - journal et sorties de tous ces tests : aucune cle
-# 586 controles, 0 echec(s)
+ok 591 - liens : titres en double ou vides, comptes une fois ou pas du tout
+ok 592 - journal et sorties de tous ces tests : aucune cle
+# 592 controles, 0 echec(s)
 ```
 
 ### 2.3 Install the page, the script and the settings
@@ -112,7 +112,7 @@ fills in the version number shown at the bottom of the page.
 Then the script and the settings. On a server where `/var/www/api_keys` already
 exists, look at what it holds first. The second command resets its owner, group
 and mode to `root:www-data`, `750`. The third one replaces an `astro.conf`
-already in place, and the fourth one any site file named like an example city:
+already in place, and the fourth one any site file named like an example site:
 set yours aside.
 
 ```sh
@@ -130,10 +130,11 @@ Expected output:
 astro-fetch 1.0.0
 ```
 
-Four example cities are now in place: Paris, Washington, Brasilia and Singapore.
-The application works with them from the first collection on;
-[part 3](#3-setting-up-your-sites) explains how to put your own sites in their
-place.
+Five example sites are now in place, from the sky of a big city to that of a
+great observatory: Paris, Washington, Flagstaff, Paranal and Tromsø. The
+application works with them from the first collection on.
+[EXAMPLES.md](EXAMPLES.md) says what each one shows, and
+[part 3](#3-setting-up-your-sites) how to put your own sites in their place.
 
 ### 2.4 Check the configuration
 
@@ -144,13 +145,13 @@ place.
 runuser -u www-data -- astro-fetch check
 ```
 
-Expected output, with no key. The three other cities, where `[...]` stands, read
-like the first one:
+Expected output, with no key. The four other sites, where `[...]` stands, read
+like the first one, each with its own equipment:
 
 ```text
 astro-fetch 1.0.0 - verification sans reseau
 conf       /var/www/api_keys/astro.conf
-sites      /var/www/api_keys/astro-sites, 4 site(s)
+sites      /var/www/api_keys/astro-sites, 5 site(s)
 langue     auto
 donnees    /var/www/html/astro/data, inscriptible
 [general]
@@ -179,7 +180,7 @@ source     metar        active
 source     clouds       active
 source     passes       eteinte  cle absente
 [...]
-resultat   configuration valide, 4 site(s), 37 source(s) active(s), 11 eteinte(s)
+resultat   configuration valide, 5 site(s), 43 source(s) active(s), 15 eteinte(s)
 ```
 
 `check` never prints your coordinates. A configuration error is reported with
@@ -214,7 +215,7 @@ The script speaks French. Here is what its words mean:
 runuser -u www-data -- astro-fetch -v all
 ```
 
-Expected output (two to four minutes):
+Expected output (two to five minutes):
 
 ```text
 [general]
@@ -238,7 +239,7 @@ metar        ok
 clouds       ok
 passes       eteinte  cle absente
 [...]
-bilan : 37 rafraichie(s), 0 en echec, 0 a jour, 11 eteinte(s)
+bilan : 43 rafraichie(s), 0 en echec, 0 a jour, 15 eteinte(s)
 ```
 
 A failing source reads `ECHEC` followed by the cause (`HTTP 429`,
@@ -248,7 +249,7 @@ valid file stays in place and cron retries fifteen minutes later.
 ### 2.6 Open the page
 
 Open `http://YOUR-SERVER/astro/` in a browser. You should see one button per
-city and the "Tonight" tab of Paris, with the strip of the next seven nights, as
+site and the "Tonight" tab of Paris, with the strip of the next seven nights, as
 in these [screenshots](img/screenshots/README.md). As long as no key is in place
 ([3.5](#35-api-keys)), the Satellites tab stays empty.
 
@@ -337,7 +338,7 @@ moment: run it again a minute later.
 Each `.conf` file in the `astro-sites/` directory describes one site. From two
 sites on, each has its button at the top of the page.
 
-To put your own site in place of the example cities, start from
+To put your own site in place of the [example sites](EXAMPLES.md), start from
 `site.conf.example`, which explains every setting (in French). Four lines are
 enough: `SITE_NAME` (its name), `SITE_LAT` and `SITE_LON` (its position), and
 `SITE_TZ` (its time zone, such as `America/Chicago`:
@@ -347,7 +348,7 @@ enough: `SITE_NAME` (its name), `SITE_LAT` and `SITE_LON` (its position), and
 cd /var/www/api_keys/astro-sites
 install -m 640 -o root -g www-data /usr/local/src/astroboard/setup/site.conf.example 10-home.conf
 vi 10-home.conf
-rm 10-paris.conf 20-washington.conf 30-brasilia.conf 40-singapore.conf
+rm 10-paris.conf 20-washington.conf 30-flagstaff.conf 40-paranal.conf 50-tromso.conf
 runuser -u www-data -- astro-fetch check | tail -n 1
 ```
 
@@ -572,8 +573,9 @@ ask for a password. **Until step 4.2 is done, it asks for none**: the page and
 `data/` are served to anyone who can reach the server.
 
 If you leave the page open to the public, several sources ask for a visible
-credit: [CREDITS.md](CREDITS.md#if-your-page-is-open-to-the-public) has them ready
-to paste. The picture of the day often needs the permission of its author
+credit. These credits are ready in `index.html`, switched off:
+[CREDITS.md](CREDITS.md#if-your-page-is-open-to-the-public) gives the command that
+shows them. The picture of the day often needs the permission of its author
 (`SHOW_APOD=0` removes it).
 
 ### 4.1 Install the snippet
@@ -675,7 +677,7 @@ runuser -u www-data -- sh setup/tests/run-tests.sh | tail -n 1
 Expected last line (the number of checks changes from one version to the next):
 
 ```text
-# 586 controles, 0 echec(s)
+# 592 controles, 0 echec(s)
 ```
 
 If no check fails, install the page and the script, then check the configuration:
@@ -698,8 +700,9 @@ delete from your files a setting that the [changelog](CHANGELOG.md) lists as
 removed: `check` gives the file and the line.
 
 Your files in `/var/www/api_keys/` and the `data/` directory are left untouched.
-Credits pasted into `index.html` are erased: paste them again. Then reload (F5)
-every page left open: its old modules do not go with the new files. A file
+The credits you switched on in `index.html` are off again: switch them on once
+more ([CREDITS.md](CREDITS.md#if-your-page-is-open-to-the-public)). Then reload
+(F5) every page left open: its old modules do not go with the new files. A file
 dropped from the project between two releases stays in place, with no effect.
 
 The Apache snippet you installed does not change either. To see what is new in

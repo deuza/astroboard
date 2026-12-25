@@ -20,10 +20,10 @@
 // jour, puis gardees en memoire (voir compute).
 // =============================================================================
 
-import { firstOfMonth } from './i18n.js?v=1.0.0-10';
-import { zoomable } from './lightbox.js?v=1.0.0-10';
-import { BRIGHT_MAG, closeApproaches } from './near.js?v=1.0.0-10';
-import { moonQuarterTime } from './sky.js?v=1.0.0-10';
+import { firstOfMonth } from './i18n.js?v=1.0.0-11';
+import { zoomable } from './lightbox.js?v=1.0.0-11';
+import { BRIGHT_MAG, closeApproaches } from './near.js?v=1.0.0-11';
+import { moonQuarterTime } from './sky.js?v=1.0.0-11';
 
 export const css = 'css/tab-agenda.css';
 

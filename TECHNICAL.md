@@ -60,7 +60,7 @@ guide has a [glossary](INSTALLATION.md#24-check-the-configuration).
   nasa.key  space.key  meteofrance.key
 /usr/local/bin/astro-fetch       collection script
 /usr/local/src/astroboard/       clone of the repository: documentation, tests and
-                                 examples (four cities included)
+                                 examples (five sites included, see EXAMPLES.md)
 /etc/cron.d/astro                schedule
 ```
 
@@ -331,7 +331,8 @@ data/sites/IDENT/*.jpg *.png   night lights, cloud images
   one per direction, and drops those cut short in transmission, recognized by
   their small file size.
 - **Footer**: dedication if `DEDICATED_TO` is set, name and version of the
-  application, local time of the site.
+  application, local time of the site. Under it, once switched on in
+  `index.html`, the credits of the sources, whose year the page keeps current.
 - **Learn**: 1008 entries in 29 topics, read from `catalog/learn.json`: the
   words the page uses and those that help you go further, each with a sentence
   of explanation. Three topics are lists drawn from the catalogs of the page:
@@ -345,9 +346,10 @@ data/sites/IDENT/*.jpg *.png   night lights, cloud images
   attached to one tab of the page. Four
   Wikipedia portals open the tab. It reads nothing from anywhere but your
   server: it only shows links.
-- **External links**: those of the Learn tab, to Wikipedia, and that of the
-  APOD tab, to the original page of the picture. They open in a new browser
-  tab, without telling the destination where the visitor comes from. Nothing
+- **External links**: those of the Learn tab, to Wikipedia, that of the APOD
+  tab, to the original page of the picture, and, once the credits are switched
+  on, those of Open-Meteo and of its license. They open in a new browser tab,
+  without telling the destination where the visitor comes from. Nothing
   follows them unless the visitor does.
 
 The page refreshes itself every five minutes. It targets recent browsers
@@ -611,9 +613,11 @@ trace.
   matters to you, ask for a password
   ([guide](INSTALLATION.md#42-ask-for-a-password)) or blur the positions.
 - Apart from the picture of the day, the page names none of its data sources.
-  If it is open to the public, some of them ask for a visible credit: see
-  [CREDITS.md](CREDITS.md#if-your-page-is-open-to-the-public). The Learn tab
-  names Wikipedia, which it links to, and copies nothing from it.
+  If it is open to the public, some of them ask for a visible credit: these
+  credits are ready in `index.html`, inside two comments, and
+  [CREDITS.md](CREDITS.md#if-your-page-is-open-to-the-public) gives the command
+  that shows them. The Learn tab names Wikipedia, which it links to, and copies
+  nothing from it.
 - In a clone of the repository served as it is, `data/` fills up next to the
   code: the `.gitignore` file of the project keeps it out of your commits, along
   with the rounded position of your sites.
@@ -656,7 +660,7 @@ eslint --config setup/tools/eslint.config.mjs js setup/tools
 node setup/tools/build-catalogs.mjs --celestial DIR --world DIR
 ```
 
-The first one ends with `# 586 controles, 0 echec(s)`; run it as an ordinary
+The first one ends with `# 592 controles, 0 echec(s)`; run it as an ordinary
 user, it refuses root. `shellcheck` and `eslint` print nothing. The last one is
 shown in [9.3](#93-rebuilding-the-catalogs).
 
@@ -687,7 +691,7 @@ carried by `index.html` and by the imports. Without it, a browser can keep old
 files for hours, even after Ctrl+F5:
 
 ```sh
-sed -i 's/?v=1\.0\.0-10/?v=1.0.0-11/g' index.html js/*.js
+sed -i 's/?v=1\.0\.0-11/?v=1.0.0-12/g' index.html js/*.js
 ```
 
 This command prints nothing.

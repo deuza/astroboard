@@ -413,19 +413,34 @@ t "les exemples de conf activent 15 sources et en eteignent 3" out_has '15 sourc
 t "les exemples de conf eteignent meteofrance, metar et clouds" \
     test "$(grep -c -E '^source +(meteofrance|metar|clouds) +eteinte' "$WORK/out")" -eq 3
 
-# Les quatre villes d'exemple : l'application marche telle quelle avec elles.
+# Les cinq lieux d'exemple : l'application marche telle quelle avec eux.
 fresh
 rm -f "$SITES"/*.conf
 cp "$EXAMPLE_CITIES"/*.conf "$SITES/"
 run check
-t "les villes d'exemple sont valides" rc_is 0
-t "villes d'exemple : quatre lieux, 43 sources actives" out_has '4 site(s), 43 source(s) active(s), 5 eteinte(s)'
+t "les lieux d'exemple sont valides" rc_is 0
+t "lieux d'exemple : cinq lieux, 50 sources actives" out_has '5 site(s), 50 source(s) active(s), 8 eteinte(s)'
+t "lieux d'exemple : deux altitudes donnees, un lieu sans aerodrome" \
+    test "$(grep -c -E '^source +elevation +eteinte +valeur fournie par la conf' "$WORK/out")$(grep -c -E '^source +metar +eteinte' "$WORK/out")" = 21
+t "lieux d'exemple : le materiel du lieu vitrine, des jumelles au capteur" \
+    test "$(sed -n '/^\[site paranal\]/,/^\[site tromso\]/p' "$WORK/out" | grep -c '^materiel ')" -eq 9
 run all
-t "villes d'exemple : tout se collecte" rc_is 0
-tg "villes d'exemple : ordre et fuseaux" app.json \
-    '[.sites[] | "\(.id) \(.tz)"] == ["paris Europe/Paris", "washington America/New_York", "brasilia America/Sao_Paulo", "singapore Asia/Singapore"]'
-t "villes d'exemple : un aerodrome chacune" \
-    test "$(cd "$DATA/sites" && jq -r '.id' paris/metar.json washington/metar.json brasilia/metar.json singapore/metar.json | tr '\n' ' ')" = 'LFPO KDCA SBBR WSSS '
+t "lieux d'exemple : tout se collecte" rc_is 0
+tg "lieux d'exemple : ordre et fuseaux" app.json \
+    '[.sites[] | "\(.id) \(.tz)"] == ["paris Europe/Paris", "washington America/New_York", "flagstaff America/Phoenix", "paranal America/Santiago", "tromso Europe/Oslo"]'
+tg "lieux d'exemple : un nom garde sa lettre hors ASCII" app.json '.sites[4].name == "Troms\u00f8"'
+t "lieux d'exemple : un aerodrome pour quatre d'entre eux" \
+    test "$(cd "$DATA/sites" && jq -r '.id' paris/metar.json washington/metar.json flagstaff/metar.json tromso/metar.json | tr '\n' ' ')" = 'LFPO KDCA KFLG ENTC '
+t "lieux d'exemple : pas de bulletin pour le lieu sans aerodrome" test ! -e "$DATA/sites/paranal/metar.json"
+# Les valeurs que la documentation des exemples annonce : position publiee,
+# fond de ciel, classe et grossissement de chaque instrument.
+t "lieux d'exemple : position, ciel et materiel de chacun" \
+    jq -e -s 'map([.id, .site.lat, .site.lon, .observing.sqm, .observing.bortle, [.observing.instruments[] | .magnification // .kind]]) == [["paris", 48.85, 2.35, 17.5, "8-9", [10]], ["washington", 38.9, -77.04, 17.5, "8-9", [30, 75]], ["flagstaff", 35.2, -111.67, 20.2, "4-5", [8, 48, 120]], ["paranal", -24.63, -70.41, 21.7, "1", [2.1, 10, 15, 24, 70, 81, 58, 200, "camera"]], ["tromso", 69.65, 18.96, 19, "6-7", [2.1, 7]]]' \
+    "$DATA/sites/paris/site.json" "$DATA/sites/washington/site.json" "$DATA/sites/flagstaff/site.json" \
+    "$DATA/sites/paranal/site.json" "$DATA/sites/tromso/site.json"
+t "lieux d'exemple : l'altitude donnee est publiee telle quelle" \
+    jq -e '.site.alt == 2635 and .site.alt_source == "conf" and .observing.sqm == 21.7 and (.observing.instruments | length) == 9' \
+    "$DATA/sites/paranal/site.json"
 
 fresh
 printf 'SITE_LATT=48.1\n' >> "$SFILE"
@@ -2252,10 +2267,13 @@ runll -c 'moi' "$FIX/learn-catalog.json"
 t "liens : contact qui n est ni un courriel ni un site, refuse" rc_is 2
 runll -c 'a@b.c (x)' "$FIX/learn-catalog.json"
 t "liens : contact avec espace et parentheses, refuse" rc_is 2
-for _bad in 'a@b.c(x)' 'a@b.c;x' 'a@b.c"x' 'a@b.c\x' 'jos\303\251@example.org'; do
-    # shellcheck disable=SC2059  # le motif porte des octets ecrits en octal
-    runll -c "$(printf "$_bad")" "$FIX/learn-catalog.json"
-    t "liens : contact refuse pour un caractere interdit ($(printf '%s' "$_bad" | tr -cd 'a-z@.();"'))" rc_is 2
+# Cinq contacts interdits : parentheses, point-virgule, guillemet, barre oblique
+# inverse, octets hors ASCII. Les trois derniers caracteres sont ecrits en
+# octal, puis le contact passe tel quel : donne comme motif a printf, il
+# n'aurait pas le meme sort d'un shell a l'autre.
+for _bad in 'a@b.c(x)' 'a@b.c;x' "$(printf 'a@b.c\042x')" "$(printf 'a@b.c\134x')" "$(printf 'jos\303\251@example.org')"; do
+    runll -c "$_bad" "$FIX/learn-catalog.json"
+    t "liens : contact refuse pour un caractere interdit ($(printf '%s' "$_bad" | tr -cd 'a-z@.();\042'))" rc_is 2
 done
 t "liens : le message dit ce qu un contact ne peut pas porter" err_has 'ASCII seulement'
 runll -c 'contact@example.org

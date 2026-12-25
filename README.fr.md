@@ -63,14 +63,16 @@ English version: [README.md](README.md).
 ## Pour commencer
 
 [INSTALLATION.fr.md](INSTALLATION.fr.md) va du serveur Debian nu au tableau de
-bord en marche. Il démarre avec quatre villes d'exemple : Paris, Washington,
-Brasilia et Singapour. Vous mettez ensuite vos lieux à leur place.
+bord en marche. Il démarre avec cinq [lieux d'exemple](EXAMPLES.fr.md), du ciel
+d'une grande ville à celui d'un grand observatoire : Paris, Washington,
+Flagstaff, Paranal et Tromsø. Vous mettez ensuite vos lieux à leur place.
 
 ## Documentation
 
 | Document | Vous y trouverez |
 | --- | --- |
 | [INSTALLATION.fr.md](INSTALLATION.fr.md) | L'installation, le réglage de vos lieux, la mise à jour |
+| [EXAMPLES.fr.md](EXAMPLES.fr.md) | Les cinq lieux d'exemple, leur matériel, et comment créer le vôtre |
 | [TECHNICAL.fr.md](TECHNICAL.fr.md) | Le fonctionnement, les réglages, les formules, le dépannage, le développement |
 | [CREDITS.md](CREDITS.md) | La provenance des données et leurs licences (en anglais) |
 | [CHANGELOG.md](CHANGELOG.md) | Ce qui change d'une version à l'autre (en anglais) |

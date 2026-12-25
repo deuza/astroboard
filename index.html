@@ -16,8 +16,8 @@
 <meta name="theme-color" content="#0b0f17">
 <title>AstroBoard</title>
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/astro.css?v=1.0.0-10">
-<script src="js/theme.js?v=1.0.0-10"></script>
+<link rel="stylesheet" href="css/astro.css?v=1.0.0-11">
+<script src="js/theme.js?v=1.0.0-11"></script>
 </head>
 <body>
 <a class="skip" id="skip" href="#panel">Aller au contenu</a>
@@ -46,11 +46,28 @@
 
 <footer id="footer" class="foot"></footer>
 
+<!--
+  Mentions des sources, pour une page ouverte au public. Elles sont pretes mais
+  eteintes, dans les deux commentaires qui suivent. Pour afficher les premieres,
+  effacez la ligne CREDITS-DEBUT et la ligne CREDITS-FIN qui les encadrent, sans
+  toucher a ce qu'il y a entre elles. La page y met seule l'annee en cours.
+  Les secondes ne servent que si le SQM ou le BORTLE d'un lieu ont ete lus sur
+  lightpollutionmap.info : effacez de meme LPM-DEBUT et LPM-FIN.
+  CREDITS.md dit ce que chaque source demande. Une mise a jour remplace ce
+  fichier : les mentions sont alors a rallumer.
+-->
+<!-- CREDITS-DEBUT
+<div class="foot foot-credits" lang="en"><p>Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>). Contains modified Copernicus Atmosphere Monitoring Service information <span class="credit-year">2026</span>; neither the European Commission nor ECMWF is responsible for any use made of it. Elevation produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Source : Météo-France. EUMETSAT Meteosat product <span class="credit-year">2026</span>. Near-Earth objects: NASA/JPL. Images: courtesy of NASA/SDO and the AIA, EVE, and HMI science teams; NASA EPIC Team; NASA/JPL-Caltech/ASU; NASA's Scientific Visualization Studio; NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS); Suomi NPP / VIIRS via NASA Earth Observatory; GeoColor by NOAA/NESDIS/STAR.</p></div>
+CREDITS-FIN -->
+<!-- LPM-DEBUT
+<div class="foot foot-credits" lang="en"><p>Sky brightness: Jurij Stare, www.lightpollutionmap.info.</p></div>
+LPM-FIN -->
+
 <noscript>
   <p class="notice">AstroBoard a besoin de JavaScript pour calculer et afficher le ciel. / AstroBoard needs JavaScript to compute and display the sky.</p>
 </noscript>
 
 <script src="lib/astronomy.browser.min.js" defer></script>
-<script type="module" src="js/app.js?v=1.0.0-10"></script>
+<script type="module" src="js/app.js?v=1.0.0-11"></script>
 </body>
 </html>

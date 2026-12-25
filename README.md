@@ -58,14 +58,16 @@ Version française : [README.fr.md](README.fr.md).
 ## Getting started
 
 [INSTALLATION.md](INSTALLATION.md) takes you from a bare Debian server to a
-working dashboard. It starts with four example cities: Paris, Washington,
-Brasilia and Singapore. You then put your own sites in their place.
+working dashboard. It starts with five [example sites](EXAMPLES.md), from the
+sky of a big city to that of a great observatory: Paris, Washington, Flagstaff,
+Paranal and Tromsø. You then put your own sites in their place.
 
 ## Documentation
 
 | Document | What it covers |
 | --- | --- |
 | [INSTALLATION.md](INSTALLATION.md) | Installing, setting up your sites, updating |
+| [EXAMPLES.md](EXAMPLES.md) | The five example sites, their equipment, and how to make your own |
 | [TECHNICAL.md](TECHNICAL.md) | How it works, settings, formulas, troubleshooting, development |
 | [CREDITS.md](CREDITS.md) | Where the data comes from, and its licenses |
 | [CHANGELOG.md](CHANGELOG.md) | What changes from one version to the next |

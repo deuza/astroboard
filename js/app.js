@@ -19,21 +19,21 @@
 
 /* global Astronomy */
 
-// "?v=1.0.0-10" est un jeton de cache, pas la version : index.html et tous les
+// "?v=1.0.0-11" est un jeton de cache, pas la version : index.html et tous les
 // imports de js/ portent le meme, et il change a chaque livraison. Un
 // navigateur qui recharge la page prend ainsi d'un bloc les fichiers de la
 // livraison, au lieu de meler a des modules neufs d'anciens modules gardes en
 // memoire. Les bibliotheques de lib/ s'en passent : elles ne changent pas d'une
 // livraison a l'autre.
-import { h, s, clear, fill, svgRoot, pathFrom, px, keepFocus } from './dom.js?v=1.0.0-10';
+import { h, s, clear, fill, svgRoot, pathFrom, px, keepFocus } from './dom.js?v=1.0.0-11';
 import {
     t, fmt, register, has, chooseLang, getLang, setLang, onLangChange,
     storeGet, storeSet, imperial, partsInZone, zoneKnown
-} from './i18n.js?v=1.0.0-10';
-import { closeLightbox } from './lightbox.js?v=1.0.0-10';
-import { Store, initClock, now, nowSec, isStale } from './store.js?v=1.0.0-10';
-import * as sky from './sky.js?v=1.0.0-10';
-import * as quality from './quality.js?v=1.0.0-10';
+} from './i18n.js?v=1.0.0-11';
+import { closeLightbox } from './lightbox.js?v=1.0.0-11';
+import { Store, initClock, now, nowSec, isStale } from './store.js?v=1.0.0-11';
+import * as sky from './sky.js?v=1.0.0-11';
+import * as quality from './quality.js?v=1.0.0-11';
 
 // Version de l'application. Git remplace ce texte par l'etiquette de la version
 // quand il fabrique une archive : "git archive", ou celles que GitHub propose
@@ -635,6 +635,21 @@ function paintFooter() {
             h('span', { class: 'foot-version' }, `${t('app.title')} ${VERSION}`.trim()),
             h('span', { class: 'foot-clock', id: 'clock' })));
     paintClock();
+    paintCredits();
+}
+
+/**
+ * Mentions des sources de index.html : eteintes a la livraison, a rallumer pour
+ * une page ouverte au public. Quand elles sont la, l'annee qu'elles portent est
+ * celle en cours.
+ */
+function paintCredits() {
+    const year = String(new Date().getFullYear());
+    for (const node of document.querySelectorAll('.credit-year')) {
+        if (node.textContent !== year) {
+            node.textContent = year;
+        }
+    }
 }
 
 function paintShell() {

@@ -29,7 +29,8 @@
 #   - Une cle inconnue est refusee : une faute de frappe ne passe pas inapercue.
 #   - Rien n'est execute : le fichier est lu comme une donnee.
 #
-# Quatre villes toutes pretes se trouvent dans astro-sites.example/.
+# Cinq lieux tout prets se trouvent dans astro-sites.example/ ; EXAMPLES.fr.md
+# et EXAMPLES.md les presentent.
 #
 # Tel quel, ce fichier decrit Paris. Pour votre lieu, quatre lignes suffisent :
 # SITE_NAME, SITE_LAT, SITE_LON et SITE_TZ. Tout le reste a une valeur par

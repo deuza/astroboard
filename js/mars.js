@@ -9,7 +9,7 @@
 
 /* global Astronomy */
 
-import { apparentDiameter } from './sky.js?v=1.0.0-10';
+import { apparentDiameter } from './sky.js?v=1.0.0-11';
 
 const DAY_MS = 86400000;
 const RAD = Math.PI / 180;

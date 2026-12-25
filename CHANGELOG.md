@@ -54,8 +54,10 @@ No version has been released yet: all of the following will make 1.0.0.
   tab still exists under its title.
 - Sites: `SITE_LABEL` sets the text of a site's button and of the browser tab,
   a first name for instance. The name of the site goes below it.
-- Installation: four example cities (Paris, Washington, Brasilia, Singapore), so
-  that the application works from the first collection on.
+- Installation: five example sites, so that the application works from the
+  first collection on. They go from the sky of a big city to that of a great
+  observatory, each with its own equipment: Paris, Washington, Flagstaff,
+  Paranal and Tromsø. [EXAMPLES.md](EXAMPLES.md) presents them.
 - Apache snippet: the `Content-Security-Policy`, `Permissions-Policy` and
   `Cross-Origin-*` headers, and `Strict-Transport-Security`, ready to enable.
 - Documentation: screenshots of every tab.
@@ -109,7 +111,8 @@ No version has been released yet: all of the following will make 1.0.0.
   setting it does not know, and the `local/` directory from your server.
 - The names of the sources and the links to their sites, on every tab but APOD and
   in the footer. The age of the data stays. [CREDITS.md](CREDITS.md) lists the
-  sources, with the credits to add to a page open to the public.
+  sources. The credits that a page open to the public must show are ready in
+  `index.html`, switched off inside two comments: one command shows them.
 - Clouds and Location: the weather model. Location: the provider of the cloud
   images.
 - Moon: the "Feature names" button and its twelve numbered marks, replaced by

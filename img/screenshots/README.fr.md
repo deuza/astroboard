@@ -3,8 +3,9 @@
 English version: [README.md](README.md). Retour au
 [README](../../README.fr.md).
 
-Ces images montrent les quatre villes d'exemple, les 23 et 24 décembre 2026. Les
-passages de satellites et les astéroïdes, qui demandent d'ordinaire des clés
+Ces images montrent Paris, l'un des cinq
+[lieux d'exemple](../../EXAMPLES.fr.md), les 23 et 24 décembre 2026.
+Les passages de satellites et les astéroïdes, qui demandent d'ordinaire des clés
 d'API, ont été préparés à partir de données d'orbite publiques. L'image du jour
 est celle du 16 novembre 2026 : NASA, ESA, CSA, STScI, JWST ; traitement :
 A. Pagan (STScI).
@@ -73,7 +74,7 @@ Les autres images et les données sont créditées dans
 
 ### Jupiter et ses lunes en 3D
 
-![Jupiter et ses lunes en 3D](fr/fullscreen-jupiter.jpg)
+![Jupiter et ses lunes en 3D](fr/fullscreen-jupiter.png)
 
 ### Un dessin agrandi : la boucle de Mars parmi les étoiles
 

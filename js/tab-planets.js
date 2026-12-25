@@ -16,12 +16,12 @@
 
 /* global Astronomy */
 
-import * as mars from './mars.js?v=1.0.0-10';
-import { dateAfter, jupiterSystem, orbitRadius, solarSystem } from './orrery.js?v=1.0.0-10';
-import { roverCard } from './rover.js?v=1.0.0-10';
-import { eased, makeScene } from './scene3d.js?v=1.0.0-10';
-import { firstOfMonth } from './i18n.js?v=1.0.0-10';
-import { zoomable } from './lightbox.js?v=1.0.0-10';
+import * as mars from './mars.js?v=1.0.0-11';
+import { dateAfter, jupiterSystem, orbitRadius, solarSystem } from './orrery.js?v=1.0.0-11';
+import { roverCard } from './rover.js?v=1.0.0-11';
+import { eased, makeScene } from './scene3d.js?v=1.0.0-11';
+import { firstOfMonth } from './i18n.js?v=1.0.0-11';
+import { zoomable } from './lightbox.js?v=1.0.0-11';
 
 export const css = 'css/tab-planets.css';
 

@@ -786,6 +786,23 @@ table.data tr.is-dim td {
     font-size: 0.86rem;
 }
 
+/* Mentions des sources : eteintes dans index.html, a rallumer pour une page
+   ouverte au public. Le second bloc suit le premier sans filet. */
+.foot-credits {
+    text-align: center;
+    line-height: 1.5;
+}
+
+.foot-credits p {
+    margin: 0;
+}
+
+.foot-credits + .foot-credits {
+    margin-top: -14px;
+    padding-top: 0;
+    border-top: 0;
+}
+
 .foot-main {
     display: flex;
     flex-wrap: wrap;

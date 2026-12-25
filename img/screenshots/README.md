@@ -3,7 +3,8 @@
 Version française : [README.fr.md](README.fr.md). Back to the
 [README](../../README.md).
 
-These pictures show the four example cities, on December 23 and 24, 2026.
+These pictures show Washington, one of the five
+[example sites](../../EXAMPLES.md), on December 23 and 24, 2026.
 The satellite passes and the asteroids, which normally need API keys, were
 prepared from public orbit data. The picture of the day is the one of November
 16, 2026: NASA, ESA, CSA, STScI, JWST; processing: A. Pagan (STScI).

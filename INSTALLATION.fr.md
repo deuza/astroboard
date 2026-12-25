@@ -64,7 +64,7 @@ LC_ALL=C ls | xargs
 Sortie attendue de la dernière commande :
 
 ```text
-CHANGELOG.md CREDITS.md INSTALLATION.fr.md INSTALLATION.md LICENSE README.fr.md README.md TECHNICAL.fr.md TECHNICAL.md catalog css img index.html js lib setup
+CHANGELOG.md CREDITS.md EXAMPLES.fr.md EXAMPLES.md INSTALLATION.fr.md INSTALLATION.md LICENSE README.fr.md README.md TECHNICAL.fr.md TECHNICAL.md catalog css img index.html js lib setup
 ```
 
 Les commandes de la partie 2 se lancent toutes depuis ce dossier.
@@ -72,7 +72,7 @@ Les commandes de la partie 2 se lancent toutes depuis ce dossier.
 ### 2.2 Passer les essais hors ligne
 
 Le script de collecte et le contrôle des liens de l'onglet Apprendre sont
-livrés avec 586 contrôles qui tournent sans réseau et sans clé, contre de
+livrés avec 592 contrôles qui tournent sans réseau et sans clé, contre de
 faux services. Ils n'écrivent que dans un dossier temporaire.
 
 ```sh
@@ -82,9 +82,9 @@ runuser -u www-data -- sh setup/tests/run-tests.sh | tail -n 3
 Sortie attendue (une à deux minutes) :
 
 ```text
-ok 585 - liens : titres en double ou vides, comptes une fois ou pas du tout
-ok 586 - journal et sorties de tous ces tests : aucune cle
-# 586 controles, 0 echec(s)
+ok 591 - liens : titres en double ou vides, comptes une fois ou pas du tout
+ok 592 - journal et sorties de tous ces tests : aucune cle
+# 592 controles, 0 echec(s)
 ```
 
 ### 2.3 Installer la page, le script et les réglages
@@ -110,7 +110,7 @@ Le script et les réglages ensuite. Sur un serveur où `/var/www/api_keys` exist
 déjà, regardez d'abord ce qu'il contient. La deuxième commande remet son
 propriétaire, son groupe et ses droits à `root:www-data`, `750`. La troisième
 remplace un `astro.conf` déjà en place, et la quatrième tout fichier de lieu du
-même nom qu'une ville d'exemple : mettez les vôtres de côté.
+même nom qu'un lieu d'exemple : mettez les vôtres de côté.
 
 ```sh
 install -m 755 -o root -g root setup/astro-fetch /usr/local/bin/astro-fetch
@@ -127,9 +127,11 @@ Sortie attendue :
 astro-fetch 1.0.0
 ```
 
-Quatre villes d'exemple sont maintenant en place : Paris, Washington, Brasilia
-et Singapour. L'application fonctionne avec elles dès la première collecte ; la
-[partie 3](#3-régler-vos-lieux) dit comment mettre vos lieux à la place.
+Cinq lieux d'exemple sont maintenant en place, du ciel d'une grande ville à
+celui d'un grand observatoire : Paris, Washington, Flagstaff, Paranal et Tromsø.
+L'application fonctionne avec eux dès la première collecte.
+[EXAMPLES.fr.md](EXAMPLES.fr.md) dit ce que chacun montre, et la
+[partie 3](#3-régler-vos-lieux) comment mettre vos lieux à leur place.
 
 ### 2.4 Vérifier la configuration
 
@@ -140,13 +142,13 @@ serveur web. La commande `check` ne fait aucune requête réseau.
 runuser -u www-data -- astro-fetch check
 ```
 
-Sortie attendue, sans aucune clé. Les trois autres villes, à la place de
-`[...]`, se lisent comme la première :
+Sortie attendue, sans aucune clé. Les quatre autres lieux, à la place de
+`[...]`, se lisent comme le premier, chacun avec son matériel :
 
 ```text
 astro-fetch 1.0.0 - verification sans reseau
 conf       /var/www/api_keys/astro.conf
-sites      /var/www/api_keys/astro-sites, 4 site(s)
+sites      /var/www/api_keys/astro-sites, 5 site(s)
 langue     auto
 donnees    /var/www/html/astro/data, inscriptible
 [general]
@@ -175,7 +177,7 @@ source     metar        active
 source     clouds       active
 source     passes       eteinte  cle absente
 [...]
-resultat   configuration valide, 4 site(s), 37 source(s) active(s), 11 eteinte(s)
+resultat   configuration valide, 5 site(s), 43 source(s) active(s), 15 eteinte(s)
 ```
 
 `check` n'affiche jamais vos coordonnées. Une erreur de configuration est
@@ -188,7 +190,7 @@ n'est collecté tant qu'elle n'est pas corrigée.
 runuser -u www-data -- astro-fetch -v all
 ```
 
-Sortie attendue (deux à quatre minutes) :
+Sortie attendue (deux à cinq minutes) :
 
 ```text
 [general]
@@ -212,7 +214,7 @@ metar        ok
 clouds       ok
 passes       eteinte  cle absente
 [...]
-bilan : 37 rafraichie(s), 0 en echec, 0 a jour, 11 eteinte(s)
+bilan : 43 rafraichie(s), 0 en echec, 0 a jour, 15 eteinte(s)
 ```
 
 Une source en panne s'écrit `ECHEC` suivi de la cause (`HTTP 429`,
@@ -222,7 +224,7 @@ en place et le cron réessaiera un quart d'heure plus tard.
 ### 2.6 Ouvrir la page
 
 Ouvrez `http://VOTRE-SERVEUR/astro/` dans un navigateur. Vous devez voir un
-bouton par ville et l'onglet "Ce soir" de Paris, avec la frise des sept
+bouton par lieu et l'onglet "Ce soir" de Paris, avec la frise des sept
 prochaines nuits, comme sur ces
 [captures d'écran](img/screenshots/README.fr.md). Tant qu'aucune clé n'est posée
 ([3.5](#35-clés-dapi)), l'onglet Satellites reste vide.
@@ -312,8 +314,8 @@ le cron tournait à cet instant : relancez-la une minute plus tard.
 Chaque fichier `.conf` du dossier `astro-sites/` décrit un lieu. À partir de
 deux lieux, chacun a son bouton en haut de la page.
 
-Pour mettre votre lieu à la place des villes d'exemple, partez de
-`site.conf.example`, qui explique chaque réglage. Quatre lignes suffisent :
+Pour mettre votre lieu à la place des [lieux d'exemple](EXAMPLES.fr.md), partez
+de `site.conf.example`, qui explique chaque réglage. Quatre lignes suffisent :
 `SITE_NAME` (son nom), `SITE_LAT` et `SITE_LON` (sa position), et `SITE_TZ` (son
 fuseau horaire, comme `America/Chicago` : `timedatectl list-timezones` les donne
 tous).
@@ -322,7 +324,7 @@ tous).
 cd /var/www/api_keys/astro-sites
 install -m 640 -o root -g www-data /usr/local/src/astroboard/setup/site.conf.example 10-maison.conf
 vi 10-maison.conf
-rm 10-paris.conf 20-washington.conf 30-brasilia.conf 40-singapore.conf
+rm 10-paris.conf 20-washington.conf 30-flagstaff.conf 40-paranal.conf 50-tromso.conf
 runuser -u www-data -- astro-fetch check | tail -n 1
 ```
 
@@ -553,8 +555,9 @@ demande aucun** : la page et `data/` sont servis à quiconque peut joindre le
 serveur.
 
 Si vous laissez la page ouverte au public, plusieurs sources demandent une
-mention visible : [CREDITS.md](CREDITS.md#if-your-page-is-open-to-the-public)
-donne le bloc à coller. L'image du jour demande souvent l'accord de son auteur
+mention visible. Ces mentions sont prêtes dans `index.html`, éteintes :
+[CREDITS.md](CREDITS.md#if-your-page-is-open-to-the-public) donne la commande
+qui les affiche. L'image du jour demande souvent l'accord de son auteur
 (`SHOW_APOD=0` la retire).
 
 ### 4.1 Installer l'extrait
@@ -657,7 +660,7 @@ runuser -u www-data -- sh setup/tests/run-tests.sh | tail -n 1
 Dernière ligne attendue (le nombre de contrôles change d'une version à l'autre) :
 
 ```text
-# 586 controles, 0 echec(s)
+# 592 controles, 0 echec(s)
 ```
 
 Si aucun contrôle n'échoue, installez la page et le script, puis vérifiez la
@@ -682,10 +685,12 @@ qu'elle est là. De même, effacez de vos fichiers un réglage que le
 fichier et la ligne.
 
 Vos fichiers de `/var/www/api_keys/` et le dossier `data/` ne sont pas touchés.
-Un bloc de crédits collé dans `index.html`, lui, est effacé : collez-le de
-nouveau. Rechargez ensuite (F5) toute page restée ouverte : ses anciens modules
-ne vont pas avec les nouveaux fichiers. Un fichier retiré du projet entre deux
-livraisons reste en place, sans effet.
+Les mentions des sources que vous avez rallumées dans `index.html`, elles, sont
+de nouveau éteintes : rallumez-les
+([CREDITS.md](CREDITS.md#if-your-page-is-open-to-the-public)). Rechargez
+ensuite (F5) toute page restée ouverte : ses anciens modules ne vont pas avec
+les nouveaux fichiers. Un fichier retiré du projet entre deux livraisons reste
+en place, sans effet.
 
 L'extrait Apache que vous avez installé ne change pas non plus. Pour voir ce que
 celui du projet a de nouveau :

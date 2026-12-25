@@ -12,7 +12,7 @@
 // brouillard et la visibilite.
 // =============================================================================
 
-import { zoomable } from './lightbox.js?v=1.0.0-10';
+import { zoomable } from './lightbox.js?v=1.0.0-11';
 
 export const css = 'css/tab-clouds.css';
 

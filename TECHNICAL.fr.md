@@ -59,7 +59,7 @@ services publics --HTTPS--> astro-fetch (cron, www-data) --> data/ --> page --> 
   nasa.key  space.key  meteofrance.key
 /usr/local/bin/astro-fetch       script de collecte
 /usr/local/src/astroboard/       clone du dépôt : documentation, essais et exemples
-                                 (dont quatre villes)
+                                 (dont cinq lieux, voir EXAMPLES.fr.md)
 /etc/cron.d/astro                planification
 ```
 
@@ -333,7 +333,8 @@ data/sites/IDENT/*.jpg *.png   lumières nocturnes, images des nuages
   couleurs, une par direction visée, et écarte celles dont la transmission a
   été coupée, reconnues à leur poids.
 - **Pied de page** : dédicace si `DEDICATED_TO` est renseigné, nom et version de
-  l'application, heure du lieu.
+  l'application, heure du lieu. Dessous, une fois rallumées dans `index.html`,
+  les mentions des sources, dont la page tient l'année à jour.
 - **Apprendre** : 1008 entrées en 29 thèmes, lues dans `catalog/learn.json` :
   les mots qu'emploie la page et ceux qui aident à aller plus loin, chacun
   avec une phrase d'explication. Trois thèmes sont des listes tirées des
@@ -348,10 +349,11 @@ data/sites/IDENT/*.jpg *.png   lumières nocturnes, images des nuages
   rattachés à un onglet de la page. Quatre
   portails de Wikipédia ouvrent l'onglet. Il ne lit rien ailleurs que sur
   votre serveur : il n'affiche que des liens.
-- **Liens externes** : ceux de l'onglet Apprendre, vers Wikipédia, et celui de
-  l'onglet APOD, vers la page d'origine de l'image. Ils s'ouvrent dans un
-  nouvel onglet du navigateur, sans dire au site d'arrivée d'où vient le
-  visiteur. Rien ne les suit sans un geste de sa part.
+- **Liens externes** : ceux de l'onglet Apprendre, vers Wikipédia, celui de
+  l'onglet APOD, vers la page d'origine de l'image, et, une fois les mentions
+  rallumées, ceux d'Open-Meteo et de sa licence. Ils s'ouvrent dans un nouvel
+  onglet du navigateur, sans dire au site d'arrivée d'où vient le visiteur.
+  Rien ne les suit sans un geste de sa part.
 
 La page se rafraîchit toute seule toutes les cinq minutes. Elle vise les
 navigateurs récents (Firefox, Chrome, Safari 15.4 ou plus) et a été essayée
@@ -623,9 +625,11 @@ telle trace.
   ([guide](INSTALLATION.fr.md#42-demander-un-mot-de-passe)) ou floutez les
   positions.
 - À part l'image du jour, la page ne nomme aucune de ses sources de données.
-  Si elle est ouverte au public, certaines demandent une mention visible : voyez
-  [CREDITS.md](CREDITS.md#if-your-page-is-open-to-the-public). L'onglet
-  Apprendre nomme Wikipédia, vers qui il renvoie, sans rien en recopier.
+  Si elle est ouverte au public, certaines demandent une mention visible : ces
+  mentions sont prêtes dans `index.html`, dans deux commentaires, et
+  [CREDITS.md](CREDITS.md#if-your-page-is-open-to-the-public) donne la commande
+  qui les affiche. L'onglet Apprendre nomme Wikipédia, vers qui il renvoie, sans
+  rien en recopier.
 - Dans un clone du dépôt servi tel quel, `data/` se remplit à côté du code : le
   fichier `.gitignore` du projet le garde hors de vos commits, avec la position
   arrondie de vos lieux.
@@ -668,7 +672,7 @@ eslint --config setup/tools/eslint.config.mjs js setup/tools
 node setup/tools/build-catalogs.mjs --celestial DOSSIER --world DOSSIER
 ```
 
-La première finit par `# 586 controles, 0 echec(s)` ; lancez-la sous un
+La première finit par `# 592 controles, 0 echec(s)` ; lancez-la sous un
 utilisateur ordinaire, elle refuse root. `shellcheck` et `eslint` n'affichent
 rien. La dernière est montrée en [9.3](#93-refaire-les-catalogues).
 
@@ -699,7 +703,7 @@ cache que portent `index.html` et les imports. Sans cela, un navigateur peut
 garder d'anciens fichiers pendant des heures, même après Ctrl+F5 :
 
 ```sh
-sed -i 's/?v=1\.0\.0-10/?v=1.0.0-11/g' index.html js/*.js
+sed -i 's/?v=1\.0\.0-11/?v=1.0.0-12/g' index.html js/*.js
 ```
 
 Cette commande n'affiche rien.
