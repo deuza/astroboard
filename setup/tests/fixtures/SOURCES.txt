@@ -2,7 +2,7 @@ Jeux d'essai des tests hors ligne d'astro-fetch
 ===============================================
 
 Reponses reelles, capturees le 23 decembre 2026 pour Paris (48.86, 2.35),
-sans aucune cle personnelle (les bulletins de KFLG et d'ENTC, le 25) :
+sans aucune cle personnelle (les bulletins de KDEN, de KFLG et d'ENTC, le 25) :
 
   om-elevation.json, om-forecast-1model.json, om-forecast-2models.json,
   om-grid-1model.json, om-grid-2models.json, om-air.json
@@ -10,7 +10,7 @@ sans aucune cle personnelle (les bulletins de KFLG et d'ENTC, le 25) :
   7timer.json
       7Timer, produit ASTRO.
   metar.json
-      NOAA Aviation Weather Center, aerodromes LFPO, KDFW, KDCA, KFLG et ENTC.
+      NOAA Aviation Weather Center, aerodromes LFPO, KDEN, KDCA, KFLG et ENTC.
   kp-observed.json, kp-forecast.json, ovation.json.gz
       NOAA Space Weather Prediction Center.
   neows.json

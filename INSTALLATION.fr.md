@@ -318,7 +318,7 @@ deux lieux, chacun a son bouton en haut de la page.
 Pour mettre votre lieu à la place des [lieux d'exemple](EXAMPLES.fr.md), partez
 de `site.conf.example`, qui explique chaque réglage. Quatre lignes suffisent :
 `SITE_NAME` (son nom), `SITE_LAT` et `SITE_LON` (sa position), et `SITE_TZ` (son
-fuseau horaire, comme `America/Chicago` : `timedatectl list-timezones` les donne
+fuseau horaire, comme `America/Denver` : `timedatectl list-timezones` les donne
 tous).
 
 ```sh
@@ -460,7 +460,7 @@ changer.
 Tous ces réglages sont facultatifs, et vont dans le fichier du lieu.
 
 **METAR** (`METAR_ID`), le bulletin météo d'un aérodrome : le code OACI à quatre
-lettres du plus proche (`LFPO` pour Orly, `KDFW` pour Dallas-Fort Worth).
+lettres du plus proche (`LFPO` pour Orly, `KDEN` pour Denver).
 
 **Image des nuages** (`CLOUD_IMAGE`) : `eumetsat` pour l'Europe et l'Afrique,
 `goes-east` pour les Amériques, `none` ailleurs.

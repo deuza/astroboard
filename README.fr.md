@@ -1,4 +1,4 @@
-# AstroBoard
+# Astro Board
 
 [![License: CC0](https://img.shields.io/badge/license-CC0_1.0-lightgrey.svg?style=plastic)](https://creativecommons.org/publicdomain/zero/1.0/)
 ![Hack The Planet](https://img.shields.io/badge/hack-the--planet-black?style=plastic&logo=Debian&logoColor=white)
@@ -90,6 +90,6 @@ Le code est dans le domaine public, sous [CC0 1.0](LICENSE). Les bibliothèques
 et les données tierces gardent leur licence, indiquée dans
 [CREDITS.md](CREDITS.md).
 
-AstroBoard est un projet personnel, sans lien avec les organismes cités.
+Astro Board est un projet personnel, sans lien avec les organismes cités.
 
 <p align="center">Maintained with ❤️ by <a href="https://github.com/deuza">DeuZa</a></p>

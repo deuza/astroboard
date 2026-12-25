@@ -1,4 +1,4 @@
-# AstroBoard
+# Astro Board
 
 [![License: CC0](https://img.shields.io/badge/license-CC0_1.0-lightgrey.svg?style=plastic)](https://creativecommons.org/publicdomain/zero/1.0/)
 ![Hack The Planet](https://img.shields.io/badge/hack-the--planet-black?style=plastic&logo=Debian&logoColor=white)
@@ -83,7 +83,7 @@ schedule, and the Apache or nginx files if you used them. They are in
 The code is in the public domain, under [CC0 1.0](LICENSE). Third-party
 libraries and data keep their own licenses, listed in [CREDITS.md](CREDITS.md).
 
-AstroBoard is a personal project, not affiliated with the organizations it
+Astro Board is a personal project, not affiliated with the organizations it
 cites.
 
 <p align="center">Maintained with ❤️ by <a href="https://github.com/deuza">DeuZa</a></p>

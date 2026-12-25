@@ -525,7 +525,7 @@ run check
 t "un guillemet non ferme est refuse" err_has 'guillemet non ferme'
 
 fresh
-printf 'SITE_NAME="Paris" Texas\n' >> "$SFILE"
+printf 'SITE_NAME="Paris" Colorado\n' >> "$SFILE"
 run check
 t "du texte apres un guillemet fermant est refuse" err_has 'texte inattendu'
 
@@ -902,7 +902,7 @@ section "Variantes"
 
 fresh
 setc WEATHER_MODEL best_match
-setc METAR_ID kdfw
+setc METAR_ID kden
 setc MF_STATION_TEMP 01014002
 setc MF_STATION_WIND 01014002
 setc MF_STATION_VISI ''
@@ -914,7 +914,7 @@ tj "un seul modele : variables sans suffixe" forecast.json \
 tj "un seul modele : grille complete" grid.json \
     '(.cloud | length) == 72 and (.cloud[0] | length) == 35 and (.cloud | flatten | map(select(type == "null")) | length) == 0'
 tj "metar : code en minuscules accepte, trois couches, 10 miles et plus" metar.json \
-    '.id == "KDFW" and (.clouds | length) == 3 and .clouds[0] == {cover: "SCT", base: 4000} and .visib == 10 and .visib_plus and .wgst == null'
+    '.id == "KDEN" and (.clouds | length) == 3 and .clouds[0] == {cover: "FEW", base: 11000} and .visib == 10 and .visib_plus and .wgst == null'
 tj "meteofrance : zero de tete conserve, temperature negative" meteofrance.json \
     '(.stations | length) == 1 and .stations[0].id == "01014002" and .stations[0].name == "ARBENT" and .stations[0].temp == -1.8
      and .roles == {temp: "01014002", wind: "01014002", visibility: null}'
@@ -961,13 +961,13 @@ tg "aurora : hemisphere sud pour une latitude negative" aurora.json \
 
 # Chemin goes-east : heure de la derniere image demandee a GIBS.
 fresh
-setc SITE_LAT 32.8974
-setc SITE_LON -97.022
+setc SITE_LAT 39.8466
+setc SITE_LON -104.6562
 setc CLOUD_IMAGE goes-east
 run -v clouds
 t "goes-east : clouds reussit" rc_is 0
 tj "goes-east : heure annoncee par GIBS retenue" clouds.json \
-    '.provider == "goes-east" and .bbox == {lat_min: 27.9, lon_min: -105.95, lat_max: 37.9, lon_max: -88.09}
+    '.provider == "goes-east" and .bbox == {lat_min: 34.85, lon_min: -114.43, lat_max: 44.85, lon_max: -94.89}
      and .images[0].time == 1797985800 and .images[1].time == 1797985800 and .images[0].layer == "GOES-East_ABI_Band13_Clean_Infrared"'
 t "goes-east : image demandee avec son heure" req_has 'gibs-ir-time.*&TIME=2026-12-23T00:30:00Z'
 forget
@@ -1606,25 +1606,25 @@ t "cle ajoutee : la source se rallume au passage suivant" test "$(routes | tr ' 
 section "Plusieurs sites"
 # =============================================================================
 
-# Trois sites : Paris avec toutes ses sources, un site au Texas sans station
+# Trois sites : Paris avec toutes ses sources, un site au Colorado sans station
 # Meteo-France, un site de l'hemisphere sud reduit au minimum.
 three_sites() {
     fresh
-    site_add 20-texas.conf 'SITE_NAME="Texas"' 'SITE_LAT=32.8974' 'SITE_LON=-97.022' \
-        'SITE_TZ=America/Chicago' 'METAR_ID=KDFW' 'CLOUD_IMAGE=goes-east' 'SQM=17,81' 'BORTLE=8-9'
+    site_add 20-colorado.conf 'SITE_NAME="Colorado"' 'SITE_LAT=39.8466' 'SITE_LON=-104.6562' \
+        'SITE_TZ=America/Denver' 'METAR_ID=KDEN' 'CLOUD_IMAGE=goes-east' 'SQM=17,81' 'BORTLE=8-9'
     site_add 30-sud.conf 'SITE_NAME="Le Cap"' 'SITE_LAT=-33.92' 'SITE_LON=18.42' 'SITE_TZ=Africa/Johannesburg'
 }
 
 three_sites
 setc SITE_LABEL Ada
 run check
-t "trois sites : check les presente dans l'ordre" scopes_are '[general] [site essai] [site texas] [site sud]'
+t "trois sites : check les presente dans l'ordre" scopes_are '[general] [site essai] [site colorado] [site sud]'
 t "trois sites : 34 sources actives, 4 eteintes" out_has '3 site(s), 34 source(s) active(s), 4 eteinte(s)'
 t "trois sites : hors de France, aucune station, et check le dit ainsi" test "$(grep -c -E \
     '^source +meteofrance +eteinte +aucune station Meteo-France pour ce site$' "$WORK/out")" -eq 2
 run -v all
 t "trois sites : all reussit" rc_is 0
-t "trois sites : all les traite dans l'ordre" scopes_are '[general] [site essai] [site texas] [site sud]'
+t "trois sites : all les traite dans l'ordre" scopes_are '[general] [site essai] [site colorado] [site sud]'
 t "trois sites : bilan d'ensemble" out_has '^bilan : 34 rafraichie(s), 0 en echec, 0 a jour, 4 eteinte(s)$'
 t "trois sites : 66 requetes" nreq_is . 66
 t "sources generales : collectees une seule fois" \
@@ -1632,21 +1632,21 @@ t "sources generales : collectees une seule fois" \
 t "sources de site : collectees pour chaque site" \
     test "$(nreq '^forecast$') $(nreq '^seeing$') $(nreq '^pass-25544$') $(nreq '^metar$')" = '3 3 3 2'
 tg "app.json : trois sites dans l'ordre, le texte de bouton du premier ne passe pas aux suivants" app.json \
-    '.sites == [{id: "essai", name: "Paris", tz: "Europe/Paris", label: "Ada"}, {id: "texas", name: "Texas", tz: "America/Chicago"},
+    '.sites == [{id: "essai", name: "Paris", tz: "Europe/Paris", label: "Ada"}, {id: "colorado", name: "Colorado", tz: "America/Denver"},
                 {id: "sud", name: "Le Cap", tz: "Africa/Johannesburg"}]'
 tg "aurora : les deux hemispheres, puisqu'un site est au sud" aurora.json \
     '.hemispheres == ["north", "south"] and (.north.points | length) == 6654 and (.south.points | length) == 11465'
 t "chaque site recoit sa propre position arrondie" \
-    test "$(grep -c -E 'forecast\?latitude=(48\.86&longitude=2\.35|32\.90&longitude=-97\.02|-33\.92&longitude=18\.42)&' "$STUB/requests.log")" -eq 3
-use_site texas 20-texas.conf
-tj "site texas : son site.json, ses reglages" site.json \
-    '.id == "texas" and .site.lat == 32.9 and .site.lon == -97.02 and .site.tz == "America/Chicago"
-     and .observing.sqm == 17.81 and .observing.bortle == "8-9" and .metar == "KDFW" and .clouds == "goes-east"
+    test "$(grep -c -E 'forecast\?latitude=(48\.86&longitude=2\.35|39\.85&longitude=-104\.66|-33\.92&longitude=18\.42)&' "$STUB/requests.log")" -eq 3
+use_site colorado 20-colorado.conf
+tj "site colorado : son site.json, ses reglages" site.json \
+    '.id == "colorado" and .site.lat == 39.85 and .site.lon == -104.66 and .site.tz == "America/Denver"
+     and .observing.sqm == 17.81 and .observing.bortle == "8-9" and .metar == "KDEN" and .clouds == "goes-east"
      and .weather.models == ["best_match"] and .modules.meteofrance == false'
-tj "site texas : son METAR, pas celui du voisin" metar.json '.id == "KDFW"'
-tj "site texas : ses nuages viennent de GOES-East" clouds.json '.provider == "goes-east" and .bbox.lon_min < -100'
-t "site texas : rien n'est herite du site precedent" none_exist meteofrance.json
-tj "site texas : son propre etat" status.json \
+tj "site colorado : son METAR, pas celui du voisin" metar.json '.id == "KDEN"'
+tj "site colorado : ses nuages viennent de GOES-East" clouds.json '.provider == "goes-east" and .bbox.lon_min < -100'
+t "site colorado : rien n'est herite du site precedent" none_exist meteofrance.json
+tj "site colorado : son propre etat" status.json \
     '(.sources | length) == 10 and .sources.meteofrance.state == "off" and .sources.forecast.state == "ok"'
 use_site sud 30-sud.conf
 tj "site sud : reglages par defaut, sources a identifiant eteintes" site.json \
@@ -1658,16 +1658,16 @@ tj "site essai : inchange par ses voisins" site.json '.site.lat == 48.86 and .me
 t "trois sites : aucune cle dans data/" secret_free "$DATA"
 
 run status
-t "status : une section par portee" scopes_are '[general] [site essai] [site texas] [site sud]'
-run -s texas status
-t "status -s : la section generale et ce site seulement" scopes_are '[general] [site texas]'
+t "status : une section par portee" scopes_are '[general] [site essai] [site colorado] [site sud]'
+run -s colorado status
+t "status -s : la section generale et ce site seulement" scopes_are '[general] [site colorado]'
 
 # Option -s : un seul site.
 forget
-run -v -s texas forecast
-t "option -s : un seul site traite" scopes_are '[site texas]'
+run -v -s colorado forecast
+t "option -s : un seul site traite" scopes_are '[site colorado]'
 t "option -s : une seule requete, a la position de ce site" \
-    test "$(nreq .) $(grep -c 'latitude=32\.90&longitude=-97\.02&' "$STUB/requests.log")" = '1 1'
+    test "$(nreq .) $(grep -c 'latitude=39\.85&longitude=-104\.66&' "$STUB/requests.log")" = '1 1'
 forget
 run -s sud all
 t "option -s avec all : sources generales et ce site" routes_are \
@@ -1681,7 +1681,7 @@ run metar
 t "panne chez un site : code de retour 1" rc_is 1
 tlog "panne chez un site : le journal nomme ce site" 'essai/metar : echec (HTTP 500)'
 tj "panne chez un site : son etat passe en erreur" status.json '.sources.metar.state == "error"'
-use_site texas 20-texas.conf
+use_site colorado 20-colorado.conf
 tj "panne chez un site : le voisin est servi" status.json ".sources.metar.state == \"ok\" and .sources.metar.ok == $((T0 + 60))"
 use_site essai 10-essai.conf
 
@@ -1704,11 +1704,11 @@ fresh
 run auto
 forget
 CLOCK=$((T0 + 300))
-site_add 20-texas.conf 'SITE_NAME="Texas"' 'SITE_LAT=32.8974' 'SITE_LON=-97.022' 'SITE_TZ=America/Chicago'
+site_add 20-colorado.conf 'SITE_NAME="Colorado"' 'SITE_LAT=39.8466' 'SITE_LON=-104.6562' 'SITE_TZ=America/Denver'
 run auto
 t "site ajoute : seules ses sources sont collectees" routes_are \
     'air elevation forecast grid lights pass-20580 pass-25544 pass-48274 seeing'
-tg "site ajoute : app.json a un site de plus" app.json '[.sites[] | .id] == ["essai", "texas"]'
+tg "site ajoute : app.json a un site de plus" app.json '[.sites[] | .id] == ["essai", "colorado"]'
 forget
 CLOCK=$((T0 + 600))
 site_add 30-sud.conf 'SITE_NAME="Le Cap"' 'SITE_LAT=-33.92' 'SITE_LON=18.42'
@@ -1719,13 +1719,13 @@ tg "site ajoute dans l'autre hemisphere : les deux moities sont gardees" aurora.
 # Retrait d'un site : son dossier de donnees disparait, les autres restent.
 forget
 CLOCK=$((T0 + 660))
-rm -f "$SITES/20-texas.conf"
+rm -f "$SITES/20-colorado.conf"
 run auto
-t "site retire : son dossier de donnees disparait" test ! -e "$DATA/sites/texas"
+t "site retire : son dossier de donnees disparait" test ! -e "$DATA/sites/colorado"
 t "site retire : le dossier du premier site reste" test -s "$DATA/sites/essai/forecast.json"
 t "site retire : celui du troisieme aussi" test -s "$DATA/sites/sud/forecast.json"
 tg "site retire : app.json ne l'a plus" app.json '[.sites[] | .id] == ["essai", "sud"]'
-tlog "site retire : le journal le note" 'site texas : fichier de site disparu'
+tlog "site retire : le journal le note" 'site colorado : fichier de site disparu'
 t "site retire : aucune requete" nreq_is . 0
 mkdir "$DATA/sites/Pas-Un-Site" "$DATA/sites/vieux"
 printf 'x\n' > "$DATA/sites/vieux/forecast.json"

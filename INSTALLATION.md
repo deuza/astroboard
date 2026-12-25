@@ -342,7 +342,7 @@ sites on, each has its button at the top of the page.
 To put your own site in place of the [example sites](EXAMPLES.md), start from
 `site.conf.example`, which explains every setting (in French). Four lines are
 enough: `SITE_NAME` (its name), `SITE_LAT` and `SITE_LON` (its position), and
-`SITE_TZ` (its time zone, such as `America/Chicago`:
+`SITE_TZ` (its time zone, such as `America/Denver`:
 `timedatectl list-timezones` lists them all).
 
 ```sh
@@ -480,7 +480,7 @@ measurements block is flagged as stale in the page. Replace the content of
 All these settings are optional, and go into the file of the site.
 
 **METAR** (`METAR_ID`), the weather report of an airfield: the four-letter ICAO
-code of the nearest one (`LFPO` for Paris-Orly, `KDFW` for Dallas-Fort Worth).
+code of the nearest one (`LFPO` for Paris-Orly, `KDEN` for Denver).
 
 **Cloud image** (`CLOUD_IMAGE`): `eumetsat` for Europe and Africa, `goes-east`
 for the Americas, `none` elsewhere.
