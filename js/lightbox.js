@@ -18,8 +18,8 @@
 //   roundButton()   un bouton rond quelconque, au meme dessin que la croix
 // =============================================================================
 
-import { h, s, fill } from './dom.js?v=1.0.0-9';
-import { t } from './i18n.js?v=1.0.0-9';
+import { h, s, fill } from './dom.js?v=1.0.0-10';
+import { t } from './i18n.js?v=1.0.0-10';
 
 let opened = null;
 // Instant de la derniere fermeture d'une fenetre.

@@ -20,7 +20,7 @@
 // rayon terrestre : les satellites les plus proches y tiennent, a l'echelle.
 // =============================================================================
 
-import * as sat from './sat.js?v=1.0.0-9';
+import * as sat from './sat.js?v=1.0.0-10';
 
 const RAD = Math.PI / 180;
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));

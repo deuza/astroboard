@@ -8,7 +8,7 @@
 // video, son image fixe est montree, et un lien mene a la video.
 // =============================================================================
 
-import { openPhotos, photoButton } from './lightbox.js?v=1.0.0-9';
+import { openPhotos, photoButton } from './lightbox.js?v=1.0.0-10';
 
 export const css = 'css/tab-apod.css';
 

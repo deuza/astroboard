@@ -16,8 +16,8 @@
 // estimation.
 // =============================================================================
 
-import { earthCard, restEarth } from './earth.js?v=1.0.0-9';
-import { openPhotos, photoButton, zoomable } from './lightbox.js?v=1.0.0-9';
+import { earthCard, restEarth } from './earth.js?v=1.0.0-10';
+import { openPhotos, photoButton, zoomable } from './lightbox.js?v=1.0.0-10';
 
 export const css = 'css/tab-space.css';
 

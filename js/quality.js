@@ -14,7 +14,7 @@
 // s'y ajouter : un ciel couvert ne peut pas obtenir une bonne note.
 // =============================================================================
 
-import { sunAltitude, horizontal } from './sky.js?v=1.0.0-9';
+import { sunAltitude, horizontal } from './sky.js?v=1.0.0-10';
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const isNum = (x) => typeof x === 'number' && Number.isFinite(x);

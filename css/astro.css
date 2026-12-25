@@ -428,18 +428,6 @@ html {
     border-color: var(--poor);
 }
 
-.error-detail {
-    margin: 10px 0 0;
-    padding: 10px;
-    overflow-x: auto;
-    background: var(--bg);
-    border-radius: 8px;
-    color: var(--muted);
-    font-family: var(--mono);
-    font-size: 0.82rem;
-    white-space: pre-wrap;
-}
-
 .empty {
     color: var(--faint);
     font-style: italic;
@@ -459,10 +447,6 @@ html {
 .big small {
     font-size: 1rem;
     font-weight: 400;
-    color: var(--muted);
-}
-
-.muted {
     color: var(--muted);
 }
 
@@ -733,10 +717,6 @@ table.data tr.is-dim td {
     stroke-width: 2;
     stroke-linejoin: round;
     stroke-linecap: round;
-}
-
-.chart .curve-accent {
-    stroke: var(--accent);
 }
 
 .chart .now-line {
@@ -1350,6 +1330,7 @@ html.night .box-count {
 
     .tab[aria-selected="true"],
     .site-tab[aria-pressed="true"],
+    .tool[aria-pressed="true"],
     .le-chip[aria-pressed="true"] {
         outline: 3px solid Highlight;
         outline-offset: -3px;

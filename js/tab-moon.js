@@ -23,9 +23,9 @@
 
 /* global Astronomy */
 
-import { storeGet, storeSet } from './i18n.js?v=1.0.0-9';
-import { expandButton, openLightbox } from './lightbox.js?v=1.0.0-9';
-import { moonQuarterTime } from './sky.js?v=1.0.0-9';
+import { storeGet, storeSet } from './i18n.js?v=1.0.0-10';
+import { expandButton, openLightbox } from './lightbox.js?v=1.0.0-10';
+import { moonQuarterTime } from './sky.js?v=1.0.0-10';
 
 export const css = 'css/tab-moon.css';
 

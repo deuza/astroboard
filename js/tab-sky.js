@@ -25,8 +25,8 @@
 
 /* global Astronomy */
 
-import { expandButton, openLightbox, zoomable } from './lightbox.js?v=1.0.0-9';
-import * as sat from './sat.js?v=1.0.0-9';
+import { expandButton, openLightbox, zoomable } from './lightbox.js?v=1.0.0-10';
+import * as sat from './sat.js?v=1.0.0-10';
 
 export const css = 'css/tab-sky.css';
 

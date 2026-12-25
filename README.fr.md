@@ -1,5 +1,14 @@
 # AstroBoard
 
+[![License: CC0](https://img.shields.io/badge/license-CC0_1.0-lightgrey.svg?style=plastic)](https://creativecommons.org/publicdomain/zero/1.0/)
+![Hack The Planet](https://img.shields.io/badge/hack-the--planet-black?style=plastic&logo=Debian&logoColor=white)
+![Built With Love](https://img.shields.io/badge/built%20with-%E2%9D%A4%20by%20DeuZa-red?style=plastic)
+
+![GitHub release](https://img.shields.io/github/v/release/deuza/astroboard?label=release&style=plastic)
+[![GitHub last commit](https://img.shields.io/github/last-commit/deuza/astroboard?style=plastic)](https://github.com/deuza/astroboard/commits/main)
+![GitHub commit activity](https://img.shields.io/github/commit-activity/t/deuza/astroboard?style=plastic)
+![GitHub code size in bytes](https://img.shields.io/github/languages/code-size/deuza/astroboard?style=plastic)
+
 Un tableau de bord d'astronomie pour un ou plusieurs lieux d'observation. Il
 répond à deux questions : le ciel sera-t-il beau cette nuit, et qu'y aura-t-il à
 voir ?
@@ -73,3 +82,5 @@ et les données tierces gardent leur licence, indiquée dans
 [CREDITS.md](CREDITS.md).
 
 AstroBoard est un projet personnel, sans lien avec les organismes cités.
+
+<p align="center">Maintained with ❤️ by <a href="https://github.com/deuza">DeuZa</a></p>

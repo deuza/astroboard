@@ -34,8 +34,8 @@
 // defaut, la page donne les deux directions connues qui l'encadrent.
 // =============================================================================
 
-import { zoomable } from './lightbox.js?v=1.0.0-9';
-import * as sat from './sat.js?v=1.0.0-9';
+import { zoomable } from './lightbox.js?v=1.0.0-10';
+import * as sat from './sat.js?v=1.0.0-10';
 
 export const css = 'css/tab-sats.css';
 

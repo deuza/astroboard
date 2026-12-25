@@ -17,11 +17,11 @@
 // Les textes sont dans js/tab-space.js, les styles dans css/tab-space.css.
 // =============================================================================
 
-import { earthScene, facing, globeSkin, hiddenPoles, inReach, spin } from './globe.js?v=1.0.0-9';
-import { openLightbox, zoomButton } from './lightbox.js?v=1.0.0-9';
-import { skyWhenReady } from './orrery.js?v=1.0.0-9';
-import { makeSat, stateAt } from './sat.js?v=1.0.0-9';
-import { eased, makeScene } from './scene3d.js?v=1.0.0-9';
+import { earthScene, facing, globeSkin, hiddenPoles, inReach, spin } from './globe.js?v=1.0.0-10';
+import { openLightbox, zoomButton } from './lightbox.js?v=1.0.0-10';
+import { skyWhenReady } from './orrery.js?v=1.0.0-10';
+import { makeSat, stateAt } from './sat.js?v=1.0.0-10';
+import { eased, makeScene } from './scene3d.js?v=1.0.0-10';
 
 const RAD = Math.PI / 180;
 const EARTH_KM = 6378.137;

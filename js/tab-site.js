@@ -11,7 +11,7 @@
 // des mesures : la page le dit.
 // =============================================================================
 
-import { zoomable } from './lightbox.js?v=1.0.0-9';
+import { zoomable } from './lightbox.js?v=1.0.0-10';
 
 export const css = 'css/tab-site.css';
 

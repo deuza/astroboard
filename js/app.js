@@ -19,21 +19,21 @@
 
 /* global Astronomy */
 
-// "?v=1.0.0-9" est un jeton de cache, pas la version : index.html et tous les
+// "?v=1.0.0-10" est un jeton de cache, pas la version : index.html et tous les
 // imports de js/ portent le meme, et il change a chaque livraison. Un
 // navigateur qui recharge la page prend ainsi d'un bloc les fichiers de la
 // livraison, au lieu de meler a des modules neufs d'anciens modules gardes en
 // memoire. Les bibliotheques de lib/ s'en passent : elles ne changent pas d'une
 // livraison a l'autre.
-import { h, s, clear, fill, svgRoot, pathFrom, px, keepFocus } from './dom.js?v=1.0.0-9';
+import { h, s, clear, fill, svgRoot, pathFrom, px, keepFocus } from './dom.js?v=1.0.0-10';
 import {
     t, fmt, register, has, chooseLang, getLang, setLang, onLangChange,
     storeGet, storeSet, imperial, partsInZone, zoneKnown
-} from './i18n.js?v=1.0.0-9';
-import { closeLightbox } from './lightbox.js?v=1.0.0-9';
-import { Store, initClock, now, nowSec, isStale } from './store.js?v=1.0.0-9';
-import * as sky from './sky.js?v=1.0.0-9';
-import * as quality from './quality.js?v=1.0.0-9';
+} from './i18n.js?v=1.0.0-10';
+import { closeLightbox } from './lightbox.js?v=1.0.0-10';
+import { Store, initClock, now, nowSec, isStale } from './store.js?v=1.0.0-10';
+import * as sky from './sky.js?v=1.0.0-10';
+import * as quality from './quality.js?v=1.0.0-10';
 
 // Version de l'application. Git remplace ce texte par l'etiquette de la version
 // quand il fabrique une archive : "git archive", ou celles que GitHub propose
