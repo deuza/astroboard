@@ -43,7 +43,7 @@ LANG_DEFAULT=auto
 
 # Dedicace du pied de page, suivie d'un coeur : "Dedie a ..." en francais,
 # "Dedicated to ..." en anglais, 60 caracteres au plus. Vide : pas de dedicace.
-DEDICATED_TO=
+DEDICATED_TO=""
 
 # Onglet APOD, l'image d'astronomie du jour choisie par la NASA : 1 pour
 # l'afficher, 0 pour retirer l'onglet et ne plus rien demander. Beaucoup de ces
