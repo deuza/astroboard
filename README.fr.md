@@ -67,11 +67,18 @@ bord en marche. Il démarre avec cinq [lieux d'exemple](EXAMPLES.fr.md), du ciel
 d'une grande ville à celui d'un grand observatoire : Paris, Washington,
 Flagstaff, Paranal et Tromsø. Vous mettez ensuite vos lieux à leur place.
 
+## Désinstallation
+
+Quelques commandes retirent tout ce que le guide a installé : la page, le
+script, sa planification, et les fichiers Apache ou nginx si vous les avez
+utilisés. Elles sont dans la
+[partie 6 du guide](INSTALLATION.fr.md#6-désinstallation).
+
 ## Documentation
 
 | Document | Vous y trouverez |
 | --- | --- |
-| [INSTALLATION.fr.md](INSTALLATION.fr.md) | L'installation, le réglage de vos lieux, la mise à jour |
+| [INSTALLATION.fr.md](INSTALLATION.fr.md) | L'installation, le réglage de vos lieux, la mise à jour, la [désinstallation](INSTALLATION.fr.md#6-désinstallation) |
 | [EXAMPLES.fr.md](EXAMPLES.fr.md) | Les cinq lieux d'exemple, leur matériel, et comment créer le vôtre |
 | [TECHNICAL.fr.md](TECHNICAL.fr.md) | Le fonctionnement, les réglages, les formules, le dépannage, le développement |
 | [CREDITS.md](CREDITS.md) | La provenance des données et leurs licences (en anglais) |

@@ -58,6 +58,8 @@ No version has been released yet: all of the following will make 1.0.0.
   first collection on. They go from the sky of a big city to that of a great
   observatory, each with its own equipment: Paris, Washington, Flagstaff,
   Paranal and Tromsø. [EXAMPLES.md](EXAMPLES.md) presents them.
+- Installation: an Apache site file that gives the page a host name of its
+  own, and an nginx example that does the work of both Apache files.
 - Apache snippet: the `Content-Security-Policy`, `Permissions-Policy` and
   `Cross-Origin-*` headers, and `Strict-Transport-Security`, ready to enable.
 - Documentation: screenshots of every tab.

@@ -595,10 +595,11 @@ telle trace.
 ## 7. Sécurité et vie privée
 
 - Le navigateur ne contacte que votre serveur. La page porte une politique de
-  sécurité (CSP) qui interdit toute autre destination. L'extrait Apache la répète
-  dans un en-tête, à côté de `Permissions-Policy` et de quelques autres
-  ([guide](INSTALLATION.fr.md#4-durcir-apache-facultatif)) : modifiez les deux
-  ensemble.
+  sécurité (CSP) qui interdit toute autre destination. L'extrait Apache et
+  l'exemple nginx la répètent dans un en-tête, à côté de `Permissions-Policy` et
+  de quelques autres ([guide](INSTALLATION.fr.md#4-durcir-apache-facultatif)) :
+  modifiez les trois ensemble. Les essais hors ligne contrôlent que les deux
+  fichiers envoient les mêmes en-têtes.
 - Les liens vers Wikipédia (onglet Apprendre) et vers la NASA (onglet APOD) ne
   partent que si le visiteur les suit. Le site d'arrivée voit alors son adresse
   IP, comme pour toute visite, mais pas l'adresse de votre page : elle demande
@@ -672,7 +673,7 @@ eslint --config setup/tools/eslint.config.mjs js setup/tools
 node setup/tools/build-catalogs.mjs --celestial DOSSIER --world DOSSIER
 ```
 
-La première finit par `# 592 controles, 0 echec(s)` ; lancez-la sous un
+La première finit par `# 595 controles, 0 echec(s)` ; lancez-la sous un
 utilisateur ordinaire, elle refuse root. `shellcheck` et `eslint` n'affichent
 rien. La dernière est montrée en [9.3](#93-refaire-les-catalogues).
 

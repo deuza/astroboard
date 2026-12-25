@@ -18,7 +18,8 @@ voyez [TECHNICAL.fr.md](TECHNICAL.fr.md). Présentation générale :
 
 ## 1. Ce qu'il vous faut
 
-- Un serveur Debian 13 (Trixie) ou voisin, avec Apache et un accès root.
+- Un serveur Debian 13 (Trixie) ou voisin, avec Apache (ou nginx, voir
+  [4.5](#45-avec-nginx)) et un accès root.
 - Les paquets `curl`, `git` et `jq`. Le reste (sh, flock, logger, runuser, awk,
   sed, cron) fait partie du système de base.
 
@@ -72,7 +73,7 @@ Les commandes de la partie 2 se lancent toutes depuis ce dossier.
 ### 2.2 Passer les essais hors ligne
 
 Le script de collecte et le contrôle des liens de l'onglet Apprendre sont
-livrés avec 592 contrôles qui tournent sans réseau et sans clé, contre de
+livrés avec 595 contrôles qui tournent sans réseau et sans clé, contre de
 faux services. Ils n'écrivent que dans un dossier temporaire.
 
 ```sh
@@ -82,9 +83,9 @@ runuser -u www-data -- sh setup/tests/run-tests.sh | tail -n 3
 Sortie attendue (une à deux minutes) :
 
 ```text
-ok 591 - liens : titres en double ou vides, comptes une fois ou pas du tout
-ok 592 - journal et sorties de tous ces tests : aucune cle
-# 592 controles, 0 echec(s)
+ok 594 - liens : titres en double ou vides, comptes une fois ou pas du tout
+ok 595 - journal et sorties de tous ces tests : aucune cle
+# 595 controles, 0 echec(s)
 ```
 
 ### 2.3 Installer la page, le script et les réglages
@@ -554,6 +555,9 @@ peut demander un mot de passe. **Tant que l'étape 4.2 n'est pas faite, il n'en
 demande aucun** : la page et `data/` sont servis à quiconque peut joindre le
 serveur.
 
+L'étape 4.4 donne à la page son propre nom d'hôte et un certificat. Avec nginx
+à la place d'Apache, allez droit en [4.5](#45-avec-nginx).
+
 Si vous laissez la page ouverte au public, plusieurs sources demandent une
 mention visible. Ces mentions sont prêtes dans `index.html`, éteintes :
 [CREDITS.md](CREDITS.md#if-your-page-is-open-to-the-public) donne la commande
@@ -602,7 +606,8 @@ sed -i -E 's/^    #(AuthType|AuthName|AuthUserFile|Require) /    \1 /' /etc/apac
 ```
 
 Variante B, serveur joignable depuis Internet. HTTPS devient obligatoire, et
-votre certificat doit déjà être en place :
+votre certificat doit déjà être en place
+([4.4](#44-un-nom-dhôte-pour-la-page) montre une façon de l'obtenir) :
 
 ```sh
 sed -i '/^    #<If /,/^    #<\/Else>/s/^    #/    /' /etc/apache2/conf-available/astro.conf
@@ -647,6 +652,200 @@ X-Frame-Options
 En `https://`, il s'y ajoute `Cross-Origin-Opener-Policy`, et
 `Strict-Transport-Security` si vous l'avez activé.
 
+### 4.4 Un nom d'hôte pour la page
+
+Jusqu'ici la page se lit à `http://VOTRE-SERVEUR/astro/`. Pour lui donner son
+propre nom, comme `astro.example.org`, ce nom doit déjà désigner votre serveur
+dans le DNS. Remplacez `NOM-D-HOTE` par le vôtre :
+
+```sh
+install -m 644 -o root -g root /usr/local/src/astroboard/setup/apache-vhost.conf.example /etc/apache2/sites-available/astroboard.conf
+sed -i 's/astro\.example\.org/NOM-D-HOTE/' /etc/apache2/sites-available/astroboard.conf
+```
+
+Ces commandes n'affichent rien. Si votre page n'est pas dans
+`/var/www/html/astro`, dites-le maintenant aux deux fichiers Apache. Ici pour
+`/var/www/astroboard`, le dossier donné à `WEB_DIR` dans `astro.conf` ; la
+commande n'affiche rien non plus :
+
+```sh
+sed -i 's#/var/www/html/astro#/var/www/astroboard#g' /etc/apache2/conf-available/astro.conf /etc/apache2/sites-available/astroboard.conf
+```
+
+Activez ensuite le site :
+
+```sh
+a2ensite astroboard
+apache2ctl configtest && systemctl reload apache2
+curl -s -o /dev/null -w '%{http_code}\n' http://NOM-D-HOTE/
+```
+
+`a2ensite` dit qu'il a activé le site. Suite attendue (`401` à la place de
+`200` si la variante A de l'étape 4.2 est déjà faite) :
+
+```text
+Syntax OK
+200
+```
+
+Pour le certificat, Let's Encrypt et son outil `certbot` (paquets `certbot` et
+`python3-certbot-apache`) font le nécessaire en une commande, qui crée aussi le
+site HTTPS et le renvoi de HTTP vers HTTPS :
+
+```sh
+certbot --apache -d NOM-D-HOTE
+```
+
+Elle pose quelques questions la première fois, et affiche
+`Congratulations! You have successfully enabled HTTPS on https://NOM-D-HOTE`.
+
+Faites alors l'étape [4.2](#42-demander-un-mot-de-passe), variante B, puis
+vérifiez :
+
+```sh
+apache2ctl configtest && systemctl reload apache2
+curl -s -o /dev/null -w '%{http_code}\n' http://NOM-D-HOTE/
+curl -s -o /dev/null -w '%{http_code}\n' https://NOM-D-HOTE/
+curl -sI https://NOM-D-HOTE/ | grep -iE '^(content-sec|cross|perm|ref|strict|x-[cf])' | cut -d : -f 1 | sort
+```
+
+Sortie attendue, avec `Strict-Transport-Security` en plus si vous l'avez
+activé. Les en-têtes se lisent en `https://` : le renvoi que pose `certbot` en
+HTTP n'en porte pas.
+
+```text
+Syntax OK
+301
+401
+Content-Security-Policy
+Cross-Origin-Opener-Policy
+Cross-Origin-Resource-Policy
+Permissions-Policy
+Referrer-Policy
+X-Content-Type-Options
+X-Frame-Options
+```
+
+Tant que la variante B n'est pas faite, la page reste lisible sous l'ancienne
+adresse, avec les mêmes règles : l'extrait de l'étape 4.1 vaut pour les deux.
+
+### 4.5 Avec nginx
+
+Tout ce guide s'applique tel quel à un serveur nginx jusqu'à la partie 3 : son
+site par défaut, sous Debian, sert lui aussi `/var/www/html`. À la place des
+étapes 4.1 à 4.4, un seul fichier, `setup/nginx-astro.conf.example`, donne à la
+page son nom d'hôte, les mêmes en-têtes, les mêmes interdictions, le cache et la
+compression. Le nom doit déjà désigner votre serveur dans le DNS.
+
+**Retirez d'abord le site par défaut de nginx.** Les règles du fichier ne valent
+que pour le nom d'hôte de la page. Le site par défaut, lui, sert tout
+`/var/www/html` à qui demande l'adresse du serveur : la page et ses données
+resteraient lisibles par là, sans mot de passe ni en-tête. Si vous avez besoin
+de ce site, installez plutôt la page hors de `/var/www/html`.
+
+```sh
+rm /etc/nginx/sites-enabled/default
+install -m 644 -o root -g root /usr/local/src/astroboard/setup/nginx-astro.conf.example /etc/nginx/conf.d/astro.conf
+sed -i 's/astro\.example\.org/NOM-D-HOTE/g' /etc/nginx/conf.d/astro.conf
+```
+
+Ces commandes n'affichent rien. Si votre page n'est pas dans
+`/var/www/html/astro`, dites-le au fichier, et donnez ce même dossier à
+`certbot` plus bas. Ici pour `/var/www/astroboard` ; la commande n'affiche rien
+non plus :
+
+```sh
+sed -i 's#/var/www/html/astro#/var/www/astroboard#g' /etc/nginx/conf.d/astro.conf
+```
+
+Puis :
+
+```sh
+nginx -t && systemctl reload nginx
+curl -s -o /dev/null -w '%{http_code}\n' http://NOM-D-HOTE/
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1/astro/data/app.json
+```
+
+Sortie attendue. Le `404` final montre que la page ne se lit plus sous
+l'adresse du serveur ; un `200` voudrait dire que le site par défaut la sert
+encore.
+
+```text
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+200
+404
+```
+
+Sur un serveur sans IPv6, `nginx -t` refuse les lignes `listen [::]` : effacez-les
+du fichier.
+
+**Mot de passe.** La commande `htpasswd` vient du paquet `apache2-utils` :
+
+```sh
+apt install apache2-utils
+```
+
+Créez le compte, puis activez le mot de passe. La première commande le demande
+deux fois, puis répond `Adding password for user PRENOM` ; les trois autres
+n'affichent rien.
+
+```sh
+htpasswd -c /etc/nginx/astro.htpasswd PRENOM
+chown root:www-data /etc/nginx/astro.htpasswd
+chmod 640 /etc/nginx/astro.htpasswd
+sed -i -E 's/^    #(auth_basic)/    \1/' /etc/nginx/conf.d/astro.conf
+```
+
+Sans la suite, le mot de passe circule en clair : restez-en là sur un réseau
+local de confiance seulement.
+
+**HTTPS**, pour un serveur joignable depuis Internet. Demandez d'abord le
+certificat (paquet `certbot`) ; l'outil dépose son fichier de contrôle dans la
+page, et recharge nginx à chaque renouvellement :
+
+```sh
+apt install certbot
+certbot certonly --webroot -w /var/www/html/astro -d NOM-D-HOTE --deploy-hook 'systemctl reload nginx'
+```
+
+Elle affiche `Successfully received certificate.` et les deux chemins que le
+fichier attend. Activez alors HTTPS, puis, si vous le voulez, la consigne
+donnée aux navigateurs de ne plus lire ce nom d'hôte qu'en HTTPS pendant un an.
+Ces deux commandes n'affichent rien :
+
+```sh
+sed -i -E 's/^    #(listen .*443 ssl|ssl_certificate|if \(\$https)/    \1/' /etc/nginx/conf.d/astro.conf
+sed -i 's/^    #\(add_header Strict\)/    \1/' /etc/nginx/conf.d/astro.conf
+```
+
+**Appliquer et vérifier.**
+
+```sh
+nginx -t && systemctl reload nginx
+curl -s -o /dev/null -w '%{http_code}\n' http://NOM-D-HOTE/
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1/astro/data/app.json
+curl -sI http://NOM-D-HOTE/ | grep -iE '^(content-sec|cross|perm|ref|strict|x-[cf])' | cut -d : -f 1 | sort
+```
+
+Après les deux lignes de `nginx -t`, les deux codes attendus sont `401` avec le
+mot de passe seul, `301` avec HTTPS (renvoi vers HTTPS) ; la première demande,
+refaite en `https://`, doit alors répondre `401`. Un `200` veut dire que le mot
+de passe n'est pas demandé. Viennent ensuite les en-têtes, chacun une seule
+fois :
+
+```text
+Content-Security-Policy
+Cross-Origin-Resource-Policy
+Permissions-Policy
+Referrer-Policy
+X-Content-Type-Options
+X-Frame-Options
+```
+
+En `https://`, il s'y ajoute `Cross-Origin-Opener-Policy`, et
+`Strict-Transport-Security` si vous l'avez activé.
+
 ## 5. Mise à jour
 
 Mettez le clone à jour, puis relancez les essais :
@@ -660,7 +859,7 @@ runuser -u www-data -- sh setup/tests/run-tests.sh | tail -n 1
 Dernière ligne attendue (le nombre de contrôles change d'une version à l'autre) :
 
 ```text
-# 592 controles, 0 echec(s)
+# 595 controles, 0 echec(s)
 ```
 
 Si aucun contrôle n'échoue, installez la page et le script, puis vérifiez la
@@ -700,7 +899,9 @@ diff /etc/apache2/conf-available/astro.conf setup/apache-astro.conf.example
 ```
 
 Elle n'affiche rien si les deux fichiers sont identiques ; sinon les lignes qui
-diffèrent, dont celles que vous avez décommentées en 4.2.
+diffèrent, dont celles que vous avez décommentées en 4.2. Avec nginx, comparez
+de même `/etc/nginx/conf.d/astro.conf` et `setup/nginx-astro.conf.example` :
+votre nom d'hôte et les lignes que vous avez décommentées paraîtront aussi.
 
 ## 6. Désinstallation
 
@@ -718,6 +919,27 @@ a2disconf astro
 rm -f /etc/apache2/conf-available/astro.conf /etc/apache2/astro.htpasswd
 systemctl reload apache2
 ```
+
+Si la page avait son propre nom d'hôte (étape 4.4), retirez aussi son site.
+`astroboard-le-ssl` n'existe que si `certbot` a créé le site HTTPS : sans lui,
+`a2dissite` répond que ce site n'existe pas, sans gravité.
+
+```sh
+a2dissite astroboard astroboard-le-ssl
+rm -f /etc/apache2/sites-available/astroboard.conf /etc/apache2/sites-available/astroboard-le-ssl.conf
+systemctl reload apache2
+```
+
+Avec nginx (étape 4.5) ; la première commande n'affiche rien, la seconde les
+deux lignes de `nginx -t` :
+
+```sh
+rm -f /etc/nginx/conf.d/astro.conf /etc/nginx/astro.htpasswd
+nginx -t && systemctl reload nginx
+```
+
+Un certificat Let's Encrypt se retire avec
+`certbot delete --cert-name NOM-D-HOTE`.
 
 Les fichiers de `/var/www/api_keys/` (configuration et clés) sont à retirer à
 la main si vous n'en avez plus l'usage.

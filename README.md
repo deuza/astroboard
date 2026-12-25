@@ -62,11 +62,17 @@ working dashboard. It starts with five [example sites](EXAMPLES.md), from the
 sky of a big city to that of a great observatory: Paris, Washington, Flagstaff,
 Paranal and Tromsø. You then put your own sites in their place.
 
+## Uninstalling
+
+A few commands remove everything the guide installed: the page, the script, its
+schedule, and the Apache or nginx files if you used them. They are in
+[part 6 of the guide](INSTALLATION.md#6-uninstalling).
+
 ## Documentation
 
 | Document | What it covers |
 | --- | --- |
-| [INSTALLATION.md](INSTALLATION.md) | Installing, setting up your sites, updating |
+| [INSTALLATION.md](INSTALLATION.md) | Installing, setting up your sites, updating, [uninstalling](INSTALLATION.md#6-uninstalling) |
 | [EXAMPLES.md](EXAMPLES.md) | The five example sites, their equipment, and how to make your own |
 | [TECHNICAL.md](TECHNICAL.md) | How it works, settings, formulas, troubleshooting, development |
 | [CREDITS.md](CREDITS.md) | Where the data comes from, and its licenses |

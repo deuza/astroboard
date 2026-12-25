@@ -586,9 +586,11 @@ trace.
 ## 7. Security and privacy
 
 - The browser only talks to your server. The page carries a content security
-  policy (CSP) that forbids any other destination. The Apache snippet repeats it
-  as a header, next to `Permissions-Policy` and a few others
-  ([guide](INSTALLATION.md#4-hardening-apache-optional)): change both together.
+  policy (CSP) that forbids any other destination. The Apache snippet and the
+  nginx example repeat it as a header, next to `Permissions-Policy` and a few
+  others ([guide](INSTALLATION.md#4-hardening-apache-optional)): change all
+  three together. The offline tests check that the two files send the same
+  headers.
 - The links to Wikipedia (Learn tab) and to NASA (APOD tab) only leave when
   the visitor follows them. The destination then sees the visitor's IP
   address, as with any visit, but not the address of your page: the page asks
@@ -660,7 +662,7 @@ eslint --config setup/tools/eslint.config.mjs js setup/tools
 node setup/tools/build-catalogs.mjs --celestial DIR --world DIR
 ```
 
-The first one ends with `# 592 controles, 0 echec(s)`; run it as an ordinary
+The first one ends with `# 595 controles, 0 echec(s)`; run it as an ordinary
 user, it refuses root. `shellcheck` and `eslint` print nothing. The last one is
 shown in [9.3](#93-rebuilding-the-catalogs).
 

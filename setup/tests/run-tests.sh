@@ -413,6 +413,40 @@ t "les exemples de conf activent 15 sources et en eteignent 3" out_has '15 sourc
 t "les exemples de conf eteignent meteofrance, metar et clouds" \
     test "$(grep -c -E '^source +(meteofrance|metar|clouds) +eteinte' "$WORK/out")" -eq 3
 
+# L'extrait Apache et l'exemple nginx posent les memes en-tetes de securite,
+# avec les memes valeurs : qui en change un doit changer l'autre. Chaque ligne
+# donne l'en-tete, sa valeur, s'il est livre actif ou commente, et s'il part
+# toujours ou en HTTPS seulement. Cote nginx, une valeur ecrite comme une
+# variable est lue dans son bloc map.
+headers_of() {
+    case $1 in
+        apache)
+            sed -n 's/^ *\(#\{0,1\}\)Header always set \([A-Za-z-]*\) "\([^"]*\)"\(.*\)$/\2|\3|\1|\4/p' \
+                "$HERE/../apache-astro.conf.example" |
+                sed -e 's/|#|/|commente|/' -e 's/||/|actif|/' -e 's/| "expr=%{HTTPS} == .on."$/|https/' -e 's/|$/|toujours/'
+            ;;
+        nginx)
+            awk '
+                /^map \$https \$/ { name = $3; next }
+                name != "" && $1 == "on" { value[name] = $2; gsub(/[";]/, "", value[name]); next }
+                /^}/ { name = "" }
+                /^ *#?add_header / && $2 != "Cache-Control" {
+                    state = ($1 ~ /^#/) ? "commente" : "actif"
+                    line = $0; sub(/^ *#?add_header [A-Za-z-]+ /, "", line)
+                    if (line ~ /^"/) { sub(/^"/, "", line); sub(/" always;$/, "", line); print $2 "|" line "|" state "|toujours" }
+                    else { var = $3; print $2 "|" value[var] "|" state "|https" }
+                }' "$HERE/../nginx-astro.conf.example"
+            ;;
+    esac | sort
+}
+t "apache et nginx : huit en-tetes de securite chacun" \
+    test "$(headers_of apache | wc -l | tr -d ' ')$(headers_of nginx | wc -l | tr -d ' ')" = 88
+t "apache et nginx : memes en-tetes, memes valeurs" test "$(headers_of apache)" = "$(headers_of nginx)"
+# Un add_header ecrit dans un bloc location ferait oublier a ce bloc tous ceux
+# du serveur.
+t "nginx : neuf lignes d en-tete, toutes au niveau du serveur" \
+    test "$(grep -c -E '^ *#?add_header ' "$HERE/../nginx-astro.conf.example")$(grep -c -E '^    #?add_header ' "$HERE/../nginx-astro.conf.example")" = 99
+
 # Les cinq lieux d'exemple : l'application marche telle quelle avec eux.
 fresh
 rm -f "$SITES"/*.conf

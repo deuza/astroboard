@@ -1,0 +1,129 @@
+# =============================================================================
+# Configuration nginx facultative pour le tableau de bord AstroBoard
+#
+# Pour qui sert la page avec nginx plutot qu'avec Apache. Ce fichier fait a lui
+# seul ce que font apache-vhost.conf.example et apache-astro.conf.example :
+# un nom d'hote pour la page, des en-tetes de securite, quelques interdictions,
+# le cache, la compression, puis, si vous le voulez, un mot de passe, avec ou
+# sans obligation de passer par HTTPS (indispensable pour une instance exposee
+# sur Internet).
+#
+# Installation, sous root :
+#   install -m 644 -o root -g root nginx-astro.conf.example /etc/nginx/conf.d/astro.conf
+#   sed -i 's/astro\.example\.org/VOTRE-NOM/g' /etc/nginx/conf.d/astro.conf
+#   nginx -t                       # doit finir par : test is successful
+#   systemctl reload nginx
+#
+# Le nom d'hote doit deja designer ce serveur dans le DNS. Si votre page n'est
+# pas dans /var/www/html/astro, remplacez ce chemin partout dans ce fichier.
+#
+# ATTENTION : les regles de ce fichier ne valent que pour ce nom d'hote. Le
+# site par defaut de nginx sert tout /var/www/html, donc aussi la page et ses
+# donnees, sans mot de passe ni en-tete, a qui demande l'adresse du serveur.
+# Retirez-le :
+#   rm /etc/nginx/sites-enabled/default
+# ou, si vous en avez besoin, installez la page hors de /var/www/html.
+# =============================================================================
+
+# Les donnees changent toutes les quelques minutes, et la page, ses scripts,
+# ses styles et ses catalogues changent a chaque mise a jour : le navigateur
+# doit toujours verifier qu'il tient la derniere version.
+map $uri $astro_cache {
+    default                   "";
+    ~^/data/                  "no-cache";
+    ~\.(html|js|css|json)$    "no-cache";
+}
+
+# Ces deux en-tetes n'ont de sens qu'en HTTPS : vides ailleurs, ils ne partent
+# pas.
+map $https $astro_coop {
+    default    "";
+    on         "same-origin";
+}
+map $https $astro_hsts {
+    default    "";
+    on         "max-age=31536000";
+}
+
+server {
+    # Sur un serveur sans IPv6, effacez les lignes d'ecoute qui portent [::].
+    listen 80;
+    listen [::]:80;
+    server_name astro.example.org;
+
+    root /var/www/html/astro;
+    index index.html;
+    charset utf-8;
+
+    # --- HTTPS (facultatif) -------------------------------------------------
+    # A activer en retirant les dieses, une fois votre certificat en place aux
+    # deux chemins ci-dessous (ceux de Let's Encrypt). Une demande en HTTP
+    # simple est alors renvoyee vers HTTPS, sous le nom d'hote de ce fichier,
+    # avant toute autre chose : le mot de passe ne circule jamais en clair.
+    #listen 443 ssl;
+    #listen [::]:443 ssl;
+    #ssl_certificate /etc/letsencrypt/live/astro.example.org/fullchain.pem;
+    #ssl_certificate_key /etc/letsencrypt/live/astro.example.org/privkey.pem;
+    #if ($https = "") { return 301 https://$server_name$request_uri; }
+
+    # --- Mot de passe (facultatif) ------------------------------------------
+    # Creez d'abord le fichier des mots de passe, hors de la racine servie
+    # (la commande htpasswd vient du paquet apache2-utils) :
+    #   htpasswd -c /etc/nginx/astro.htpasswd PRENOM       (premier compte)
+    #   htpasswd /etc/nginx/astro.htpasswd AUTRE_PRENOM    (comptes suivants)
+    # puis retirez les dieses des deux lignes ci-dessous. Sans le bloc HTTPS
+    # ci-dessus, le mot de passe circule en clair sur le reseau : a reserver a
+    # un reseau de confiance.
+    #auth_basic "AstroBoard";
+    #auth_basic_user_file /etc/nginx/astro.htpasswd;
+
+    # Le renouvellement d'un certificat Let's Encrypt lit ce dossier sans mot de
+    # passe.
+    location ^~ /.well-known/acme-challenge/ {
+        auth_basic off;
+    }
+
+    # Le dossier setup/ ne sert qu'a l'installation, et le guide ne le met pas
+    # dans la racine servie. S'il s'y trouvait quand meme, il ne serait pas
+    # distribue.
+    location ^~ /setup/ {
+        deny all;
+    }
+
+    # Fichiers et dossiers caches (verrou de la collecte, dossiers temporaires,
+    # dossier .git d'un depot) : jamais distribues, a aucune profondeur.
+    location ~ /\. {
+        deny all;
+    }
+
+    # --- En-tetes -----------------------------------------------------------
+    # Ils sont tous poses ici, au niveau du serveur : un add_header ecrit dans
+    # un bloc location ferait oublier ceux-ci pour ce bloc. Le mot "always" les
+    # joint aussi aux erreurs et a la demande de mot de passe (401).
+    #
+    #   Content-Security-Policy  la page n'utilise que ses propres fichiers.
+    #                            C'est la regle deja ecrite dans index.html,
+    #                            completee par frame-ancestors : aucun site ne
+    #                            peut l'afficher dans un cadre. X-Frame-Options
+    #                            dit la meme chose aux navigateurs anciens
+    #   Permissions-Policy       ni position, ni camera, ni micro : la page ne
+    #                            demande aucun de ces acces
+    #   Cross-Origin-*           ses images, ses donnees et sa fenetre restent
+    #                            hors de portee des autres sites
+    add_header Cache-Control $astro_cache;
+    add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" always;
+    add_header Permissions-Policy "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=(), xr-spatial-tracking=()" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Cross-Origin-Resource-Policy "same-origin" always;
+    add_header Cross-Origin-Opener-Policy $astro_coop always;
+
+    # HTTPS et rien d'autre, a activer avec le bloc HTTPS. Le navigateur retient
+    # pendant un an que ce nom d'hote ne se lit qu'en HTTPS.
+    #add_header Strict-Transport-Security $astro_hsts always;
+
+    # Compression : les fichiers JSON et les scripts fondent des deux tiers.
+    gzip on;
+    gzip_types application/json text/javascript application/javascript text/css image/svg+xml;
+}

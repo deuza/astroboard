@@ -1,0 +1,27 @@
+# =============================================================================
+# Site Apache facultatif pour le tableau de bord AstroBoard
+#
+# Sans ce fichier, la page se lit sous l'adresse du serveur, dans son dossier
+# (http://VOTRE-SERVEUR/astro/). Avec lui, elle a son propre nom d'hote, qui
+# doit deja designer ce serveur dans le DNS.
+#
+# Installation, sous root :
+#   install -m 644 -o root -g root apache-vhost.conf.example /etc/apache2/sites-available/astroboard.conf
+#   sed -i 's/astro\.example\.org/VOTRE-NOM/' /etc/apache2/sites-available/astroboard.conf
+#   a2ensite astroboard
+#   apache2ctl configtest          # doit repondre : Syntax OK
+#   systemctl reload apache2
+#
+# Les en-tetes de securite et le mot de passe restent l'affaire de
+# apache-astro.conf.example, qui vaut pour ce site comme pour l'autre adresse.
+# Si votre page n'est pas dans /var/www/html/astro, remplacez ce chemin ici
+# aussi.
+# =============================================================================
+
+<VirtualHost *:80>
+    ServerName astro.example.org
+    DocumentRoot /var/www/html/astro
+
+    ErrorLog ${APACHE_LOG_DIR}/astroboard-error.log
+    CustomLog ${APACHE_LOG_DIR}/astroboard-access.log combined
+</VirtualHost>

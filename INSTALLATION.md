@@ -21,7 +21,8 @@ below are quoted as the script prints them, with a glossary in
 
 ## 1. What you need
 
-- A Debian 13 (Trixie) server or similar, with Apache and root access.
+- A Debian 13 (Trixie) server or similar, with Apache (or nginx, see
+  [4.5](#45-with-nginx)) and root access.
 - The `curl`, `git` and `jq` packages. Everything else (sh, flock, logger,
   runuser, awk, sed, cron) is part of the base system.
 
@@ -74,7 +75,7 @@ The commands of part 2 are all run from this directory.
 
 ### 2.2 Run the offline tests
 
-The collection script and the link checker of the Learn tab ship with 592
+The collection script and the link checker of the Learn tab ship with 595
 checks that run with no network and no key, against fake services. They only
 write to a temporary directory.
 
@@ -85,9 +86,9 @@ runuser -u www-data -- sh setup/tests/run-tests.sh | tail -n 3
 Expected output (one to two minutes):
 
 ```text
-ok 591 - liens : titres en double ou vides, comptes une fois ou pas du tout
-ok 592 - journal et sorties de tous ces tests : aucune cle
-# 592 controles, 0 echec(s)
+ok 594 - liens : titres en double ou vides, comptes une fois ou pas du tout
+ok 595 - journal et sorties de tous ces tests : aucune cle
+# 595 controles, 0 echec(s)
 ```
 
 ### 2.3 Install the page, the script and the settings
@@ -572,6 +573,9 @@ others), forbids directory listings, sets the cache and the compression, and can
 ask for a password. **Until step 4.2 is done, it asks for none**: the page and
 `data/` are served to anyone who can reach the server.
 
+Step 4.4 gives the page a host name of its own and a certificate. With nginx
+instead of Apache, go straight to [4.5](#45-with-nginx).
+
 If you leave the page open to the public, several sources ask for a visible
 credit. These credits are ready in `index.html`, switched off:
 [CREDITS.md](CREDITS.md#if-your-page-is-open-to-the-public) gives the command that
@@ -620,7 +624,8 @@ sed -i -E 's/^    #(AuthType|AuthName|AuthUserFile|Require) /    \1 /' /etc/apac
 ```
 
 Variant B, server reachable from the Internet. HTTPS becomes mandatory, and
-your certificate must already be in place:
+your certificate must already be in place ([4.4](#44-a-host-name-for-the-page)
+shows one way to get it):
 
 ```sh
 sed -i '/^    #<If /,/^    #<\/Else>/s/^    #/    /' /etc/apache2/conf-available/astro.conf
@@ -664,6 +669,196 @@ X-Frame-Options
 Over `https://`, there is also `Cross-Origin-Opener-Policy`, and
 `Strict-Transport-Security` if you enabled it.
 
+### 4.4 A host name for the page
+
+So far the page is read at `http://YOUR-SERVER/astro/`. To give it a name of its
+own, such as `astro.example.org`, that name must already point to your server in
+the DNS. Replace `HOST-NAME` with yours:
+
+```sh
+install -m 644 -o root -g root /usr/local/src/astroboard/setup/apache-vhost.conf.example /etc/apache2/sites-available/astroboard.conf
+sed -i 's/astro\.example\.org/HOST-NAME/' /etc/apache2/sites-available/astroboard.conf
+```
+
+These commands print nothing. If your page is not in `/var/www/html/astro`,
+tell both Apache files now. Here for `/var/www/astroboard`, the directory given
+to `WEB_DIR` in `astro.conf`; this command prints nothing either:
+
+```sh
+sed -i 's#/var/www/html/astro#/var/www/astroboard#g' /etc/apache2/conf-available/astro.conf /etc/apache2/sites-available/astroboard.conf
+```
+
+Then enable the site:
+
+```sh
+a2ensite astroboard
+apache2ctl configtest && systemctl reload apache2
+curl -s -o /dev/null -w '%{http_code}\n' http://HOST-NAME/
+```
+
+`a2ensite` says it enabled the site. Expected output after that (`401` instead
+of `200` if variant A of step 4.2 is already done):
+
+```text
+Syntax OK
+200
+```
+
+For the certificate, Let's Encrypt and its tool `certbot` (packages `certbot`
+and `python3-certbot-apache`) do the work in one command, which also creates the
+HTTPS site and the redirect from HTTP to HTTPS:
+
+```sh
+certbot --apache -d HOST-NAME
+```
+
+It asks a few questions the first time, and prints
+`Congratulations! You have successfully enabled HTTPS on https://HOST-NAME`.
+
+Then do step [4.2](#42-ask-for-a-password), variant B, and check:
+
+```sh
+apache2ctl configtest && systemctl reload apache2
+curl -s -o /dev/null -w '%{http_code}\n' http://HOST-NAME/
+curl -s -o /dev/null -w '%{http_code}\n' https://HOST-NAME/
+curl -sI https://HOST-NAME/ | grep -iE '^(content-sec|cross|perm|ref|strict|x-[cf])' | cut -d : -f 1 | sort
+```
+
+Expected output, with `Strict-Transport-Security` as well if you enabled it. The
+headers are read over `https://`: the redirect that `certbot` sets up over HTTP
+carries none.
+
+```text
+Syntax OK
+301
+401
+Content-Security-Policy
+Cross-Origin-Opener-Policy
+Cross-Origin-Resource-Policy
+Permissions-Policy
+Referrer-Policy
+X-Content-Type-Options
+X-Frame-Options
+```
+
+As long as variant B is not done, the page can still be read at the old
+address, under the same rules: the snippet of step 4.1 applies to both.
+
+### 4.5 With nginx
+
+This whole guide applies as it is to an nginx server up to part 3: on Debian,
+its default site serves `/var/www/html` too. In place of steps 4.1 to 4.4, a
+single file, `setup/nginx-astro.conf.example`, gives the page its host name, the
+same headers, the same denials, the cache rules and the compression. The name
+must already point to your server in the DNS.
+
+**Remove the default site of nginx first.** The rules of the file only apply to
+the host name of the page. The default site serves all of `/var/www/html` to
+whoever asks for the address of the server: the page and its data would still
+be readable that way, with no password and no header. If you need that site,
+install the page outside `/var/www/html` instead.
+
+```sh
+rm /etc/nginx/sites-enabled/default
+install -m 644 -o root -g root /usr/local/src/astroboard/setup/nginx-astro.conf.example /etc/nginx/conf.d/astro.conf
+sed -i 's/astro\.example\.org/HOST-NAME/g' /etc/nginx/conf.d/astro.conf
+```
+
+These commands print nothing. If your page is not in `/var/www/html/astro`,
+tell the file, and give that same directory to `certbot` further down. Here for
+`/var/www/astroboard`; this command prints nothing either:
+
+```sh
+sed -i 's#/var/www/html/astro#/var/www/astroboard#g' /etc/nginx/conf.d/astro.conf
+```
+
+Then:
+
+```sh
+nginx -t && systemctl reload nginx
+curl -s -o /dev/null -w '%{http_code}\n' http://HOST-NAME/
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1/astro/data/app.json
+```
+
+Expected output. The final `404` shows that the page can no longer be read at
+the address of the server; a `200` would mean the default site still serves
+it.
+
+```text
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+200
+404
+```
+
+On a server without IPv6, `nginx -t` rejects the `listen [::]` lines: delete
+them from the file.
+
+**Password.** The `htpasswd` command comes with the `apache2-utils` package:
+
+```sh
+apt install apache2-utils
+```
+
+Create the account, then switch the password on. The first command asks for it
+twice, then answers `Adding password for user NAME`; the other three print
+nothing.
+
+```sh
+htpasswd -c /etc/nginx/astro.htpasswd NAME
+chown root:www-data /etc/nginx/astro.htpasswd
+chmod 640 /etc/nginx/astro.htpasswd
+sed -i -E 's/^    #(auth_basic)/    \1/' /etc/nginx/conf.d/astro.conf
+```
+
+Without what follows, the password travels in clear text: stop here on a
+trusted local network only.
+
+**HTTPS**, for a server reachable from the Internet. Ask for the certificate
+first (package `certbot`); the tool drops its control file into the page, and
+reloads nginx at every renewal:
+
+```sh
+apt install certbot
+certbot certonly --webroot -w /var/www/html/astro -d HOST-NAME --deploy-hook 'systemctl reload nginx'
+```
+
+It prints `Successfully received certificate.` and the two paths the file
+expects. Then enable HTTPS and, if you wish, the instruction that tells
+browsers to read this host name over HTTPS only for one year. These two
+commands print nothing:
+
+```sh
+sed -i -E 's/^    #(listen .*443 ssl|ssl_certificate|if \(\$https)/    \1/' /etc/nginx/conf.d/astro.conf
+sed -i 's/^    #\(add_header Strict\)/    \1/' /etc/nginx/conf.d/astro.conf
+```
+
+**Apply and check.**
+
+```sh
+nginx -t && systemctl reload nginx
+curl -s -o /dev/null -w '%{http_code}\n' http://HOST-NAME/
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1/astro/data/app.json
+curl -sI http://HOST-NAME/ | grep -iE '^(content-sec|cross|perm|ref|strict|x-[cf])' | cut -d : -f 1 | sort
+```
+
+After the two lines of `nginx -t`, the two expected codes are `401` with the
+password alone, `301` with HTTPS (redirect to HTTPS); the first request, made
+again over `https://`, must then answer `401`. A `200` means the password is
+not asked for. Then come the headers, each of them once:
+
+```text
+Content-Security-Policy
+Cross-Origin-Resource-Policy
+Permissions-Policy
+Referrer-Policy
+X-Content-Type-Options
+X-Frame-Options
+```
+
+Over `https://`, there is also `Cross-Origin-Opener-Policy`, and
+`Strict-Transport-Security` if you enabled it.
+
 ## 5. Updating
 
 Update the clone, then run the tests again:
@@ -677,7 +872,7 @@ runuser -u www-data -- sh setup/tests/run-tests.sh | tail -n 1
 Expected last line (the number of checks changes from one version to the next):
 
 ```text
-# 592 controles, 0 echec(s)
+# 595 controles, 0 echec(s)
 ```
 
 If no check fails, install the page and the script, then check the configuration:
@@ -713,7 +908,9 @@ diff /etc/apache2/conf-available/astro.conf setup/apache-astro.conf.example
 ```
 
 It prints nothing when the two files are the same; otherwise the lines that
-differ, including those you uncommented in 4.2.
+differ, including those you uncommented in 4.2. With nginx, compare
+`/etc/nginx/conf.d/astro.conf` and `setup/nginx-astro.conf.example` in the same
+way: your host name and the lines you uncommented will show too.
 
 ## 6. Uninstalling
 
@@ -731,6 +928,27 @@ a2disconf astro
 rm -f /etc/apache2/conf-available/astro.conf /etc/apache2/astro.htpasswd
 systemctl reload apache2
 ```
+
+If the page had a host name of its own (step 4.4), remove its site too.
+`astroboard-le-ssl` only exists if `certbot` created the HTTPS site: without
+it, `a2dissite` says that this site does not exist, which is harmless.
+
+```sh
+a2dissite astroboard astroboard-le-ssl
+rm -f /etc/apache2/sites-available/astroboard.conf /etc/apache2/sites-available/astroboard-le-ssl.conf
+systemctl reload apache2
+```
+
+With nginx (step 4.5); the first command prints nothing, the second one the
+two lines of `nginx -t`:
+
+```sh
+rm -f /etc/nginx/conf.d/astro.conf /etc/nginx/astro.htpasswd
+nginx -t && systemctl reload nginx
+```
+
+A Let's Encrypt certificate is removed with
+`certbot delete --cert-name HOST-NAME`.
 
 The files in `/var/www/api_keys/` (settings and keys) are yours to remove by
 hand if you no longer need them.
