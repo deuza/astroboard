@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "source": "Features: Gazetteer of Planetary Nomenclature, International Astronomical Union and U.S. Geological Survey, read in December 2026. Landings: Table of Anthropogenic Impacts and Spacecraft on the Moon, NASA NSSDCA, read in December 2026. Texts: AstroBoard.",
+  "source": "Features: Gazetteer of Planetary Nomenclature, International Astronomical Union and U.S. Geological Survey, read in December 2026. Landings: Table of Anthropogenic Impacts and Spacecraft on the Moon, NASA NSSDCA, read in December 2026. Texts: Astro Board.",
   "places": [
     { "id": "imbrium", "kind": "sea", "lat": 34.72, "lon": -14.91, "km": 1146, "la": "Mare Imbrium", "fr": "Mer des Pluies", "en": "Sea of Showers" },
     { "id": "serenitatis", "kind": "sea", "lat": 27.29, "lon": 18.36, "km": 674, "la": "Mare Serenitatis", "fr": "Mer de la Sérénité", "en": "Sea of Serenity" },

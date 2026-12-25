@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - rubrique "Ciel"
+// Astro Board - rubrique "Ciel"
 //
 //   - visuel 2 : la carte du ciel entier a l'instant choisi (zenith au centre,
 //     nord en haut, est a gauche comme en levant les yeux) : etoiles,
@@ -25,8 +25,8 @@
 
 /* global Astronomy */
 
-import { expandButton, openLightbox, zoomable } from './lightbox.js?v=1.0.0-11';
-import * as sat from './sat.js?v=1.0.0-11';
+import { expandButton, openLightbox, zoomable } from './lightbox.js?v=1.0.0-12';
+import * as sat from './sat.js?v=1.0.0-12';
 
 export const css = 'css/tab-sky.css';
 

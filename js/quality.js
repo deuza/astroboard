@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - qualite du ciel
+// Astro Board - qualite du ciel
 //
 // Note d'observation heure par heure, verdicts d'une nuit, et niveaux de
 // seeing, de transparence et de buee. Tout ici est une estimation tiree de
@@ -14,7 +14,7 @@
 // s'y ajouter : un ciel couvert ne peut pas obtenir une bonne note.
 // =============================================================================
 
-import { sunAltitude, horizontal } from './sky.js?v=1.0.0-11';
+import { sunAltitude, horizontal } from './sky.js?v=1.0.0-12';
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const isNum = (x) => typeof x === 'number' && Number.isFinite(x);

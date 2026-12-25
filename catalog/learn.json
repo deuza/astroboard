@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "source": "Names and explanations: AstroBoard. Article titles: French and English Wikipedia, each one checked with the MediaWiki API (the page exists, it is neither a redirect nor a disambiguation page).",
+  "source": "Names and explanations: Astro Board. Article titles: French and English Wikipedia, each one checked with the MediaWiki API (the page exists, it is neither a redirect nor a disambiguation page).",
   "checked": "2026-12-25",
   "portals": [
     { "fr": "Portail de l’astronomie", "en": "Astronomy portal", "wfr": "Portail:Astronomie", "wen": "Portal:Astronomy" },

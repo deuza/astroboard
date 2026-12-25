@@ -1,6 +1,6 @@
 #!/bin/sh
 # =============================================================================
-# astro-fetch - collecte des donnees externes du tableau de bord AstroBoard
+# astro-fetch - collecte des donnees externes du tableau de bord Astro Board
 #
 # Version : 1.0.0
 # Licence : CC0 1.0 (domaine public). Les donnees rapatriees gardent la leur,
@@ -287,7 +287,7 @@ NL='
 
 usage() {
     cat << EOF
-$PROG $VERSION - collecte des donnees du tableau de bord AstroBoard
+$PROG $VERSION - collecte des donnees du tableau de bord Astro Board
 
 Usage : $PROG [-c FICHIER] [-s SITE] [-v] COMMANDE [COMMANDE...]
 

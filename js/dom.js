@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - construction du document
+// Astro Board - construction du document
 //
 // Toute la page est construite ici noeud par noeud. Aucune donnee, qu'elle
 // vienne de la conf ou d'un service externe, n'est jamais injectee sous forme

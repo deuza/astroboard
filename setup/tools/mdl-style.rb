@@ -1,4 +1,4 @@
-# AstroBoard - style de controle des fichiers Markdown par mdl.
+# Astro Board - style de controle des fichiers Markdown par mdl.
 # Usage, depuis la racine du projet :
 #   mdl -s setup/tools/mdl-style.rb *.md catalog/README.md img/screenshots/*.md
 #

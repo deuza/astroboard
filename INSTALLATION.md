@@ -1,4 +1,4 @@
-# Installing AstroBoard
+# Installing Astro Board
 
 This guide goes from a bare server to a dashboard set up for your own sites.
 

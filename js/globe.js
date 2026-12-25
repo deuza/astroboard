@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - la Terre en 3D
+// Astro Board - la Terre en 3D
 //
 // Un globe fait des photos de la journee (js/earth.js), que l'on tourne et que
 // l'on agrandit comme les scenes de l'onglet "Planetes" (js/scene3d.js).
@@ -20,7 +20,7 @@
 // rayon terrestre : les satellites les plus proches y tiennent, a l'echelle.
 // =============================================================================
 
-import * as sat from './sat.js?v=1.0.0-11';
+import * as sat from './sat.js?v=1.0.0-12';
 
 const RAD = Math.PI / 180;
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));

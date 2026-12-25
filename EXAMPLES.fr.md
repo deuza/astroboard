@@ -1,6 +1,6 @@
 # Lieux d'exemple
 
-AstroBoard est livré avec cinq lieux d'exemple. Le guide d'installation les met
+Astro Board est livré avec cinq lieux d'exemple. Le guide d'installation les met
 en place : le tableau de bord marche ainsi dès la première collecte, avant que
 vous ayez écrit le moindre réglage. Cette page dit ce que chacun est là pour
 montrer, d'où viennent ses réglages, et comment mettre vos propres lieux à leur

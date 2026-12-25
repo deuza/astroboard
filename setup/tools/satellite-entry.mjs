@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - point d'entree du regroupement de satellite.js
+// Astro Board - point d'entree du regroupement de satellite.js
 //
 // lib/satellite.min.js ne contient que les fonctions dont la page a besoin.
 // Elles sont prises une a une dans le dossier dist/ du paquet : son fichier

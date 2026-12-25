@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - calculs d'astronomie communs
+// Astro Board - calculs d'astronomie communs
 //
 // Tous les calculs passent par Astronomy Engine (lib/astronomy.browser.min.js,
 // objet global Astronomy) : aucune formule maison pour les levers, les

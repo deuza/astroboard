@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - scene en 3D
+// Astro Board - scene en 3D
 //
 // Un petit moteur de dessin, sans bibliotheque : une camera qui tourne autour
 // d'un centre, une perspective legere, et un <canvas> ou tout est pose du plus
@@ -17,9 +17,9 @@
 // (option "beat").
 // =============================================================================
 
-import { h } from './dom.js?v=1.0.0-11';
-import { t } from './i18n.js?v=1.0.0-11';
-import { expandButton, openLightbox, roundButton } from './lightbox.js?v=1.0.0-11';
+import { h } from './dom.js?v=1.0.0-12';
+import { t } from './i18n.js?v=1.0.0-12';
+import { expandButton, openLightbox, roundButton } from './lightbox.js?v=1.0.0-12';
 
 const RAD = Math.PI / 180;
 

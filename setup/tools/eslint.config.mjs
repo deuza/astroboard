@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - regles ESLint du projet (ESLint 9 ou plus, configuration "flat")
+// Astro Board - regles ESLint du projet (ESLint 9 ou plus, configuration "flat")
 //
 // Ce fichier ne sert qu'au developpement : la page n'en a pas besoin. Il ne
 // depend d'aucun paquet en dehors d'ESLint lui-meme. Usage, depuis la racine

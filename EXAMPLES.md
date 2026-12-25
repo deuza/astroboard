@@ -1,6 +1,6 @@
 # Example sites
 
-AstroBoard comes with five example sites. The installation guide puts them in
+Astro Board comes with five example sites. The installation guide puts them in
 place, so the dashboard works from the first collection on, before you have
 written a single setting. This page says what each one is there to show, where
 its settings come from, and how to put your own sites in their place.

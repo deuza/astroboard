@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - rubrique "Ce soir"
+// Astro Board - rubrique "Ce soir"
 //
 //   - la nuit en cours ou a venir : deux verdicts, meilleur creneau, horaires
 //   - visuel 1 : la frise defilante des sept prochaines nuits, avec coucher et
@@ -10,7 +10,7 @@
 // Tout ce qui vient d'une prevision est une estimation, et la page le dit.
 // =============================================================================
 
-import { zoomable } from './lightbox.js?v=1.0.0-11';
+import { zoomable } from './lightbox.js?v=1.0.0-12';
 
 export const css = 'css/tab-tonight.css';
 

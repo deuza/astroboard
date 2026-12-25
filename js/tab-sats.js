@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - rubrique "Satellites"
+// Astro Board - rubrique "Satellites"
 //
 //   - le prochain passage visible, avec son compte a rebours
 //   - visuel 7 : les passages visibles des dix prochains jours, d'abord en
@@ -34,8 +34,8 @@
 // defaut, la page donne les deux directions connues qui l'encadrent.
 // =============================================================================
 
-import { zoomable } from './lightbox.js?v=1.0.0-11';
-import * as sat from './sat.js?v=1.0.0-11';
+import { zoomable } from './lightbox.js?v=1.0.0-12';
+import * as sat from './sat.js?v=1.0.0-12';
 
 export const css = 'css/tab-sats.css';
 

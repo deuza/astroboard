@@ -1,5 +1,5 @@
 # =============================================================================
-# Fichier de site - un lieu d'observation du tableau de bord AstroBoard
+# Fichier de site - un lieu d'observation du tableau de bord Astro Board
 #
 # Emplacement : le dossier des sites, par defaut /var/www/api_keys/astro-sites/.
 # Droits      : root:www-data, mode 640.

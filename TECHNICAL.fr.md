@@ -1,7 +1,7 @@
-# AstroBoard : documentation technique
+# Astro Board : documentation technique
 
 Le fonctionnement, tous les réglages, le script de collecte, le dépannage et
-le développement. Pour installer AstroBoard, voyez
+le développement. Pour installer Astro Board, voyez
 [INSTALLATION.fr.md](INSTALLATION.fr.md). Présentation générale :
 [README.fr.md](README.fr.md). English version: [TECHNICAL.md](TECHNICAL.md).
 
@@ -19,7 +19,7 @@ le développement. Pour installer AstroBoard, voyez
 
 ## 1. Fonctionnement
 
-AstroBoard est un site statique (HTML, CSS, JavaScript, JSON), sans PHP ni base
+Astro Board est un site statique (HTML, CSS, JavaScript, JSON), sans PHP ni base
 de données. Un script lancé par cron rapatrie les données des services publics ;
 la page fait tous les calculs d'astronomie dans le navigateur.
 
@@ -704,7 +704,7 @@ cache que portent `index.html` et les imports. Sans cela, un navigateur peut
 garder d'anciens fichiers pendant des heures, même après Ctrl+F5 :
 
 ```sh
-sed -i 's/?v=1\.0\.0-11/?v=1.0.0-12/g' index.html js/*.js
+sed -i 's/?v=1\.0\.0-12/?v=1.0.0-13/g' index.html js/*.js
 ```
 
 Cette commande n'affiche rien.
@@ -893,7 +893,7 @@ identiques. `showers.json`, `moon.json` et `learn.json` se modifient à la main.
   `kind` vaut `terms` pour des mots expliqués, `list` pour une liste serrée.
 - `portals` donne les portails proposés en tête de l'onglet, et `checked` la
   date du dernier contrôle des liens, que l'onglet affiche.
-- Les textes sont ceux d'AstroBoard : rien n'est recopié de Wikipédia.
+- Les textes sont ceux d'Astro Board : rien n'est recopié de Wikipédia.
 
 Un article peut être renommé ou supprimé. Après une modification, et de temps
 en temps, contrôlez les titres depuis un clone du dépôt. Il faut `curl` et

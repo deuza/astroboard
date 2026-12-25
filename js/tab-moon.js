@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - rubrique "Lune"
+// Astro Board - rubrique "Lune"
 //
 //   - visuel 4 : le disque du jour, avec sa phase, son terminateur et sa
 //     libration, tel qu'on le voit depuis le site ; par-dessus, les mers, les
@@ -23,9 +23,9 @@
 
 /* global Astronomy */
 
-import { storeGet, storeSet } from './i18n.js?v=1.0.0-11';
-import { expandButton, openLightbox } from './lightbox.js?v=1.0.0-11';
-import { moonQuarterTime } from './sky.js?v=1.0.0-11';
+import { storeGet, storeSet } from './i18n.js?v=1.0.0-12';
+import { expandButton, openLightbox } from './lightbox.js?v=1.0.0-12';
+import { moonQuarterTime } from './sky.js?v=1.0.0-12';
 
 export const css = 'css/tab-moon.css';
 

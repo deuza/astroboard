@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - rubrique "Site"
+// Astro Board - rubrique "Site"
 //
 //   - visuel 15 : les lumieres nocturnes autour du lieu, avec le fond de ciel
 //     de la conf (SQM, Bortle) et la magnitude limite a l'oeil nu
@@ -11,7 +11,7 @@
 // des mesures : la page le dit.
 // =============================================================================
 
-import { zoomable } from './lightbox.js?v=1.0.0-11';
+import { zoomable } from './lightbox.js?v=1.0.0-12';
 
 export const css = 'css/tab-site.css';
 
@@ -84,7 +84,7 @@ export const strings = {
         'si.metar': 'Aéroport des relevés météo',
         'si.none': 'aucun',
         'si.sats': 'Satellites suivis',
-        'si.version': 'Version d’AstroBoard',
+        'si.version': 'Version d’Astro Board',
         'si.default': 'Aucune position n’est réglée pour ce site : il est placé à Paris par défaut.',
         'si.fallback': 'Aucun site n’est configuré : le tableau de bord montre Paris par défaut.',
         'si.privacy': 'La position affichée est celle que publie le script de collecte, arrondie selon la conf. La position exacte ne quitte pas le serveur.',
@@ -221,7 +221,7 @@ export const strings = {
         'si.metar': 'Airport for weather reports',
         'si.none': 'none',
         'si.sats': 'Tracked satellites',
-        'si.version': 'AstroBoard version',
+        'si.version': 'Astro Board version',
         'si.default': 'No position is set for this site: it is placed in Paris by default.',
         'si.fallback': 'No site is configured: the dashboard shows Paris by default.',
         'si.privacy': 'The position shown is the one published by the collection script, rounded as set in the configuration. The exact position never leaves the server.',

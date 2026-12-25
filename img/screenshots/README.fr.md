@@ -74,7 +74,7 @@ Les autres images et les données sont créditées dans
 
 ### Jupiter et ses lunes en 3D
 
-![Jupiter et ses lunes en 3D](fr/fullscreen-jupiter.png)
+![Jupiter et ses lunes en 3D](fr/fullscreen-jupiter.jpg)
 
 ### Un dessin agrandi : la boucle de Mars parmi les étoiles
 

@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - acces aux donnees
+// Astro Board - acces aux donnees
 //
 // La page ne contacte jamais que son propre serveur : elle lit les fichiers
 // que le script de collecte astro-fetch depose dans data/.

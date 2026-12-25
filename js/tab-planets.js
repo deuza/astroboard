@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - rubrique "Planetes"
+// Astro Board - rubrique "Planetes"
 //
 //   - le tableau des planetes : magnitude, hauteur, lever, culmination,
 //     coucher, constellation, elongation, et un verdict pour cette nuit
@@ -16,12 +16,12 @@
 
 /* global Astronomy */
 
-import * as mars from './mars.js?v=1.0.0-11';
-import { dateAfter, jupiterSystem, orbitRadius, solarSystem } from './orrery.js?v=1.0.0-11';
-import { roverCard } from './rover.js?v=1.0.0-11';
-import { eased, makeScene } from './scene3d.js?v=1.0.0-11';
-import { firstOfMonth } from './i18n.js?v=1.0.0-11';
-import { zoomable } from './lightbox.js?v=1.0.0-11';
+import * as mars from './mars.js?v=1.0.0-12';
+import { dateAfter, jupiterSystem, orbitRadius, solarSystem } from './orrery.js?v=1.0.0-12';
+import { roverCard } from './rover.js?v=1.0.0-12';
+import { eased, makeScene } from './scene3d.js?v=1.0.0-12';
+import { firstOfMonth } from './i18n.js?v=1.0.0-12';
+import { zoomable } from './lightbox.js?v=1.0.0-12';
 
 export const css = 'css/tab-planets.css';
 

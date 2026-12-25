@@ -1,5 +1,5 @@
 # =============================================================================
-# Configuration nginx facultative pour le tableau de bord AstroBoard
+# Configuration nginx facultative pour le tableau de bord Astro Board
 #
 # Pour qui sert la page avec nginx plutot qu'avec Apache. Ce fichier fait a lui
 # seul ce que font apache-vhost.conf.example et apache-astro.conf.example :
@@ -74,7 +74,7 @@ server {
     # puis retirez les dieses des deux lignes ci-dessous. Sans le bloc HTTPS
     # ci-dessus, le mot de passe circule en clair sur le reseau : a reserver a
     # un reseau de confiance.
-    #auth_basic "AstroBoard";
+    #auth_basic "Astro Board";
     #auth_basic_user_file /etc/nginx/astro.htpasswd;
 
     # Le renouvellement d'un certificat Let's Encrypt lit ce dossier sans mot de

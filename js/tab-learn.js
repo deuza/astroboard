@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - rubrique "Apprendre"
+// Astro Board - rubrique "Apprendre"
 //
 // Les mots du ciel et de l'espace, classes par themes : ceux que la page
 // emploie, et ceux qui aident a aller plus loin. Chaque entree renvoie vers

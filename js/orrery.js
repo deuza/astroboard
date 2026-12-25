@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - planetaire
+// Astro Board - planetaire
 //
 // Ce que montrent les deux scenes en 3D de l'onglet "Planetes" :
 //   solarSystem()    le Soleil et ses huit planetes

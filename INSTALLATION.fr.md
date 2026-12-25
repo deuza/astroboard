@@ -1,4 +1,4 @@
-# Installer AstroBoard
+# Installer Astro Board
 
 Ce guide va du serveur nu au tableau de bord réglé pour vos lieux.
 

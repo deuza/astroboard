@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - fabrication des catalogues embarques
+// Astro Board - fabrication des catalogues embarques
 //
 // Ce script regenere quatre fichiers du dossier catalog/ a partir de sources
 // publiques que vous telechargez vous-meme :

@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - rubrique "APOD"
+// Astro Board - rubrique "APOD"
 //
 // L'image d'astronomie du jour, choisie et expliquee par la NASA (Astronomy
 // Picture of the Day). Le script de collecte la copie sur votre serveur avec
@@ -8,7 +8,7 @@
 // video, son image fixe est montree, et un lien mene a la video.
 // =============================================================================
 
-import { openPhotos, photoButton } from './lightbox.js?v=1.0.0-11';
+import { openPhotos, photoButton } from './lightbox.js?v=1.0.0-12';
 
 export const css = 'css/tab-apod.css';
 

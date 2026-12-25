@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - rapprochements
+// Astro Board - rapprochements
 //
 // Cherche les soirs et les matins ou la Lune passe pres d'une planete, et ou
 // deux planetes se croisent, tels qu'on les voit du site : de nuit, les deux
@@ -14,7 +14,7 @@
 
 /* global Astronomy */
 
-import { PLANETS } from './sky.js?v=1.0.0-11';
+import { PLANETS } from './sky.js?v=1.0.0-12';
 
 const HOUR_MS = 3600000;
 const DAY_MS = 86400000;

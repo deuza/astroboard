@@ -1,5 +1,5 @@
 # =============================================================================
-# Site Apache facultatif pour le tableau de bord AstroBoard
+# Site Apache facultatif pour le tableau de bord Astro Board
 #
 # Sans ce fichier, la page se lit sous l'adresse du serveur, dans son dossier
 # (http://VOTRE-SERVEUR/astro/). Avec lui, elle a son propre nom d'hote, qui

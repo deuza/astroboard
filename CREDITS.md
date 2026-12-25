@@ -1,9 +1,9 @@
 # Credits
 
-Where the data, images and software of AstroBoard come from, under which terms,
+Where the data, images and software of Astro Board come from, under which terms,
 and the credit that each source asks for.
 
-AstroBoard is a personal project. It is not affiliated with, sponsored by or
+Astro Board is a personal project. It is not affiliated with, sponsored by or
 endorsed by any of the organizations named below. Their names appear only to
 credit the data, images and software that the dashboard uses.
 
@@ -273,7 +273,7 @@ material) and <https://www.nasa.gov/nasa-brand-center/brand-guidelines/>
 | Meteor showers | `catalog/showers.json` | International Meteor Organization, 2027 Meteor Shower Calendar (ed. J. Rendtel), table 5: figures only | Facts quoted with their source |
 | Seas, craters and mountains of the Moon | `catalog/moon.json` | International Astronomical Union Working Group for Planetary System Nomenclature, "Gazetteer of Planetary Nomenclature", kept by the U.S. Geological Survey | Public domain |
 | Landing sites on the Moon | `catalog/moon.json` | Table of Anthropogenic Impacts and Spacecraft on the Moon, NASA NSSDCA: positions and dates only | NASA content, credited as above |
-| Words of the Learn tab | `catalog/learn.json` | Names and explanations written for AstroBoard; titles of articles of the French and English Wikipedia; the lists of constellations, bright stars and Messier objects come from the three catalogs above | CC0 like the project for the texts; BSD 3-Clause for the three lists |
+| Words of the Learn tab | `catalog/learn.json` | Names and explanations written for Astro Board; titles of articles of the French and English Wikipedia; the lists of constellations, bright stars and Messier objects come from the three catalogs above | CC0 like the project for the texts; BSD 3-Clause for the three lists |
 
 Pages read: <https://science.nasa.gov/svs/cgi-moon-kit/> (Moon kit),
 <https://www.naturalearthdata.com/about/terms-of-use> (Natural Earth),
@@ -281,7 +281,7 @@ Pages read: <https://science.nasa.gov/svs/cgi-moon-kit/> (Moon kit),
 <https://planetarynames.wr.usgs.gov/Page/FAQ> (Gazetteer),
 <https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html>
 (landing sites).
-The texts about the places on the Moon were written for AstroBoard. How each
+The texts about the places on the Moon were written for Astro Board. How each
 catalog was built: [TECHNICAL.md](TECHNICAL.md#9-catalogs).
 
 ### Wikipedia links of the Learn tab
@@ -291,7 +291,7 @@ titles are kept, in `catalog/learn.json`: no text and no image is copied from
 Wikipedia, and the page loads nothing from it. Each title was checked with the
 MediaWiki Action API on December 25, 2026: the article exists, and it is neither
 a redirect nor a disambiguation page. `setup/tools/learn-links` repeats that
-check ([TECHNICAL.md](TECHNICAL.md#95-the-links-of-the-learn-tab)). AstroBoard
+check ([TECHNICAL.md](TECHNICAL.md#95-the-links-of-the-learn-tab)). Astro Board
 has no connection with Wikipedia or the Wikimedia Foundation.
 
 Pages read for the tool:
@@ -349,7 +349,7 @@ The project contains no logo of any organization and draws none.
 
 ## License of the project
 
-The code and texts written for AstroBoard are dedicated to the public domain
+The code and texts written for Astro Board are dedicated to the public domain
 under CC0 1.0: see `LICENSE` and
 <https://creativecommons.org/publicdomain/zero/1.0/>. Everything listed above
 keeps its own license.

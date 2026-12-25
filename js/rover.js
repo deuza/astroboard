@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - dernieres photos de Mars
+// Astro Board - dernieres photos de Mars
 //
 // Les photos les plus recentes du robot Perseverance, choisies et copiees par
 // le script de collecte : une grande, et les autres en vignettes. Chacune se
@@ -8,7 +8,7 @@
 // Les textes sont dans js/tab-planets.js, les styles dans css/tab-planets.css.
 // =============================================================================
 
-import { openPhotos, photoButton } from './lightbox.js?v=1.0.0-11';
+import { openPhotos, photoButton } from './lightbox.js?v=1.0.0-12';
 
 // Photo choisie, gardee d'un affichage a l'autre.
 let chosen = null;

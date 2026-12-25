@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - langues, unites et formats
+// Astro Board - langues, unites et formats
 //
 // Tous les textes de l'interface vivent dans des dictionnaires : aucune chaine
 // n'est ecrite en dur ailleurs. Chaque module d'onglet apporte le sien par
@@ -489,7 +489,7 @@ export const fmt = {
 
 register({
     fr: {
-        'app.title': 'AstroBoard',
+        'app.title': 'Astro Board',
         'app.subtitle': "Tableau de bord d’astronomie",
         'app.error': 'Les données du tableau de bord sont introuvables.',
         'app.errorHint': "Le script de collecte a-t-il déjà tourné ? Vérifiez le dossier data/ du site.",
@@ -582,7 +582,7 @@ register({
         'phase.waningCrescent': 'Dernier croissant'
     },
     en: {
-        'app.title': 'AstroBoard',
+        'app.title': 'Astro Board',
         'app.subtitle': 'Astronomy dashboard',
         'app.error': 'The dashboard data could not be found.',
         'app.errorHint': 'Has the collection script run yet? Check the data/ folder of the site.',

@@ -1,6 +1,6 @@
 # Changelog
 
-What changes in AstroBoard from one version to the next, in the format of
+What changes in Astro Board from one version to the next, in the format of
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version numbers follow
 [Semantic Versioning](https://semver.org/).
 
@@ -71,7 +71,7 @@ No version has been released yet: all of the following will make 1.0.0.
 
 ### Changed
 
-- The project is now called AstroBoard.
+- The project is now called Astro Board.
 - Documentation: the README is now a short overview. Installation moves to
   `INSTALLATION.md`; how it works, every setting and troubleshooting move to
   `TECHNICAL.md`. Both exist in English and in French.

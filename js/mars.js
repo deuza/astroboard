@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - calculs propres a Mars
+// Astro Board - calculs propres a Mars
 //
 // L'opposition autour de laquelle la page raconte Mars, sa taille apparente au
 // fil des mois, sa boucle parmi les etoiles et la saison qu'il y fait. Toutes
@@ -9,7 +9,7 @@
 
 /* global Astronomy */
 
-import { apparentDiameter } from './sky.js?v=1.0.0-11';
+import { apparentDiameter } from './sky.js?v=1.0.0-12';
 
 const DAY_MS = 86400000;
 const RAD = Math.PI / 180;

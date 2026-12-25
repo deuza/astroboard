@@ -1,7 +1,7 @@
 # =============================================================================
-# Extrait Apache facultatif pour le tableau de bord AstroBoard
+# Extrait Apache facultatif pour le tableau de bord Astro Board
 #
-# AstroBoard est un site statique : il fonctionne sans cet extrait. Celui-ci ajoute
+# Astro Board est un site statique : il fonctionne sans cet extrait. Celui-ci ajoute
 # des en-tetes de securite et quelques interdictions, puis, si vous le voulez, un
 # mot de passe, avec ou sans obligation de passer par HTTPS (indispensable pour
 # une instance exposee sur Internet).
@@ -31,7 +31,7 @@
     # Variante A - reseau local, sans HTTPS. Le mot de passe circule en clair
     # sur le reseau : a reserver a un reseau de confiance.
     #AuthType Basic
-    #AuthName "AstroBoard"
+    #AuthName "Astro Board"
     #AuthUserFile /etc/apache2/astro.htpasswd
     #Require valid-user
     #
@@ -44,7 +44,7 @@
     # mot de passe sur le mandataire.
     #<If "%{HTTPS} == 'on'">
     #    AuthType Basic
-    #    AuthName "AstroBoard"
+    #    AuthName "Astro Board"
     #    AuthUserFile /etc/apache2/astro.htpasswd
     #    # "And" : le mot de passe s'ajoute aux interdictions posees plus bas
     #    # (dossier setup/, fichiers caches) au lieu de les remplacer.

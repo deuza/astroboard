@@ -1,4 +1,4 @@
-# /etc/cron.d/astro - collecte des donnees du tableau de bord AstroBoard
+# /etc/cron.d/astro - collecte des donnees du tableau de bord Astro Board
 #
 # Une seule ligne suffit, quel que soit le nombre de sites d'observation :
 # toutes les cinq minutes, astro-fetch rafraichit les sources arrivees a

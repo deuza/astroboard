@@ -1,7 +1,7 @@
-# AstroBoard: technical documentation
+# Astro Board: technical documentation
 
 How it works, every setting, the collection script, troubleshooting and
-development. To install AstroBoard, see [INSTALLATION.md](INSTALLATION.md).
+development. To install Astro Board, see [INSTALLATION.md](INSTALLATION.md).
 Overview: [README.md](README.md). Version française :
 [TECHNICAL.fr.md](TECHNICAL.fr.md).
 
@@ -19,7 +19,7 @@ Overview: [README.md](README.md). Version française :
 
 ## 1. How it works
 
-AstroBoard is a static site (HTML, CSS, JavaScript, JSON), with no PHP and no
+Astro Board is a static site (HTML, CSS, JavaScript, JSON), with no PHP and no
 database. A script run by cron fetches data from public services; the page
 does all the astronomy in the browser.
 
@@ -693,7 +693,7 @@ carried by `index.html` and by the imports. Without it, a browser can keep old
 files for hours, even after Ctrl+F5:
 
 ```sh
-sed -i 's/?v=1\.0\.0-11/?v=1.0.0-12/g' index.html js/*.js
+sed -i 's/?v=1\.0\.0-12/?v=1.0.0-13/g' index.html js/*.js
 ```
 
 This command prints nothing.
@@ -873,7 +873,7 @@ The script rewrites `stars.json`, `constellations.json`, `dsos.json` and
   is `terms` for explained words, `list` for a compact list.
 - `portals` gives the portals offered at the top of the tab, and `checked` the
   date of the last check of the links, which the tab shows.
-- The texts are AstroBoard's own: nothing is copied from Wikipedia.
+- The texts are Astro Board's own: nothing is copied from Wikipedia.
 
 An article can be renamed or deleted. After a change, and from time to time,
 check the titles from a clone of the repository. You need `curl` and `jq`:

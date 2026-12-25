@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - rubrique "Espace"
+// Astro Board - rubrique "Espace"
 //
 //   - visuel 11 : l'ovale des aurores sur une carte polaire, avec la position
 //     du site
@@ -16,8 +16,8 @@
 // estimation.
 // =============================================================================
 
-import { earthCard, restEarth } from './earth.js?v=1.0.0-11';
-import { openPhotos, photoButton, zoomable } from './lightbox.js?v=1.0.0-11';
+import { earthCard, restEarth } from './earth.js?v=1.0.0-12';
+import { openPhotos, photoButton, zoomable } from './lightbox.js?v=1.0.0-12';
 
 export const css = 'css/tab-space.css';
 

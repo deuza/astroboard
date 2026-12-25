@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - la Terre vue de l'espace
+// Astro Board - la Terre vue de l'espace
 //
 // Les photos que la camera EPIC de la NASA prend a bord du satellite DSCOVR,
 // au fil d'une journee. Deux vues, au choix du visiteur :
@@ -17,11 +17,11 @@
 // Les textes sont dans js/tab-space.js, les styles dans css/tab-space.css.
 // =============================================================================
 
-import { earthScene, facing, globeSkin, hiddenPoles, inReach, spin } from './globe.js?v=1.0.0-11';
-import { openLightbox, zoomButton } from './lightbox.js?v=1.0.0-11';
-import { skyWhenReady } from './orrery.js?v=1.0.0-11';
-import { makeSat, stateAt } from './sat.js?v=1.0.0-11';
-import { eased, makeScene } from './scene3d.js?v=1.0.0-11';
+import { earthScene, facing, globeSkin, hiddenPoles, inReach, spin } from './globe.js?v=1.0.0-12';
+import { openLightbox, zoomButton } from './lightbox.js?v=1.0.0-12';
+import { skyWhenReady } from './orrery.js?v=1.0.0-12';
+import { makeSat, stateAt } from './sat.js?v=1.0.0-12';
+import { eased, makeScene } from './scene3d.js?v=1.0.0-12';
 
 const RAD = Math.PI / 180;
 const EARTH_KM = 6378.137;

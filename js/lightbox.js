@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - plein ecran
+// Astro Board - plein ecran
 //
 // Une fenetre qui couvre toute la page, avec une croix en haut a droite. C'est
 // l'element <dialog> du navigateur : il retient le clavier, se ferme avec la
@@ -18,8 +18,8 @@
 //   roundButton()   un bouton rond quelconque, au meme dessin que la croix
 // =============================================================================
 
-import { h, s, fill } from './dom.js?v=1.0.0-11';
-import { t } from './i18n.js?v=1.0.0-11';
+import { h, s, fill } from './dom.js?v=1.0.0-12';
+import { t } from './i18n.js?v=1.0.0-12';
 
 let opened = null;
 // Instant de la derniere fermeture d'une fenetre.

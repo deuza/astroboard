@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - satellites
+// Astro Board - satellites
 //
 // Position des satellites calculee dans le navigateur a partir de leurs
 // orbites (fichier data/tle.json), avec la bibliotheque satellite.js

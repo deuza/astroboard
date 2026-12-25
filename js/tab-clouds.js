@@ -1,5 +1,5 @@
 // =============================================================================
-// AstroBoard - rubrique "Nuages"
+// Astro Board - rubrique "Nuages"
 //
 //   - visuel 9 : l'image satellite recente autour du lieu, infrarouge ou
 //     couleurs, avec les cotes et le repere du site
@@ -12,7 +12,7 @@
 // brouillard et la visibilite.
 // =============================================================================
 
-import { zoomable } from './lightbox.js?v=1.0.0-11';
+import { zoomable } from './lightbox.js?v=1.0.0-12';
 
 export const css = 'css/tab-clouds.css';
 

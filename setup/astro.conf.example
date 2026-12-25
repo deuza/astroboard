@@ -1,5 +1,5 @@
 # =============================================================================
-# astro.conf - configuration de l'application AstroBoard
+# astro.conf - configuration de l'application Astro Board
 #
 # Emplacement : /var/www/api_keys/astro.conf, hors de la racine servie.
 # Droits      : root:www-data, mode 640. Le serveur web doit pouvoir le lire,
